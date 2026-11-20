@@ -134,6 +134,18 @@ namespace PBSLoaderCommonUtils.Veiculos
             return tem;
         }
 
+        // AnimaPonteiros gira o volante desenhado pelo busSteer, que o Update do jogo lê do canal de entrada depois que a
+        // entrada do jogador sobrescreveu o pedido gravado no passo de física; por isso a direção do mod é reposta aqui.
+        [HarmonyPatch(typeof(Il2CppMep.MEPControlesBus), "AnimaPonteiros")]
+        static class SteeringWheelPatch
+        {
+            static void Prefix(Il2CppMep.MEPControlesBus __instance)
+            {
+                if (Sdk.ModoSeguro || __instance == null || __instance.Pointer != Avancado.ControlesJogo?.Pointer) return;
+                if (Ler(Eixo.Direcao, false, out float dir)) __instance.busSteer = dir;
+            }
+        }
+
         // Antes de o VPP copiar o barramento de entrada para os blocos (motor, câmbio, freios, direção).
         [HarmonyPatch(typeof(VPVehicleController), "DoUpdateBlocks")]
         static class PatchEntrada

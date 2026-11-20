@@ -484,6 +484,17 @@ Tipos: `padrao`, `pintura` (verniz, flocos, camadas), `vidro` (tingido, sujo, ch
 - `extra build`: gera o `.ini`, `models`, `wheels1`, `engine1auto` e os arquivos de porta (caminho A), um GLB sem imagens e as texturas BC7/BC5, e calcula os hashes.
 - `extra doctor`: polígonos, chamadas de desenho estimadas, texturas grandes, LOD faltando, material sem tipo, nó do
   rig inexistente, sinal desconhecido. Saída em texto, com nível (erro, aviso, dica).
+- `extra schema`: escreve o JSON Schema do `pacote.toml` a partir da mesma definição que o carregador usa
+  (`PBSLoaderExtra/Format/Schema.cs`); publicado em `docs/schemas/pacote.schema.json`.
+- Bibliotecas (E1a), todas com licença permissiva, versão fixa e publicada há mais de duas semanas:
+
+  | Biblioteca | Versão | Licença | Onde | Por quê |
+  |---|---|---|---|---|
+  | Tomlyn | 0.20.0 | BSD-2-Clause | Extra (embutida no DLL) e `ExtraCli` | parser TOML com árvore de sintaxe e diagnósticos com linha. A 0.20 é a última sem dependências; da 1.0 em diante ela puxa System.Text.Json 10, que não cabe no runtime .NET 6 do MelonLoader |
+  | BCnEncoder.Net | 2.3.0 | MIT ou Unlicense (puxa CommunityToolkit.HighPerformance 8.4, MIT) | só `ExtraCli` | compressão BC7/BC5 em C# puro, sem Blender, sem binário nativo |
+  | StbImageSharp | 2.30.16 | domínio público ou MIT | só `ExtraCli` | leitura de PNG/JPG |
+
+  O jogo não decodifica nada: o Extra lê o DDS (cabeçalho DX10) e sobe os blocos BC direto para a GPU.
 
 ### 11.3 No jogo (modo dev)
 
@@ -581,7 +592,7 @@ ambiente Flat 0,751; sol 1,504; os 9 `Piglet/*` no build. Detalhes na 7.6 e na 7
 
 | Item | Resultado | Efeito |
 |---|---|---|
-| Nomes de nó | [Certo] O Piglet preserva. Mas a posição sai com o **Z invertido**: o exportador tem de gravar Z = −Z(Unity), senão as peças ficam até 5 m fora do pivô | O plugin e o `extra build` fazem a conversão; o `doctor` detecta peças longe do pivô |
+| Nomes de nó | [Certo] O Piglet preserva. Mas a posição sai com o **Z invertido**: o exportador tem de gravar Z = −Z(Unity), senão as peças ficam até 5 m fora do pivô | O `extra build` converte. [Certo] E1a: a conversão certa é **rotação de 180° em Y**, não espelho: um GLB padrão (frente em +Z) chega de ré, e espelhar só o Z trocaria esquerda e direita. Ver 20 |
 | Rodas, porta, ponteiro | [Certo] Rodas esterçam e rolam, `_rdoor_1x1_` abre, ponteiro `_speed_` funciona | Caminho A confirmado (D12) |
 | Volante | [Certo] Ligado, mas `VolanteQueGira` não girou no ônibus de teste (no Torino gira). Causa em aberto | Investigar no começo da E1 |
 | Modelo ausente | [Certo] Não quebra: o jogo checa `File.Exists`, e o ônibus nasce invisível com física, sem erro no log | Corrige a suposição da seção 13. O `doctor` e o carregador avisam |
@@ -611,7 +622,8 @@ A E1 é grande. Ela vira duas etapas, cada uma com parada para o usuário.
 
 ### 19.3 Orçamento da sonda
 
-O 1,2 ms medido é o pior caso: refresh a cada quadro, para sempre. Proposta para a E1b:
+O 1,2 ms medido (GraficosLab) é o pior caso: refresh a cada quadro, para sempre. [Certo] E1a: no CCS, a mesma sonda custa
+**~1,9 ms** (pares A-B-A sem vsync: +1,8, +2,3 e +1,6 ms sobre 15–17 ms). Proposta para a E1b:
 
 - **Interior:** sonda no espaço do ônibus, assada **uma vez** no spawn e de novo só quando a hora andar mais de 30 min no
   jogo ou o clima mudar. O salão não muda; muda só a luz que entra.
@@ -624,3 +636,19 @@ O 1,2 ms medido é o pior caso: refresh a cada quadro, para sempre. Proposta par
 - Nomes e Z invertido: se o plugin errar, a peça some do pivô. O `doctor` mede a distância das peças ao pivô.
 - Ônibus invisível com modelo ausente: o jogo não reclama. O Extra avisa na tela no modo dev e no `doctor`.
 - `lab.py` atual depende do BetterGraphics: as ferramentas de medida do Extra não podem chamar o lab antigo.
+
+## 20. Resultado da E1a (2026-11-19)
+
+Relatório: `L:\pbs_dump\saida\fase-extra-E1a.md`. Cenário D11 (só Utils, Interface e Extra), CCS, linha 9166 10.
+
+| Tema | Resultado |
+|---|---|
+| Pronto | [Certo] O ônibus `PBSU Extra Teste`, feito só pelo `extra build`, roda no CCS: rodas rolam e esterçam, a porta abre e fecha, o volante gira, 6 texturas BC7/BC5 aplicadas. Um erro no `pacote.toml` aparece na tela com linha e sugestão, e o ônibus carrega |
+| Frente | [Certo] O build gira o modelo 180° em Y (nós conjugados, vértices, normais, tangentes, animações e skins). A roda dianteira esquerda cai exatamente onde foi modelada. `[modelo] frente = "+z"` (padrão glTF) ou `"-z"` |
+| Volante | [Certo] Não era o GLB nem a ligação (`transformVolante` é o `VolanteQueGira`). A `Conducao` do SDK escreve a direção no passo de física, e o `MEPControlesBus.Update` lê o `busSteer` depois de a entrada do jogador sobrescrever o canal. Corrigido na Utils 2.2.0 (Prefix em `AnimaPonteiros`). Com o jogador no volante, sempre funcionou |
+| Colisão | [Certo] A caixa `[collision1]` não pode encostar no chão: com as rodas dentro dela, o ônibus se apoia na caixa e não anda. O build usa o modelo sem as rodas, começando 0,4 m acima do chão |
+| Avisos | [Certo] A Utils limpa os Avisos quando o veículo troca; o Extra publica os do pacote depois do spawn |
+| Materiais do Piglet | [Certo] Propriedades `_baseColorTexture`, `_metallicRoughnessTexture`, `_normalTexture`, `_occlusionTexture`, `_emissiveTexture`. O BC5 no `_normalTexture` funciona (frisos visíveis). O GLB sem imagens troca cada imagem por um PNG 1×1, para o Piglet montar o material com os mesmos encaixes |
+| Ordem | [Certo] O SDK vê o veículo antes do `OnComplete` do Piglet; o Extra aplica as texturas depois do modelo carregado e de uma folga de 0,5 s |
+| Foco | [Certo] Sem foco a Unity para o Update; no modo desenvolvedor o Extra liga `runInBackground` para o lab responder |
+

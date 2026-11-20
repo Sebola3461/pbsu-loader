@@ -2,6 +2,25 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderExtra 0.1.0 (não lançado)
+
+- Primeira versão (Fase Extra, E1a): ônibus em GLB descritos por `pacote.toml`, no chassi clássico do jogo. Precisa da
+  PBSLoaderCommonUtils 2.2.
+- Carregador TOML tolerante: erro com arquivo, linha e sugestão em português, chave desconhecida com "você quis dizer",
+  seção com erro desligada sem derrubar o ônibus. Erros na tela pelos Avisos.
+- Texturas BC7/BC5 com mipmaps aplicadas nos materiais do Piglet depois do spawn; GLB sem imagens pelo cache
+  `UserData/PBSLoaderExtra/cache/<sha256>`.
+- Modo desenvolvedor: recarga a quente do `pacote.toml` e das texturas, e lab neutro (`lab/extra_lab.py`).
+- API: `Extra.Pacotes.Onibus` (`PacoteExtra`), `Extra.Pacotes.PacoteAplicado`.
+- `ExtraCli` (`extra new`, `extra build`, `extra doctor`, `extra schema`) e o JSON Schema em `docs/schemas/pacote.schema.json`.
+
+## PBSLoaderCommonUtils 2.2.0 (não lançada)
+
+- `Sdk.Atende(instalada, minima)`: compara versões ("2", "2.1", "2.1.3") sem mostrar aviso. `Sdk.Requer` e o
+  carregador de scripts de conteúdo passam a usá-la; um `sdkMinimo` ilegível num pacote de script agora conta como
+  não atendido.
+- Corrige o volante desenhado parado quando um mod dirige por `Conducao.Direcao`: as rodas esterçavam e o volante não.
+
 ## PBSLoaderCommonUtils 2.1.0 (não lançada)
 
 - `Midia.Carregar.Modelo(caminho, pronto)`: abre `.glb`/`.gltf` pelo Piglet do jogo (o mesmo das peças `part{N}_gltf` e dos tiles), em vários quadros, com callback. Também aceita `.3ds`/`.c1`.

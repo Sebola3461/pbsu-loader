@@ -6,7 +6,7 @@ expõe esses dados em classes estáticas simples, com nomes em português. Tamb�
 
 Um mod comum não precisa tocar em nenhuma classe `Il2Cpp*` do jogo nem escrever patch Harmony.
 
-Versão da API: `Sdk.Versao` (hoje 2.1.0). Mudança no primeiro número quebra mods. Testado no jogo versão 307 com
+Versão da API: `Sdk.Versao` (hoje 2.2.0). Mudança no primeiro número quebra mods. Testado no jogo versão 307 com
 MelonLoader 0.7.3.
 
 ## Sumário
@@ -104,7 +104,7 @@ Cada área é um namespace:
 |---|---|
 | `Sdk.Fase` | `Menu`, `Selecao` (telas de escolha de ônibus, pintura, mapa e linha), `Carregando`, `Dirigindo` |
 | `Sdk.Cena` | nome da cena ativa da Unity |
-| `Sdk.Versao`, `Sdk.Requer(versao, mod)` | versão da API e checagem |
+| `Sdk.Versao`, `Sdk.Requer(versao, mod)`, `Sdk.Atende(instalada, minima)` | versão da API e checagem (`Atende` só compara, sem aviso; 2.2.0) |
 | `Sdk.VersaoDoJogo`, `Sdk.JogoTestado`, `Sdk.ModoSeguro` | versão do jogo pelo SHA-256 do `GameAssembly.dll` e o modo seguro (veja abaixo) |
 | `FaseMudou(Fase)` | a fase mudou |
 | `CenaCarregou(string)` | uma cena terminou de carregar, incluindo os tiles dos mapas |

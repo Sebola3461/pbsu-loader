@@ -201,7 +201,7 @@ namespace PBSLoaderCommonUtils.Conteudo
                 p.Dll = p.Caminho(man.Dll);
                 p.Bytes = File.ReadAllBytes(p.Dll);
                 p.Sha256 = Sha(p.Bytes);
-                if (p.SdkMinimo.Length > 0 && Version.TryParse(p.SdkMinimo, out var min) && Version.TryParse(Sdk.Versao, out var atual) && atual < min)
+                if (!Sdk.Atende(Sdk.Versao, p.SdkMinimo))
                 {
                     p.Estado = EstadoDoPacote.Falhou;
                     p.Detalhe = $"precisa da PBSLoaderCommonUtils {p.SdkMinimo} (instalada {Sdk.Versao})";

@@ -2,6 +2,13 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonUtils 2.1.0 (não lançada)
+
+- `Midia.Carregar.Modelo(caminho, pronto)`: abre `.glb`/`.gltf` pelo Piglet do jogo (o mesmo das peças `part{N}_gltf` e dos tiles), em vários quadros, com callback. Também aceita `.3ds`/`.c1`.
+- `Ganchos.ModeloGlbPedido`: troca o arquivo glTF que o jogo vai abrir.
+- `Ganchos.ModeloGlbCarregou`: o modelo glTF importado e o caminho, antes de o jogo usá-lo.
+- Script de conteúdo: `Modelo(relativo, pronto)`.
+
 ## PBSLoaderCommonInterface 0.7.1 (2026-11-10)
 
 - Corrige os painéis de mod abrindo só com o título desde a 0.6.1: o corpo com rolagem ficava com altura zero.

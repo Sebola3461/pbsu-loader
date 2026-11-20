@@ -18,7 +18,7 @@ namespace PBSLoaderCommonUtils
     public static class Sdk
     {
         /// <summary>Versão da API (semver). Mudança no primeiro número quebra mods.</summary>
-        public const string Versao = "2.0.0";
+        public const string Versao = "2.1.0";
 
         /// <summary>
         /// Confere se o SDK instalado tem pelo menos <paramref name="versaoMinima"/>. Se não tiver, registra

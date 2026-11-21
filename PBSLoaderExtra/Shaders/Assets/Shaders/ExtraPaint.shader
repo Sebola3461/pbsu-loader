@@ -33,6 +33,8 @@ Shader "Extra/Paint"
         [HideInInspector] _SrcBlend ("", Float) = 1
         [HideInInspector] _DstBlend ("", Float) = 0
         [HideInInspector] _ZWrite ("", Float) = 1
+        [HideInInspector] _ExtraSH ("SH da sonda (7x1, por renderer)", 2D) = "black" {}
+        [HideInInspector] _ExtraUseSHTex ("Usar _ExtraSH (0/1)", Float) = 0
     }
 
     SubShader
@@ -42,7 +44,7 @@ Shader "Extra/Paint"
         ZWrite [_ZWrite]
 
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows addshadow keepalpha
+        #pragma surface surf ExtraStandard fullforwardshadows addshadow keepalpha
         #pragma target 3.5
         #pragma multi_compile_local __ _NORMALMAP
         #pragma multi_compile_local __ _NORMAL_DX
@@ -51,6 +53,7 @@ Shader "Extra/Paint"
         #pragma multi_compile_local __ _ALPHATEST_ON _ALPHABLEND_ON
 
         #include "ExtraCommon.cginc"
+        #include "ExtraAmbient.cginc"
         #include "ExtraLighting.cginc"
 
         sampler2D _LayerMap0, _LayerMap1, _LayerMap2, _LayerMap3;

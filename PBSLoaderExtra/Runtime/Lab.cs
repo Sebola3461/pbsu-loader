@@ -38,7 +38,7 @@ namespace Extra.Runtime
         static float _yaw = 30, _pitch = 12, _dist = 14;
 
         const string Help = "comandos: hora H[.MM] | clima NOME | cam motorista|externa [YAW PITCH DIST] | esperar S | quadros S | fps | " +
-                            "bench S | vsync 0|1 | sonda 0|1 | info | texturas | shaders [recarregar] | sondas [refazer|zerar] | vista N | carta [DIST|0] | medir | hdri [LADO] [ARQ] | volante | rodas [pos] | material TEXTO | direcao V S | dirigir S | porta [N] | glb CAMINHO | foto ARQ | sair";
+                            "bench S | carga S [INT] | cargash S [INT] | vsync 0|1 | sonda 0|1 | info | texturas | shaders [recarregar] | sondas [refazer|zerar|0|1|cpu 0|1|comparar] | vista N | carta [DIST|0] | medir | hdri [LADO] [ARQ] | volante | rodas [pos] | material TEXTO | direcao V S | dirigir S | porta [N] | glb CAMINHO | foto ARQ | sair";
 
         // Dispose roda os finally dos comandos (o bench devolve vsync e limite de fps) mesmo quando eles não terminam.
         static void Finish()
@@ -124,6 +124,7 @@ namespace Extra.Runtime
                 "quadros" => Frames(Num(1, 3), false),
                 "bench" => Frames(Num(1, 6), true),
                 "carga" => Frames(Num(1, 20), true, Num(2, 2)),
+                "cargash" => Frames(Num(1, 20), true, Num(2, 2), withSh: true),
                 "fps" => Fps(),
                 "vsync" => Once(() => { QualitySettings.vSyncCount = (int)Num(1, 1); return "ok vsync " + QualitySettings.vSyncCount; }),
                 "sonda" => Once(() => Probe(Arg(1) == "1")),
@@ -133,6 +134,8 @@ namespace Extra.Runtime
                 "sondas" => Once(() =>
                 {
                     if (Arg(1) == "refazer") ExtraProbes.ForceRefresh();
+                    if (Arg(1) == "cpu") ExtraProbes.ForceCpuSh = Arg(2) != "0";
+                    if (Arg(1) == "comparar") return ExtraProbes.CompareSh();
                     if (Arg(1) == "zerar") ExtraProbes.ResetStats();
                     if (Arg(1) == "0") ExtraProbes.Stop();
                     if (Arg(1) == "1") ExtraProbes.Start(ExtraMaterials.Renderers.ToList());
@@ -211,7 +214,7 @@ namespace Extra.Runtime
 
         // bench: sem vsync (com vsync o tempo de quadro sai em degraus e esconde o custo; E0c).
         // refreshEveryS > 0: refaz a sonda exterior nesse intervalo, como o ônibus andando (19.3: a cada ~25 m, ~2 s a 45 km/h).
-        static IEnumerator<float> Frames(float seconds, bool noVsync, float refreshEveryS = 0)
+        static IEnumerator<float> Frames(float seconds, bool noVsync, float refreshEveryS = 0, bool withSh = false)
         {
             int vs = QualitySettings.vSyncCount, target = Application.targetFrameRate;
             var ms = new List<float>();
@@ -221,7 +224,7 @@ namespace Extra.Runtime
                 float end = Time.realtimeSinceStartup + seconds, nextRefresh = 0;
                 while (Time.realtimeSinceStartup < end)
                 {
-                    if (refreshEveryS > 0 && Time.realtimeSinceStartup >= nextRefresh) { ExtraProbes.RefreshExterior(); nextRefresh = Time.realtimeSinceStartup + refreshEveryS; }
+                    if (refreshEveryS > 0 && Time.realtimeSinceStartup >= nextRefresh) { if (withSh) ExtraProbes.ForceRefresh(); else ExtraProbes.RefreshExterior(); nextRefresh = Time.realtimeSinceStartup + refreshEveryS; }
                     ms.Add(Time.unscaledDeltaTime * 1000f);
                     yield return 0f;
                 }

@@ -1,7 +1,7 @@
 // Material PBR base da Fase Extra (contrato-materiais). Metallic-roughness do glTF: ORM lido direto (R oclusão,
 // G rugosidade, B metal), sem reempacotar para o layout do Standard. Shader de superfície com o modelo Standard da
-// Unity: o passe deferred escreve o G-buffer no layout padrão e a luz vem do deferred do jogo; o difuso usa o caminho
-// padrão de harmônicos esféricos (unity_SHAr..unity_SHC), que o Extra grava por renderer.
+// Unity: o passe deferred escreve o G-buffer no layout padrão e a luz vem do deferred do jogo; o difuso usa o
+// SH da sonda do Extra (_ExtraSH, ver ExtraAmbient.cginc) ou, sem ela, o caminho padrão (unity_SHAr..unity_SHC).
 // Variantes com multi_compile_local: o bundle não leva materiais, e com shader_feature o build cortaria as variantes
 // que o runtime liga por keyword.
 Shader "Extra/Standard"
@@ -27,6 +27,8 @@ Shader "Extra/Standard"
         [HideInInspector] _SrcBlend ("", Float) = 1
         [HideInInspector] _DstBlend ("", Float) = 0
         [HideInInspector] _ZWrite ("", Float) = 1
+        [HideInInspector] _ExtraSH ("SH da sonda (7x1, por renderer)", 2D) = "black" {}
+        [HideInInspector] _ExtraUseSHTex ("Usar _ExtraSH (0/1)", Float) = 0
     }
 
     SubShader
@@ -36,7 +38,7 @@ Shader "Extra/Standard"
         ZWrite [_ZWrite]
 
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows addshadow keepalpha
+        #pragma surface surf ExtraStandard fullforwardshadows addshadow keepalpha
         #pragma target 3.5
         #pragma multi_compile_local __ _NORMALMAP
         #pragma multi_compile_local __ _NORMAL_DX
@@ -45,6 +47,7 @@ Shader "Extra/Standard"
         #pragma multi_compile_local __ _ALPHATEST_ON _ALPHABLEND_ON
 
         #include "ExtraCommon.cginc"
+        #include "ExtraAmbient.cginc"
 
         struct Input
         {

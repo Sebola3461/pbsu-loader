@@ -68,7 +68,9 @@ namespace Extra.Runtime
         // Com o Extra/SHProject no bundle, o SH sai do cubemap direto na GPU (contrato-materiais): um Blit por sonda,
         // nenhuma leitura. Sem ele, fica o caminho do atlas acima.
         static Material _shProject;
-        internal static bool GpuSh => _shProject != null;
+        internal static bool GpuSh => _shProject != null && !ForceCpuSh;
+        /// <summary>Lab: força o caminho da CPU mesmo com o Extra/SHProject no bundle (A/B de custo).</summary>
+        internal static bool ForceCpuSh;
         static readonly int ExtraShId = Shader.PropertyToID("_ExtraSH"), UseShTexId = Shader.PropertyToID("_ExtraUseSHTex");
 
         // Custo no thread principal do que este módulo faz (a renderização das faces da sonda não entra: vai no bench).
@@ -337,6 +339,54 @@ namespace Extra.Runtime
             string P(Probe p) => p == null ? "-" : $"{p.Name.Substring(6)} hora {p.LastHour:F2} clima '{p.LastWeather}' sh {(p.ShTexReady ? "gpu" : p.Sh != null ? $"y {p.Sh[1]:F3}/{p.Sh[5]:F3}/{p.Sh[9]:F3} const {p.Sh[3]:F3}/{p.Sh[7]:F3}/{p.Sh[11]:F3}" : "pendente")}";
             var layers = string.Join(",", Enumerable.Range(0, 32).Where(i => (ExteriorMask & (1 << i)) == 0).Select(i => $"{i}:{LayerMask.LayerToName(i)}"));
             return $"sondas: {P(_outside)} | {P(_inside)} | renderers {_renderers.Count} | fora da exterior: {layers} | thread principal media {(_frames > 0 ? _msTotal / _frames : 0):F3} ms max {_msMax:F2} ms em {_frames} quadros";
+        }
+
+        /// <summary>Lab: no mesmo quadro, projeta a sonda exterior pela GPU e pela CPU e compara os 28 valores.</summary>
+        internal static string CompareSh()
+        {
+            var p = _outside;
+            if (p?.Probe_ == null || _shProject == null) return "comparar: precisa das sondas ligadas e do Extra/SHProject";
+            if (p.RenderId >= 0 && !p.Probe_.IsFinishedRendering(p.RenderId)) return "comparar: sonda renderizando, tente de novo";
+            var cube = p.Probe_.realtimeTexture;
+            if (cube == null) return "comparar: sonda sem textura";
+            EnsureShCapture();
+            ProjectOnGpu(p, cube);
+            var gpuRead = new Texture2D(7, 1, TextureFormat.RGBAFloat, false, true);
+            var prev = RenderTexture.active;
+            try
+            {
+                RenderTexture.active = p.ShTex;
+                gpuRead.ReadPixels(new Rect(0, 0, 7, 1), 0, 0, false);
+                int mip = Mathf.Clamp(Mathf.RoundToInt(Mathf.Log(cube.width / (float)ShSize, 2)), 0, Math.Max(0, cube.mipmapCount - 1));
+                for (int f = 0; f < 6; f++) Graphics.CopyTexture(cube, f, mip, 0, 0, ShSize, ShSize, _shAtlas, 0, 0, f * ShSize, 0);
+                RenderTexture.active = _shAtlas;
+                _shRead.ReadPixels(new Rect(0, 0, ShSize * 6, ShSize), 0, 0, false);
+            }
+            finally { RenderTexture.active = prev; }
+            var cpu = ShProjection.Project(SplitFaces(_shRead.GetPixels()), ShSize);
+            var gpx = gpuRead.GetPixels();
+            Object.Destroy(gpuRead);
+            var sb = new System.Text.StringBuilder("comparar (exterior, cpu | gpu):");
+            double maxAbs = 0, maxRel = 0, scale = 0;
+            for (int i = 0; i < 28; i++) scale = Math.Max(scale, Math.Abs(cpu[i]));
+            string[] names = { "SHAr", "SHAg", "SHAb", "SHBr", "SHBg", "SHBb", "SHC" };
+            for (int v = 0; v < 7; v++)
+            {
+                var g = gpx[v];
+                float[] gv = { g.r, g.g, g.b, g.a };
+                int n = v == 6 ? 3 : 4;
+                sb.Append($" {names[v]}");
+                for (int c = 0; c < n; c++)
+                {
+                    float a = cpu[v * 4 + c], b = gv[c];
+                    sb.Append($" {a:F4}|{b:F4}");
+                    maxAbs = Math.Max(maxAbs, Math.Abs(a - b));
+                    if (Math.Abs(a) > 0.05 * scale) maxRel = Math.Max(maxRel, Math.Abs(a - b) / Math.Abs(a));
+                }
+                sb.Append(';');
+            }
+            sb.Append($" dif max {maxAbs:F5} ({100 * maxAbs / Math.Max(scale, 1e-6):F2}% do maior), rel max {100 * maxRel:F2}% nos termos > 5% do maior");
+            return sb.ToString();
         }
 
         internal static void ResetStats() { _msTotal = 0; _msMax = 0; _frames = 0; }

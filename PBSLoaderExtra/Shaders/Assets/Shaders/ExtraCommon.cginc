@@ -4,6 +4,7 @@
 #define EXTRA_COMMON_INCLUDED
 
 #include "UnityCG.cginc"
+#include "UnityPBSLighting.cginc"
 
 sampler2D _BaseMap;
 sampler2D _OrmMap;

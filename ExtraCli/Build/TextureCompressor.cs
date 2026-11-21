@@ -25,10 +25,17 @@ namespace Extra.Cli.Build
     {
         internal static CompressedTexture Compress(byte[] encodedImage, ImageRole role, int maxSize, bool normalDirectX)
         {
-            var img = ImageResult.FromMemory(encodedImage, ColorComponents.RedGreenBlueAlpha);
-            var t = new CompressedTexture { SourceWidth = img.Width, SourceHeight = img.Height };
-            var level = ToFloats(img.Data, img.Width, img.Height, role);
-            int w = img.Width, h = img.Height;
+            var img = Decode(encodedImage);
+            return CompressRgba(img.Data, img.Width, img.Height, role, maxSize, normalDirectX);
+        }
+
+        internal static ImageResult Decode(byte[] encodedImage) => ImageResult.FromMemory(encodedImage, ColorComponents.RedGreenBlueAlpha);
+
+        internal static CompressedTexture CompressRgba(byte[] rgbaPixels, int width, int height, ImageRole role, int maxSize, bool normalDirectX)
+        {
+            var t = new CompressedTexture { SourceWidth = width, SourceHeight = height };
+            var level = ToFloats(rgbaPixels, width, height, role);
+            int w = width, h = height;
             if (role == ImageRole.Normal && normalDirectX)
                 for (int i = 1; i < level.Length; i += 4) level[i] = -level[i];
 

@@ -49,13 +49,29 @@ namespace Extra.Format
             return p;
         }
 
-        /// <summary>Caminho de um arquivo do pacote, ou null se ele sair da pasta (DESENHO 12).</summary>
+        /// <summary>
+        /// Caminho de um arquivo do pacote, ou null se ele sair da pasta (DESENHO 12). Também recusa caminho que passe
+        /// por junção ou link simbólico dentro do pacote: o GetFullPath não os segue, e o alvo pode estar fora.
+        /// </summary>
         internal string Resolve(string relative)
         {
             if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative)) return null;
             var root = Path.GetFullPath(Folder).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
             var full = Path.GetFullPath(Path.Combine(root, relative));
-            return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : null;
+            if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
+            var current = root.TrimEnd(Path.DirectorySeparatorChar);
+            foreach (var part in full.Substring(root.Length).Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = Path.Combine(current, part);
+                try
+                {
+                    if (!File.Exists(current) && !Directory.Exists(current)) break;
+                    if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return null;
+                }
+                catch (IOException) { return null; }
+                catch (UnauthorizedAccessException) { return null; }
+            }
+            return full;
         }
     }
 }

@@ -128,6 +128,16 @@ namespace Extra.Cli.Build
             return result.Values.Where(u => !keepPng.Contains(u.Image)).OrderBy(u => u.Image).ToList();
         }
 
+        /// <summary>Imagem de um encaixe de textura do material ({"index": n}), ou -1.</summary>
+        internal static int SlotImage(GlbFile glb, JsonNode slot)
+        {
+            if (slot?["index"] is not JsonNode ti) return -1;
+            var textures = glb.Items("textures");
+            int t = (int)GlbFile.Long(ti, -1);
+            if (t < 0 || t >= textures.Count || textures[t]?["source"] is not JsonNode src) return -1;
+            return (int)GlbFile.Long(src, -1);
+        }
+
         internal static string Name(ImageRole r) => r switch { ImageRole.Color => "cor", ImageRole.Normal => "normal", _ => "dado linear" };
 
         /// <summary>

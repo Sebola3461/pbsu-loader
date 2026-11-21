@@ -21,6 +21,8 @@ namespace Extra.Cli
         internal GltfGeometry Geometry;
         internal GameParts Parts;
         internal List<ImageUse> Images;
+        internal TomlDocument MaterialsToml;
+        internal MaterialPlan Materials;
 
         internal static PreparedModel Load(PackageFile pkg, DiagnosticList d)
         {
@@ -42,7 +44,11 @@ namespace Extra.Cli
                 m.Geometry = GltfGeometry.From(m.Glb);
                 m.Parts = GameParts.From(m.Geometry);
                 m.Images = GlbTools.ImageUses(m.Glb, d, rel);
+                m.MaterialsToml = MaterialFile.Load(pkg.Folder);
+                d.AddRange(m.MaterialsToml.Diagnostics);
+                m.Materials = MaterialPlan.Build(m, m.MaterialsToml, d);
                 Doctor.Analyze(pkg, m.Glb, m.Geometry, m.Parts, d);
+                Doctor.TextureRanges(m, d);
             }
             catch (Exception e) when (IsBadInput(e))
             {
@@ -110,7 +116,8 @@ namespace Extra.Cli
             {
                 try
                 {
-                    var t = TextureCompressor.Compress(GlbTools.ImageBytes(m.Glb, use.Image), use.Role, max, dx);
+                    bool flip = m.Materials.NormalDirectX.TryGetValue(use.Image, out var f) ? f : dx;
+                    var t = TextureCompressor.Compress(GlbTools.ImageBytes(m.Glb, use.Image), use.Role, max, flip);
                     var name = $"{use.Image:00}_{GlbTools.Name(use.Role).Replace(' ', '_')}.dds";
                     File.WriteAllBytes(Path.Combine(texDir, name), t.Dds);
                     var b = new BuiltTexture
@@ -123,7 +130,23 @@ namespace Extra.Cli
                 }
                 catch (Exception e) { failures.Add($"imagem {use.Image}: {e.Message}"); }
             });
+            // Texturas só dos shaders do Extra: ORM montado e imagens do materiais.toml. O Piglet não as usa (sem "usos").
+            Parallel.ForEach(m.Materials.Orm, job =>
+            {
+                try
+                {
+                    var (rgba, w, h) = MaterialPlan.CombineOrm(m.Glb, job);
+                    built.Add(Store(texDir, job.File, TextureCompressor.CompressRgba(rgba, w, h, ImageRole.Data, max, false), -1));
+                }
+                catch (Exception e) { failures.Add($"ORM {job.File}: {e.Message}"); }
+            });
+            Parallel.ForEach(m.Materials.Extras, job =>
+            {
+                try { built.Add(Store(texDir, job.File, TextureCompressor.Compress(File.ReadAllBytes(job.SourcePath), job.Role, max, false), -1)); }
+                catch (Exception e) { failures.Add($"{Path.GetFileName(job.SourcePath)}: {e.Message}"); }
+            });
             foreach (var f in failures) d.Error(pkg.ModelFile, 0, "textura não comprimida: " + f, "Ela fica sem textura no jogo com o Extra.");
+            var materials = ResolveMaterials(m, built);
 
             var gameGlb = m.Glb.Write();
             File.WriteAllBytes(Path.Combine(outDir, "modelo.glb"), gameGlb);
@@ -146,7 +169,9 @@ namespace Extra.Cli
                 SourceGlb = pkg.ModelFile, SourceGlbSha256 = m.SourceSha, PackageTomlSha256 = Hash.Sha256File(Path.Combine(pkg.Folder, PackageFile.FileName)),
                 GameGlb = "modelo.glb", GameGlbSha256 = Hash.Sha256(gameGlb),
                 StrippedGlb = "sem_imagens.glb", StrippedGlbSha256 = Hash.Sha256(stripped),
-                Textures = built.OrderBy(t => t.Image).ToList(),
+                Textures = built.OrderBy(t => t.File, StringComparer.Ordinal).ToList(),
+                Materials = materials,
+                MaterialsTomlSha256 = File.Exists(Path.Combine(pkg.Folder, MaterialSchema.FileName)) ? Hash.Sha256File(Path.Combine(pkg.Folder, MaterialSchema.FileName)) : null,
             };
             File.WriteAllText(Path.Combine(outDir, BuildManifest.FileName), manifest.ToJson(), new UTF8Encoding(false));
 
@@ -157,6 +182,40 @@ namespace Extra.Cli
             return code;
         }
 
+        static BuiltTexture Store(string texDir, string file, CompressedTexture t, int image)
+        {
+            File.WriteAllBytes(Path.Combine(texDir, Path.GetFileName(file)), t.Dds);
+            return new BuiltTexture
+            {
+                Image = image, File = file, Sha256 = Hash.Sha256(t.Dds), Format = t.Format, Srgb = t.Srgb,
+                Width = t.Width, Height = t.Height, Mips = t.Mips,
+            };
+        }
+
+        // Liga cada encaixe do material ao DDS gerado. Imagem que ficou em PNG (texCoord diferente de 0) fica sem
+        // arquivo: no jogo o Extra pega a textura que o Piglet já pôs no material.
+        static List<BuiltMaterial> ResolveMaterials(PreparedModel m, IEnumerable<BuiltTexture> built)
+        {
+            var byImage = built.Where(b => b.Image >= 0).GroupBy(b => b.Image).ToDictionary(g => g.Key, g => g.First().File);
+            string Img(int i) => i >= 0 && byImage.TryGetValue(i, out var f) ? f : null;
+            var result = new List<BuiltMaterial>();
+            foreach (var (mat, baseImg, mr, occ, nrm, emi) in m.Materials.Materials)
+            {
+                mat.BaseMap = Img(baseImg);
+                mat.NormalMap = Img(nrm);
+                mat.EmissionMap = Img(emi);
+                mat.OrmMap = mr >= 0 && mr == occ ? Img(mr) : m.Materials.Orm.FirstOrDefault(o => o.Occlusion == occ && o.MetalRough == mr)?.File;
+                if (m.Materials.ExtraByMaterial.TryGetValue(mat.Name, out var extra))
+                {
+                    mat.LayerMaps = extra.Layers;
+                    mat.DirtMap = extra.Dirt;
+                    mat.DetailNormalMap = extra.Detail;
+                }
+                result.Add(mat);
+            }
+            return result;
+        }
+
         internal static int New(string kind, string folder)
         {
             if (kind != "onibus") { Console.WriteLine($"\"{kind}\" ainda não tem esqueleto; só onibus (mapa, prefabs e veiculos chegam nas próximas etapas)."); return 1; }
@@ -165,6 +224,7 @@ namespace Extra.Cli
             var name = Path.GetFileName(Path.GetFullPath(folder).TrimEnd('\\', '/'));
             var id = "autor." + new string(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
             File.WriteAllText(Path.Combine(folder, PackageFile.FileName), Templates.Bus(id, name), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(folder, MaterialSchema.FileName), Templates.Materials, new UTF8Encoding(false));
             Console.WriteLine($"Criado {Path.Combine(folder, PackageFile.FileName)}.");
             Console.WriteLine("Próximo passo: exporte o modelo como modelo.glb nesta pasta (nós com os nomes do jogo: _wheel_fl_, _wheel_fr_, _wheel_rl_, _wheel_rr_, _steering_wheel_, _rdoor_1x1_...) e rode extra build.");
             return 0;
@@ -173,6 +233,15 @@ namespace Extra.Cli
 
     internal static class Templates
     {
+        internal const string Materials = @"# Materiais do pacote, por nome de material do GLB. Esquema: docs/schemas/materiais.schema.json.
+# Sem seção, o material usa o PBR do GLB. Nome com espaço ou ponto vai entre aspas: [""Material.001""].
+# Tipos: padrao, plastico, pintura, vidro, emissivo.
+
+# [""pintura externa""]
+# tipo   = ""pintura""
+# verniz = 0.9
+";
+
         internal static string Bus(string id, string name) => $@"# Pacote do PBSLoaderExtra. Esquema: docs/schemas/pacote.schema.json (autocompletar no VS Code com o Taplo).
 # Coordenadas do jogo: x para a direita do ônibus, y para cima, z para a frente; o chão é y = 0.
 

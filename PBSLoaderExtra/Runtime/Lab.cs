@@ -38,7 +38,7 @@ namespace Extra.Runtime
         static float _yaw = 30, _pitch = 12, _dist = 14;
 
         const string Help = "comandos: hora H[.MM] | clima NOME | cam motorista|externa [YAW PITCH DIST] | esperar S | quadros S | fps | " +
-                            "bench S | vsync 0|1 | sonda 0|1 | info | texturas | volante | direcao V S | dirigir S | porta [N] | glb CAMINHO | foto ARQ | sair";
+                            "bench S | vsync 0|1 | sonda 0|1 | info | texturas | shaders [recarregar] | sondas [refazer|zerar] | vista N | carta [DIST|0] | medir | hdri [LADO] [ARQ] | volante | rodas [pos] | material TEXTO | direcao V S | dirigir S | porta [N] | glb CAMINHO | foto ARQ | sair";
 
         // Dispose roda os finally dos comandos (o bench devolve vsync e limite de fps) mesmo quando eles não terminam.
         static void Finish()
@@ -123,12 +123,29 @@ namespace Extra.Runtime
                 "esperar" => Wait(Num(1, 1)),
                 "quadros" => Frames(Num(1, 3), false),
                 "bench" => Frames(Num(1, 6), true),
+                "carga" => Frames(Num(1, 20), true, Num(2, 2)),
                 "fps" => Fps(),
                 "vsync" => Once(() => { QualitySettings.vSyncCount = (int)Num(1, 1); return "ok vsync " + QualitySettings.vSyncCount; }),
                 "sonda" => Once(() => Probe(Arg(1) == "1")),
                 "info" => Once(Info),
                 "texturas" => Once(() => "texturas: " + string.Join(" | ", BusPackage.TextureReport())),
+                "shaders" => Once(() => { if (Arg(1) == "recarregar") ShaderBundle.Load(); return "shaders: " + ShaderBundle.Describe(); }),
+                "sondas" => Once(() =>
+                {
+                    if (Arg(1) == "refazer") ExtraProbes.ForceRefresh();
+                    if (Arg(1) == "zerar") ExtraProbes.ResetStats();
+                    if (Arg(1) == "0") ExtraProbes.Stop();
+                    if (Arg(1) == "1") ExtraProbes.Start(ExtraMaterials.Renderers.ToList());
+                    return ExtraProbes.Describe();
+                }),
+                "vista" => Once(() => DebugView.Set((int)Num(1, 0))),
+                "carta" => Once(() => Chart(Num(1, 8))),
+                "medir" => Once(ReferenceChart.Measure),
+                "hdri" => Hdri((int)Num(1, 256), Arg(2, "jogo.hdr")),
                 "volante" => Once(SteeringReport),
+                "rodas" => Once(() => $"rodas v {Veiculo.VelocidadeKmh:F1} km/h | {Wheels()} | {SteeringReport()}" + (Arg(1) == "pos" ? WheelPositions() : "")),
+                "material" => Once(() => MaterialReport(line.Length > 9 ? line.Substring(9).Trim() : "")),
+                "icall" => Once(() => $"icall {Arg(1)}: {(Il2CppInterop.Runtime.IL2CPP.il2cpp_resolve_icall(Arg(1)) != IntPtr.Zero ? "existe" : "ausente")}"),
                 "direcao" => Steer(Num(1, 0.6f), Num(2, 3)),
                 "dirigir" => Drive(Num(1, 10)),
                 "porta" => Door((int)Num(1, 1)),
@@ -142,6 +159,46 @@ namespace Extra.Runtime
         }
 
         static IEnumerator<float> Once(Func<string> f) { Reply(f()); yield break; }
+
+        static readonly string[] ReportTextures = { "_BaseMap", "_OrmMap", "_NormalMap", "_EmissionMap", "_DetailNormalMap", "_DirtMap", "_LayerMap0" };
+        static readonly string[] ReportFloats = { "_Metallic", "_Roughness", "_OcclusionStrength", "_NormalScale", "_AlphaMode", "_Cutoff", "_SpecularAA", "_CoatStrength", "_CoatRoughness", "_FlakeAmount", "_Transmission" };
+
+        static string MaterialReport(string filter)
+        {
+            if (Veiculo.Raiz == null) return "material: sem ônibus";
+            var sb = new StringBuilder("material:");
+            var seen = new HashSet<IntPtr>();
+            foreach (var r in Veiculo.Raiz.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null || !seen.Add(m.Pointer) || (filter.Length > 0 && !m.name.Contains(filter, StringComparison.OrdinalIgnoreCase))) continue;
+                    sb.Append($" | {m.name} [{m.shader.name}] fila {m.renderQueue} kw {string.Join(",", m.shaderKeywords)}");
+                    foreach (var t in ReportTextures)
+                        if (m.HasProperty(t)) { var tex = m.GetTexture(t); sb.Append($" {t}={(tex == null ? "-" : tex.name + "/" + tex.width)}"); }
+                    foreach (var f in ReportFloats)
+                        if (m.HasProperty(f)) sb.Append($" {f}={m.GetFloat(f).ToString("0.###", Inv)}");
+                    if (m.HasProperty("_BaseColor")) sb.Append($" _BaseColor={m.GetColor("_BaseColor")}");
+                }
+            return sb.ToString();
+        }
+
+        static Vector3 _chartAt;
+
+        static string Chart(float distance)
+        {
+            if (distance <= 0) { ReferenceChart.Remove(); return "ok carta removida"; }
+            var root = Veiculo.Raiz;
+            if (root == null) return "erro carta: sem ônibus";
+            _chartAt = root.position + root.forward * distance + root.right * 2.5f;
+            return ReferenceChart.Create(_chartAt, Quaternion.LookRotation(-root.forward));
+        }
+
+        static IEnumerator<float> Hdri(int size, string file)
+        {
+            var full = System.IO.Path.IsPathRooted(file) ? file : System.IO.Path.Combine(Dir, file);
+            var at = _chartAt != Vector3.zero ? _chartAt + Vector3.up * 1.2f : (Veiculo.Raiz != null ? Veiculo.Raiz.position + Vector3.up * 4f : Vector3.up * 2f);
+            return ReferenceChart.ExportHdri(at, full, Mathf.Clamp(size, 32, 1024), Reply);
+        }
         static IEnumerator<float> Wait(float s) { yield return s; Reply("ok esperar " + s.ToString(Inv)); }
 
         static string Camera(string mode, float yaw, float pitch, float dist)
@@ -153,15 +210,21 @@ namespace Extra.Runtime
         }
 
         // bench: sem vsync (com vsync o tempo de quadro sai em degraus e esconde o custo; E0c).
-        static IEnumerator<float> Frames(float seconds, bool noVsync)
+        // refreshEveryS > 0: refaz a sonda exterior nesse intervalo, como o ônibus andando (19.3: a cada ~25 m, ~2 s a 45 km/h).
+        static IEnumerator<float> Frames(float seconds, bool noVsync, float refreshEveryS = 0)
         {
             int vs = QualitySettings.vSyncCount, target = Application.targetFrameRate;
             var ms = new List<float>();
             try
             {
                 if (noVsync) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; yield return 2f; }
-                float end = Time.realtimeSinceStartup + seconds;
-                while (Time.realtimeSinceStartup < end) { ms.Add(Time.unscaledDeltaTime * 1000f); yield return 0f; }
+                float end = Time.realtimeSinceStartup + seconds, nextRefresh = 0;
+                while (Time.realtimeSinceStartup < end)
+                {
+                    if (refreshEveryS > 0 && Time.realtimeSinceStartup >= nextRefresh) { ExtraProbes.RefreshExterior(); nextRefresh = Time.realtimeSinceStartup + refreshEveryS; }
+                    ms.Add(Time.unscaledDeltaTime * 1000f);
+                    yield return 0f;
+                }
             }
             finally
             {
@@ -275,7 +338,22 @@ namespace Extra.Runtime
             if (Veiculo.Raiz == null) return "-";
             var all = Veiculo.Raiz.GetComponentsInChildren<Transform>(true);
             string R(string n) => all.FirstOrDefault(t => t.name == n) is Transform t ? t.localEulerAngles.ToString("F0") : "-";
-            return $"fl {R("fl")} rl {R("rl")} ponteiro {R("PntSpeedQueGira")}";
+            return $"fl {R("fl")} fr {R("fr")} rl {R("rl")} rr {R("rr")} ponteiro {R("PntSpeedQueGira")}";
+        }
+
+        static string WheelPositions()
+        {
+            var root = Veiculo.Raiz;
+            if (root == null) return "-";
+            var sb = new StringBuilder();
+            foreach (var pivot in root.GetComponentsInChildren<Transform>(true).Where(t => t.name is "fl" or "fr" or "rl" or "rr" or "VolanteQueGira" or "PntSpeedQueGira"))
+            {
+                var node = pivot.childCount > 0 ? pivot.GetChild(0) : null;
+                var r = node != null ? node.GetComponentInChildren<Renderer>() : null;
+                string L(Vector3 w) => root.InverseTransformPoint(w).ToString("F3");
+                sb.Append($" | {pivot.name}: pivo {L(pivot.position)} no '{node?.name ?? "-"}' origem {(node != null ? L(node.position) : "-")} centro malha {(r != null ? L(r.bounds.center) : "-")}");
+            }
+            return sb.ToString();
         }
 
         static IEnumerator<float> Door(int n)

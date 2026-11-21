@@ -46,12 +46,24 @@ namespace Extra
 
             // Sem foco a Unity para o Update e o lab não responde.
             if (DevMode.Value) UnityEngine.Application.runInBackground = true;
+            PBSLoaderCommonUtils.Entrada.Atalhos.Registrar(Name, "vista", "Vista de validação (modo desenvolvedor)", "Ctrl+Alt+V",
+                () => { if (DevMode.Value) Runtime.DebugView.Next(); });
             Runtime.BusPackage.Install();
+            // O bundle sobe no primeiro quadro: no OnInitializeMelon o carregador de assets do motor ainda não está pronto.
+            bool bundleTried = false;
+            Sdk.Quadro += () => { if (!bundleTried) { bundleTried = true; Sdk.Seguro(() => Runtime.ShaderBundle.Load(), "Extra.Shaders"); } };
             Sdk.Quadro += () => Sdk.Seguro(Runtime.BusPackage.Frame, "Extra.Pacote");
+            Sdk.Quadro += () => Sdk.Seguro(Runtime.ExtraProbes.Frame, "Extra.Sondas");
             bool labOn = false;
             Sdk.Quadro += () =>
             {
-                if (DevMode.Value) { labOn = true; Sdk.Seguro(Runtime.Lab.Frame, "Extra.Lab"); }
+                if (DevMode.Value)
+                {
+                    labOn = true;
+                    // O jogo volta a desligar runInBackground em algum ponto; sem ele, o lab para quando a janela perde o foco.
+                    if (!UnityEngine.Application.runInBackground) UnityEngine.Application.runInBackground = true;
+                    Sdk.Seguro(Runtime.Lab.Frame, "Extra.Lab");
+                }
                 else if (labOn) { labOn = false; Sdk.Seguro(Runtime.Lab.Stop, "Extra.Lab"); }
             };
             Sdk.QuadroTardio += () => { if (DevMode.Value) Sdk.Seguro(Runtime.Lab.LateFrame, "Extra.Lab"); };
@@ -79,6 +91,8 @@ namespace Extra
         public int TexturasAplicadas { get; internal set; }
         /// <summary>O jogo abriu o GLB sem imagens do cache (false = GLB completo pelo Piglet, sem compressão).</summary>
         public bool UsandoCache { get; internal set; }
+        /// <summary>Materiais trocados pelos do Extra (0 sem o bundle de shaders: ficam os do Piglet).</summary>
+        public int MateriaisExtra { get; internal set; }
     }
 
     /// <summary>Pacotes Extra carregados. API pública do PBSLoaderExtra (em português, como o SDK).</summary>

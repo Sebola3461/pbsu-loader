@@ -15,7 +15,7 @@ namespace Extra.Cli
   extra new onibus <pasta>       cria o esqueleto do pacote
   extra build <pasta> [--forcar] gera o .ini, os arquivos do jogo, o GLB do jogo, o GLB sem imagens e as texturas BC7/BC5
   extra doctor <pasta>           confere o pacote e o modelo sem gravar nada
-  extra schema [arquivo.json]    escreve o JSON Schema do pacote.toml
+  extra schema [pacote|materiais] [arquivo.json]   escreve o JSON Schema do pacote.toml ou do materiais.toml
 
 Saída do doctor e do build: erro, aviso ou dica, com arquivo e linha. Código de saída 1 quando há erro.";
 
@@ -31,8 +31,10 @@ Saída do doctor e do build: erro, aviso ou dica, com arquivo e linha. Código d
                     case "build" when args.Length >= 2: return Commands.Build(args[1], args.Contains("--forcar"));
                     case "doctor" when args.Length >= 2: return Commands.Doctor(args[1]);
                     case "schema":
-                        var json = SchemaExport.Json(PackageSchema.Package);
-                        if (args.Length >= 2) File.WriteAllText(args[1], json, new UTF8Encoding(false)); else Console.WriteLine(json);
+                        bool materials = args.Length >= 2 && args[1] == "materiais";
+                        int fileArg = args.Length >= 2 && (args[1] == "pacote" || materials) ? 2 : 1;
+                        var json = SchemaExport.Json(materials ? MaterialSchema.Materials : PackageSchema.Package);
+                        if (args.Length > fileArg) File.WriteAllText(args[fileArg], json, new UTF8Encoding(false)); else Console.WriteLine(json);
                         return 0;
                     case "--version": Console.WriteLine(Commands.Version); return 0;
                 }
@@ -58,8 +60,10 @@ Saída do doctor e do build: erro, aviso ou dica, com arquivo e linha. Código d
             };
             var props = new JsonObject();
             var required = new JsonArray();
-            var rootSection = f.Find("");
-            foreach (var k in rootSection.Keys) { props[k.Name] = Key(k); if (k.Required) required.Add(k.Name); }
+            var rootSection = f.Sections.FirstOrDefault(s => s.Name.Length == 0);
+            if (rootSection != null)
+                foreach (var k in rootSection.Keys) { props[k.Name] = Key(k); if (k.Required) required.Add(k.Name); }
+            var anyTop = f.Sections.FirstOrDefault(s => s.Name == "*");
             foreach (var s in f.Sections.Where(s => s.Name.Length > 0 && !s.IsPattern))
             {
                 var pattern = f.Sections.FirstOrDefault(p => p.IsPattern && p.Prefix == s.Name + ".");
@@ -72,7 +76,7 @@ Saída do doctor e do build: erro, aviso ou dica, com arquivo e linha. Código d
                 }
                 props[s.Name] = obj;
             }
-            foreach (var p in f.Sections.Where(s => s.IsPattern && f.Sections.All(x => x.Name + "." != s.Prefix)))
+            foreach (var p in f.Sections.Where(s => s.IsPattern && s.Name != "*" && f.Sections.All(x => x.Name + "." != s.Prefix)))
                 props[p.Prefix.TrimEnd('.')] = new JsonObject
                 {
                     ["type"] = "object", ["description"] = p.Description,
@@ -80,7 +84,8 @@ Saída do doctor e do build: erro, aviso ou dica, com arquivo e linha. Código d
                 };
             root["properties"] = props;
             root["required"] = required;
-            root["additionalProperties"] = false;
+            // Arquivo de seções com nome livre (materiais.toml): qualquer seção segue o mesmo esquema.
+            root["additionalProperties"] = anyTop != null ? Section(anyTop) : false;
             return root.ToJsonString(new JsonSerializerOptions
             {
                 WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,

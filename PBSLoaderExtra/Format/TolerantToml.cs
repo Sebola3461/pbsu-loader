@@ -18,6 +18,8 @@ namespace Extra.Format
     internal sealed class TomlSection
     {
         internal string Name;    // "" = raiz
+        // Partes da chave: ["Material.001"] tem uma parte (com ponto); [portas.dianteira] tem duas.
+        internal string[] Parts = System.Array.Empty<string>();
         internal int Line;
         internal bool Disabled;  // erro dentro dela: nenhuma chave vale
         internal readonly Dictionary<string, TomlEntry> Entries = new(StringComparer.Ordinal);
@@ -39,7 +41,7 @@ namespace Extra.Format
         object Raw(string section, string key)
         {
             if (Sections.TryGetValue(section, out var s) && !s.Disabled && s.Entries.TryGetValue(key, out var e)) return e.Value;
-            return Schema.Find(section)?.Key(key)?.Default;
+            return Schema.Find(s?.Parts ?? TolerantToml.SplitName(section))?.Key(key)?.Default;
         }
 
         internal string Text(string section, string key) => Raw(section, key) as string;
@@ -47,6 +49,7 @@ namespace Extra.Format
         internal long? Integer(string section, string key) => Raw(section, key) switch { long l => l, _ => null };
         internal bool Bool(string section, string key) => Raw(section, key) is bool b && b;
         internal double[] Vector(string section, string key) => Raw(section, key) as double[];
+        internal string[] TextList(string section, string key) => Raw(section, key) as string[] ?? System.Array.Empty<string>();
         internal int LineOf(string section, string key) =>
             Sections.TryGetValue(section, out var s) ? (s.Entries.TryGetValue(key, out var e) ? e.Line : s.Line) : 0;
     }
@@ -72,8 +75,8 @@ namespace Extra.Format
             // Cabeçalhos de seção vêm do texto: com erro de sintaxe, a árvore do Tomlyn pode perder a seção inteira.
             var headers = ScanHeaders(lines);
             doc.Sections[""] = new TomlSection { Name = "", Line = 1 };
-            foreach (var (name, line) in headers)
-                if (!doc.Sections.ContainsKey(name)) doc.Sections[name] = new TomlSection { Name = name, Line = line };
+            foreach (var (name, parts, line) in headers)
+                if (!doc.Sections.ContainsKey(name)) doc.Sections[name] = new TomlSection { Name = name, Parts = parts, Line = line };
                 else doc.Diagnostics.Error(fileName, line, $"a seção [{name}] aparece duas vezes", "Junte as chaves numa seção só.");
 
             var errorLines = new HashSet<int>();
@@ -85,7 +88,7 @@ namespace Extra.Format
                 if (!errorLines.Add(line)) continue;
                 var section = SectionAt(headers, line);
                 if (doc.Sections.TryGetValue(section, out var s)) s.Disabled = true;
-                var (msg, hint) = Translate(lines, line, d.Message, schema.Find(section));
+                var (msg, hint) = Translate(lines, line, d.Message, schema.Find(s?.Parts ?? SplitName(section)));
                 doc.Diagnostics.Error(fileName, line, msg, hint + SectionOffNote(section));
             }
 
@@ -97,8 +100,10 @@ namespace Extra.Format
             Collect(doc, "", syntax.KeyValues, errorLines);
             foreach (var t in syntax.Tables.OfType<TableSyntax>())
             {
-                var name = KeyText(t.Name);
-                if (name == null) continue;
+                var parts = KeyParts(t.Name);
+                if (parts == null) continue;
+                var name = string.Join(".", parts);
+                if (!doc.Sections.ContainsKey(name)) doc.Sections[name] = new TomlSection { Name = name, Parts = parts, Line = t.Span.Start.Line + 1 };
                 Collect(doc, name, t.Items, errorLines);
             }
 
@@ -110,21 +115,52 @@ namespace Extra.Format
 
         static readonly Regex HeaderRx = new(@"^\s*\[\s*([^\[\]]+?)\s*\]\s*(#.*)?$", RegexOptions.Compiled);
 
-        static List<(string, int)> ScanHeaders(string[] lines)
+        static List<(string, string[], int)> ScanHeaders(string[] lines)
         {
-            var r = new List<(string, int)>();
+            var r = new List<(string, string[], int)>();
             for (int i = 0; i < lines.Length; i++)
             {
                 var m = HeaderRx.Match(lines[i]);
-                if (m.Success) r.Add((m.Groups[1].Value.Replace("\"", "").Replace(" ", ""), i + 1));
+                if (!m.Success) continue;
+                var parts = HeaderParts(m.Groups[1].Value);
+                r.Add((string.Join(".", parts), parts, i + 1));
             }
             return r;
         }
 
-        static string SectionAt(List<(string, int)> headers, int line)
+        // Chave de cabeçalho como no TOML: ponto separa partes só fora de aspas, e o texto entre aspas fica como está
+        // (nomes de material do Blender têm espaço e ponto: ["Material.001"]).
+        static string[] HeaderParts(string raw)
+        {
+            var parts = new List<string>();
+            var cur = new System.Text.StringBuilder();
+            char quote = '\0';
+            bool quoted = false;
+            for (int i = 0; i < raw.Length; i++)
+            {
+                char c = raw[i];
+                if (quote != '\0')
+                {
+                    if (c == quote) { quote = '\0'; continue; }
+                    if (quote == '"' && c == '\\' && i + 1 < raw.Length) { cur.Append(raw[++i]); continue; }
+                    cur.Append(c);
+                    continue;
+                }
+                if (c == '"' || c == '\'') { quote = c; quoted = true; continue; }
+                if (c == '.') { parts.Add(quoted ? cur.ToString() : cur.ToString().Trim()); cur.Clear(); quoted = false; continue; }
+                if (!char.IsWhiteSpace(c)) cur.Append(c);
+            }
+            parts.Add(quoted ? cur.ToString() : cur.ToString().Trim());
+            return parts.ToArray();
+        }
+
+        /// <summary>Nome de seção escrito no código (sem aspas): as partes são separadas por ponto.</summary>
+        internal static string[] SplitName(string name) => string.IsNullOrEmpty(name) ? System.Array.Empty<string>() : name.Split('.');
+
+        static string SectionAt(List<(string, string[], int)> headers, int line)
         {
             string s = "";
-            foreach (var (name, l) in headers) { if (l <= line) s = name; else break; }
+            foreach (var (name, _, l) in headers) { if (l <= line) s = name; else break; }
             return s;
         }
 
@@ -202,12 +238,14 @@ namespace Extra.Format
                 case BooleanValueSyntax bv: return bv.Value;
                 case ArraySyntax av:
                     var items = av.Items?.Select(i => i.Value).ToList() ?? new List<ValueSyntax>();
+                    if (items.Count > 0 && items.All(i => i is StringValueSyntax))
+                        return items.Select(i => ((StringValueSyntax)i).Value).ToArray();
                     var nums = new List<double>();
                     foreach (var i in items)
                     {
                         if (i is IntegerValueSyntax ii) nums.Add(ii.Value);
                         else if (i is FloatValueSyntax ff) nums.Add(ff.Value);
-                        else { problem = "listas só aceitam números aqui"; return null; }
+                        else { problem = "lista mistura textos e números"; return null; }
                     }
                     return nums.ToArray();
                 case null: problem = "sem valor"; return null;
@@ -215,12 +253,14 @@ namespace Extra.Format
             }
         }
 
-        internal static string KeyText(KeySyntax key)
+        internal static string KeyText(KeySyntax key) => KeyParts(key) is string[] p ? string.Join(".", p) : null;
+
+        static string[] KeyParts(KeySyntax key)
         {
             if (key?.Key == null) return null;
             var parts = new List<string> { Part(key.Key) };
             if (key.DotKeys != null) foreach (var d in key.DotKeys) parts.Add(Part(d.Key));
-            return string.Join(".", parts);
+            return parts.ToArray();
         }
 
         static string Part(BareKeyOrStringValueSyntax k) => k switch
@@ -234,7 +274,7 @@ namespace Extra.Format
         {
             foreach (var s in doc.Sections.Values.ToList())
             {
-                var ss = schema.Find(s.Name);
+                var ss = schema.Find(s.Parts);
                 if (ss == null)
                 {
                     if (s.Name.Length == 0) continue;
@@ -245,7 +285,7 @@ namespace Extra.Format
                 }
                 if (ss.IsPattern && ss.AllowedChildren != null)
                 {
-                    var child = s.Name.Substring(ss.Prefix.Length);
+                    var child = s.Parts.Length > 1 ? s.Parts[1] : "";
                     if (!ss.AllowedChildren.Contains(child))
                     {
                         doc.Diagnostics.Warning(doc.File, s.Line, $"a seção [{s.Name}] não existe e foi ignorada.", Suggest(child, ss.AllowedChildren.Select(c => ss.Prefix + c)));
@@ -310,6 +350,8 @@ namespace Extra.Format
                     return Range(ks, d);
                 case ValueKind.Vector3:
                     return e.Value is double[] v && v.Length == 3 ? null : ("precisa ser [x, y, z]", "Exemplo: [0.0, 1.8, 4.2].");
+                case ValueKind.TextList:
+                    return e.Value is string[] ? null : ("precisa ser uma lista de textos", "Exemplo: [\"logos.png\", \"sujeira.png\"].");
             }
             return null;
         }

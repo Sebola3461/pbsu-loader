@@ -7,3 +7,8 @@ Local.props
 # Saída do script de release
 dist/
 *.log
+# Projeto Unity dos shaders do Extra: só fonte, configurações e o bundle (Build/) entram; o resto a Unity refaz
+PBSLoaderExtra/Shaders/Library/
+PBSLoaderExtra/Shaders/Logs/
+PBSLoaderExtra/Shaders/Temp/
+PBSLoaderExtra/Shaders/UserSettings/

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Extra.Format
 {
-    internal enum ValueKind { Text, Integer, Number, Boolean, Vector3, Choice }
+    internal enum ValueKind { Text, Integer, Number, Boolean, Vector3, Choice, TextList }
 
     internal sealed class KeySchema
     {
@@ -29,12 +29,16 @@ namespace Extra.Format
         internal string[] AllowedChildren; // nomes aceitos depois do ponto em "x.*" (null = qualquer)
         internal readonly List<KeySchema> Keys = new();
 
-        internal bool IsPattern => Name.EndsWith(".*", StringComparison.Ordinal);
-        internal string Prefix => IsPattern ? Name.Substring(0, Name.Length - 1) : Name;
+        // "*" sozinho: qualquer seção de primeiro nível (materiais.toml, uma seção por material).
+        internal bool IsPattern => Name == "*" || Name.EndsWith(".*", StringComparison.Ordinal);
+        internal string Prefix => Name == "*" ? "" : IsPattern ? Name.Substring(0, Name.Length - 1) : Name;
 
-        internal bool Matches(string section) =>
-            IsPattern ? section.StartsWith(Prefix, StringComparison.Ordinal) && section.Length > Prefix.Length && section.IndexOf('.', Prefix.Length) < 0
-                      : section == Name;
+        internal bool Matches(string[] parts)
+        {
+            if (Name == "*") return parts.Length == 1 && parts[0].Length > 0;
+            if (IsPattern) return parts.Length == 2 && parts[0] == Prefix.TrimEnd('.') && parts[1].Length > 0;
+            return string.Join(".", parts) == Name;
+        }
 
         internal KeySchema Key(string name) => Keys.FirstOrDefault(k => k.Name == name);
 
@@ -45,8 +49,12 @@ namespace Extra.Format
         { Add(name, ValueKind.Number, def, desc, false); Keys[^1].Min = min; Keys[^1].Max = max; return this; }
         internal SectionSchema Bool(string name, bool def, string desc) => Add(name, ValueKind.Boolean, def, desc, false);
         internal SectionSchema Vec3(string name, string desc) => Add(name, ValueKind.Vector3, null, desc, false);
+        internal SectionSchema TextList(string name, string desc) => Add(name, ValueKind.TextList, null, desc, false);
         internal SectionSchema Choice(string name, string def, string desc, params string[] choices)
         { Add(name, ValueKind.Choice, def, desc, def == null); Keys[^1].Choices = choices; return this; }
+        // Sem padrão e sem obrigação: vale o que o GLB disser.
+        internal SectionSchema OptionalChoice(string name, string desc, params string[] choices)
+        { Add(name, ValueKind.Choice, null, desc, false); Keys[^1].Choices = choices; return this; }
 
         SectionSchema Add(string name, ValueKind kind, object def, string desc, bool required)
         {
@@ -68,7 +76,8 @@ namespace Extra.Format
             return s;
         }
 
-        internal SectionSchema Find(string section) => Sections.FirstOrDefault(s => s.Matches(section));
+        internal SectionSchema Find(string[] parts) => Sections.FirstOrDefault(s => s.Matches(parts));
+        internal SectionSchema Find(string section) => Find(TolerantToml.SplitName(section));
     }
 
     /// <summary>
@@ -147,6 +156,51 @@ namespace Extra.Format
                 .Int("tamanhoMaximo", 2048, "Lado máximo; maiores são reduzidas", 64, 8192)
                 .Int("anisotropia", 8, "Filtro anisotrópico (aplicado no jogo, recarrega a quente)", 1, 16)
                 .Bool("normalDirectX", false, "Mapas normais com o verde para baixo (Substance, 3ds Max)");
+            return f;
+        }
+    }
+
+    /// <summary>
+    /// Fonte da verdade do materiais.toml: uma seção por material do GLB, pelo nome. Sem valor, vale o PBR do GLB.
+    /// Tipos e propriedades de shader: nota contrato-materiais.
+    /// </summary>
+    internal static class MaterialSchema
+    {
+        internal const string FileName = "materiais.toml";
+
+        internal static readonly string[] Types = { "padrao", "plastico", "pintura", "vidro", "emissivo" };
+
+        internal static readonly FileSchema Materials = Build();
+
+        static FileSchema Build()
+        {
+            var f = new FileSchema { FileName = FileName, Title = "Materiais do PBSLoaderExtra" };
+            f.Section("*", "Um material do GLB, pelo nome")
+                .Choice("tipo", "padrao", "padrao, plastico (com detalhe), pintura (verniz, flocos, camadas), vidro ou emissivo", Types)
+                .Vec3("cor", "Multiplica a cor base (0..1, sRGB). Sem valor: a do GLB")
+                .Num("opacidade", null, "Opacidade (0..1). Sem valor: a do GLB", 0, 1)
+                .Num("metal", null, "Metal (0..1): substitui o fator do GLB; o canal B do ORM ainda multiplica. Sem valor: o do GLB", 0, 1)
+                .Num("rugosidade", null, "Rugosidade (0..1): substitui o fator do GLB; o canal G do ORM ainda multiplica. Sem valor: a do GLB", 0, 1)
+                .Num("oclusao", null, "Força da oclusão (0..1): substitui a do GLB. Sem valor: a do GLB", 0, 1)
+                .Num("normalEscala", null, "Força do mapa normal", 0, 4)
+                .Bool("normalDirectX", false, "Mapa normal deste material com o verde para baixo (Substance); o extra build corrige")
+                .OptionalChoice("alfa", "opaco, mascara ou mistura. Sem valor: o do GLB", "opaco", "mascara", "mistura")
+                .Num("corteAlfa", null, "Limite do alfa no modo mascara", 0, 1)
+                .Bool("interior", false, "Peça do salão: reflete a sonda interior, não a de fora")
+                .Num("nits", 0, "Brilho do emissivo em candelas por m² (convertido pela constante do DESENHO 7.7)", 0, 1000000)
+                .Vec3("corEmissiva", "Cor do emissivo (0..1, sRGB). Sem valor: a do GLB ou branco")
+                .Num("verniz", 0, "pintura: força do verniz", 0, 1)
+                .Num("vernizRugosidade", 0.05, "pintura: rugosidade do verniz", 0, 1)
+                .Num("flocos", 0, "pintura: quantidade de flocos metálicos", 0, 1)
+                .Num("flocosEscala", 1, "pintura: tamanho dos flocos", 0.01, 100)
+                .TextList("camadas", "pintura: até 4 imagens RGBA do pacote, aplicadas por máscara sobre a base")
+                .Num("transmissao", 0.6, "vidro: quanto da luz passa", 0, 1)
+                .Num("sujeira", 0, "vidro: quanto de sujeira", 0, 1)
+                .Text("sujeiraMapa", "", "vidro: imagem de sujeira do pacote")
+                .Num("chuva", 0, "vidro: quanto de gota de chuva", 0, 1)
+                .Text("detalhe", "", "plastico: mapa normal de detalhe do pacote")
+                .Num("detalheEscala", 1, "plastico: força do detalhe", 0, 4)
+                .Num("detalheRepeticao", 8, "plastico: quantas vezes o detalhe se repete", 0.01, 1000);
             return f;
         }
     }

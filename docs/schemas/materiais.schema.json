@@ -1,0 +1,183 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Materiais do PBSLoaderExtra",
+  "description": "Gerado por extra schema a partir de PBSLoaderExtra/Format/Schema.cs. Não edite à mão.",
+  "type": "object",
+  "properties": {},
+  "required": [],
+  "additionalProperties": {
+    "type": "object",
+    "description": "Um material do GLB, pelo nome",
+    "properties": {
+      "tipo": {
+        "description": "padrao, plastico (com detalhe), pintura (verniz, flocos, camadas), vidro ou emissivo",
+        "type": "string",
+        "enum": [
+          "padrao",
+          "plastico",
+          "pintura",
+          "vidro",
+          "emissivo"
+        ],
+        "default": "padrao"
+      },
+      "cor": {
+        "description": "Multiplica a cor base (0..1, sRGB). Sem valor: a do GLB",
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "opacidade": {
+        "description": "Opacidade (0..1). Sem valor: a do GLB",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "metal": {
+        "description": "Metal (0..1): substitui o fator do GLB; o canal B do ORM ainda multiplica. Sem valor: o do GLB",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "rugosidade": {
+        "description": "Rugosidade (0..1): substitui o fator do GLB; o canal G do ORM ainda multiplica. Sem valor: a do GLB",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "oclusao": {
+        "description": "Força da oclusão (0..1): substitui a do GLB. Sem valor: a do GLB",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "normalEscala": {
+        "description": "Força do mapa normal",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 4
+      },
+      "normalDirectX": {
+        "description": "Mapa normal deste material com o verde para baixo (Substance); o extra build corrige",
+        "type": "boolean",
+        "default": false
+      },
+      "alfa": {
+        "description": "opaco, mascara ou mistura. Sem valor: o do GLB",
+        "type": "string",
+        "enum": [
+          "opaco",
+          "mascara",
+          "mistura"
+        ]
+      },
+      "corteAlfa": {
+        "description": "Limite do alfa no modo mascara",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "interior": {
+        "description": "Peça do salão: reflete a sonda interior, não a de fora",
+        "type": "boolean",
+        "default": false
+      },
+      "nits": {
+        "description": "Brilho do emissivo em candelas por m² (convertido pela constante do DESENHO 7.7)",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000,
+        "default": 0
+      },
+      "corEmissiva": {
+        "description": "Cor do emissivo (0..1, sRGB). Sem valor: a do GLB ou branco",
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "verniz": {
+        "description": "pintura: força do verniz",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      "vernizRugosidade": {
+        "description": "pintura: rugosidade do verniz",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.05
+      },
+      "flocos": {
+        "description": "pintura: quantidade de flocos metálicos",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      "flocosEscala": {
+        "description": "pintura: tamanho dos flocos",
+        "type": "number",
+        "minimum": 0.01,
+        "maximum": 100,
+        "default": 1
+      },
+      "camadas": {
+        "description": "pintura: até 4 imagens RGBA do pacote, aplicadas por máscara sobre a base"
+      },
+      "transmissao": {
+        "description": "vidro: quanto da luz passa",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.6
+      },
+      "sujeira": {
+        "description": "vidro: quanto de sujeira",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      "sujeiraMapa": {
+        "description": "vidro: imagem de sujeira do pacote",
+        "type": "string",
+        "default": ""
+      },
+      "chuva": {
+        "description": "vidro: quanto de gota de chuva",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      "detalhe": {
+        "description": "plastico: mapa normal de detalhe do pacote",
+        "type": "string",
+        "default": ""
+      },
+      "detalheEscala": {
+        "description": "plastico: força do detalhe",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 4,
+        "default": 1
+      },
+      "detalheRepeticao": {
+        "description": "plastico: quantas vezes o detalhe se repete",
+        "type": "number",
+        "minimum": 0.01,
+        "maximum": 1000,
+        "default": 8
+      }
+    },
+    "additionalProperties": false
+  }
+}

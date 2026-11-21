@@ -349,9 +349,10 @@ Tipos: `padrao`, `pintura` (verniz, flocos, camadas), `vidro` (tingido, sujo, ch
   cache. Prefab pode declarar sonda local (túnel, garagem, terminal).
 - **Difuso:** [Certo] E0b: o ambiente do jogo puro é **Flat** (uma cor só, intensidade 0,751; céu ao meio-dia
   0,45/0,52/0,57). Sem direção nenhuma, o difuso fica chapado, e o SH próprio deixa de ser refinamento e passa a ser
-  necessário. O Extra calcula os harmônicos esféricos (SH) da
-  própria sonda e entrega só aos renderers do Extra (`LightProbeUsage.CustomProvided` +
-  `MaterialPropertyBlock.CopySHCoefficientArraysFrom`). Nada em `RenderSettings` (D3).
+  necessário. O Extra calcula os harmônicos esféricos da própria sonda **na GPU**: `Extra/SHProject` projeta o cubemap numa textura
+  7x1 RGBAFloat (layout `unity_SHAr..SHC`), que os shaders do Extra leem por `MaterialPropertyBlock` (`_ExtraSH`,
+  `_ExtraUseSHTex`). [Certo] O jogo não tem AsyncGPUReadback, e a leitura síncrona custava 7 a 11 ms por sonda.
+  Nada em `RenderSettings` (D3). Detalhes na nota contrato-materiais (2026-11-20 b).
 - **Interior:** sonda separada com caixa do tamanho do salão, para o painel e os bancos não refletirem o céu.
   Oclusão especular pela AO do material.
 - Ônibus Extra em mapa clássico: sondas do ônibus (externa e interior).
@@ -371,6 +372,15 @@ Tipos: `padrao`, `pintura` (verniz, flocos, camadas), `vidro` (tingido, sujo, ch
   procedural com exposição 1,5.
 - Com ACES e exposição fixa, a constante "unidade do jogo por nit" sai da luminância do céu e do sol sob esse
   ACES. A carta de referência (7.9) mede isso na E1.
+- **Constante medida (E1b, 2026-11-20): k = 7,03 × 10⁻⁵ unidade do jogo por nit** (1 unidade ≈ 14.200 nits).
+  Método (lab `carta` + `medir`): esfera da carta com albedo 240 sRGB (ρ = 0,871 linear), Extra/Standard, rugosidade
+  0,5; câmera HDR própria, sem pós (o Beautify só existe na MEPCAMERA), do lado do sol, média 4×4 do centro. Meio-dia,
+  "Clear Sky", sol do Enviro com intensidade 1,504 a 87,6° de elevação, GraficosLab. Leitura: L_jogo = 1,950
+  (Y de Rec. 709). Referência real: difusor branco sob E = 100 klux (sol + céu limpo ao meio-dia), L = ρE/π =
+  27.736 nits. k = 1,950 / 27.736. [Certo] a medida no jogo; [Suposição] os 100 klux, valor típico de literatura
+  (de 90 a 120 klux): k escala com o inverso de E. O runtime usa `_EmissionColor = nits · k`
+  (`ExtraMaterials.GameUnitsPerNit`), e o plugin converte força de emissão do Blender em nits dividindo por k (o HDRI
+  exportado do jogo sai em unidade do jogo, então 1 unidade de cena do Blender = 1 unidade do jogo).
 - **Risco restante:** em qualidades abaixo do Ultra, o Beautify pode ficar desligado, e aí não há curva de tom. O
   conteúdo é calibrado para o Ultra, e o Extra mostra um aviso só no modo dev quando a câmera estiver sem tonemap.
   Sem exceção à D3.
@@ -379,7 +389,7 @@ Tipos: `padrao`, `pintura` (verniz, flocos, camadas), `vidro` (tingido, sujo, ch
 
 | Tipo | Implementação |
 |---|---|
-| Verniz | [Certo] não cabe no G-buffer. Passe forward aditivo com segundo lobo especular (F0 0,04, rugosidade baixa) e base atenuada pelo Fresnel, só nas peças com `verniz > 0` |
+| Verniz | [Certo] não cabe no G-buffer, e o ForwardBase de um shader deferred não roda. Material a mais `Extra/PaintCoat` (forward, Blend One SrcAlpha, F0 0,04, base atenuada pelo Fresnel), só nas peças com `verniz > 0`. Peça com vários submeshes recebe renderer filho `extra_coat_<peça>`, com visibilidade igual à do pai. Não recebe luz pontual (ForwardAdd só se a medida noturna pedir). Detalhes na nota contrato-materiais (2026-11-20) |
 | Flocos | ruído no normal do lobo de base, escala pela distância |
 | Vidro | transparente forward: Fresnel de superfície fina, transmissão tingida, reflexo da sonda, sujeira e chuva por máscara |
 | Serrilhado especular | rugosidade aumentada pela variação do normal nos mips (Toksvig) |
@@ -540,6 +550,14 @@ para um GLB válido, e o `doctor` confere.
 
 Cada etapa termina com revisão do Crivo, relatório ao usuário e parada. A próxima só começa quando ele mandar.
 
+**Ordem decidida pelo usuário em 2026-11-21: o ônibus primeiro, completo.** Tudo do Extra funciona sem o BG3: o BG3
+só melhora luz e visual, e é ele que se adapta ao Extra (7.10), nunca o contrário.
+1. E1b: materiais (em fechamento).
+2. E2 ampliada: painel vivo (sinais, rig, telas, botões, Lua, sons) **mais luzes reais** (faróis, lanternas, salão)
+   **e retrovisores** que refletem a rua. Luzes e espelhos ainda não têm desenho próprio: entram no plano da E2.
+3. Depois do 1 e 2, ainda no ônibus: física própria (E6) e interior com LOD/impostor.
+4. Só então mapa, grafo e tráfego (E3, E4, E5).
+
 | Etapa | Entrega | Donos |
 |---|---|---|
 | **E0** Reconhecimento | spawn do `.ini`, Piglet, tiles, MEPAI/`disableNativeTraffic`, seleção, runtime (.NET, thread, P/Invoke), resposta da câmera (tonemapper, exposição, sol e céu do Enviro), custo de sonda fatiada. Relatório em `saida/fase-extra-E0.md` | Escafandro |
@@ -611,6 +629,13 @@ A E1 é grande. Ela vira duas etapas, cada uma com parada para o usuário.
 |---|---|---|
 | **E1a Pacote e carga** | `PBSLoaderExtra` (assembly, modo dev), `pacote.toml`, carregador TOML tolerante (4.4), `extra build` (gera `.ini`/`models`/`wheels1`/`engine1auto`/portas, GLB sem imagens, BC7/BC5, conversão de Z), cache por SHA-256, troca de caminho no `ModeloGlbPedido`, texturas aplicadas depois do spawn, hot reload, `extra doctor` (primeira versão), **protocolo de lab neutro** dentro do modo dev do Extra (hora, clima, câmera, quadros, fps, bench), reteste da Utils 2.1.0 no jogo, causa do volante | Um ônibus Extra feito só com o `extra build` roda no CCS (linha 9166 10) com rodas, portas, volante e texturas comprimidas; erro de TOML aparece com linha e não derruba o ônibus |
 | **E1b Material** | Shaders do Extra (padrão, pintura com verniz, vidro, emissivo, plástico), `materiais.toml`, sondas e SH próprios (7.6), modo de validação, carta de referência, constante de unidade por nit, plugin de Blender mínimo (exportar com Z convertido, materiais, nomes do jogo a partir de marcas) | A carta de referência no jogo bate com o Blender (mesmo HDRI); sondas dentro do orçamento no CCS |
+
+### 19.1b Mapa de teste (usuário, 2026-11-20)
+
+- **Todo teste do Extra roda no mapa GraficosLab.**
+- **Exceção:** a medida final de custo de cada etapa (ms e chamadas de desenho contra a seção 14 e a 19.3) roda uma vez
+  num mapa pesado (CCS, linha 9166 10). [Certo] O GraficosLab subestima o custo: a mesma sonda custou 1,2 ms nele e
+  1,9 ms no CCS. As metas da seção 14 valem para o mapa pesado.
 
 ### 19.2 Donos
 

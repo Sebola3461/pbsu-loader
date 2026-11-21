@@ -18,6 +18,7 @@ namespace Extra.Cli.Build
         internal Vector3 Center;
         internal float Radius;
         internal string Node;
+        internal Vector3 Origin;    // origem do nó no espaço do jogo
     }
 
     internal sealed class DoorLeaf
@@ -68,6 +69,7 @@ namespace Extra.Cli.Build
                         Tag = tag, Front = front, Left = m.Groups[2].Value == "l",
                         Axle = front ? 1 : 1 + extra,
                         Center = n.TreeBounds.Center, Radius = Math.Max(s.Y, s.Z) / 2f, Node = n.Name,
+                        Origin = GltfGeometry.ToGame(n.World.Translation),
                     });
                 }
                 var d = DoorRx.Match(n.Name);

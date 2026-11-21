@@ -29,6 +29,8 @@ namespace Extra.Format
         [JsonPropertyName("semImagensGlb")] public string StrippedGlb { get; set; }
         [JsonPropertyName("semImagensSha256")] public string StrippedGlbSha256 { get; set; }
         [JsonPropertyName("texturas")] public List<BuiltTexture> Textures { get; set; } = new();
+        [JsonPropertyName("materiais")] public List<BuiltMaterial> Materials { get; set; } = new();
+        [JsonPropertyName("materiaisTomlSha256")] public string MaterialsTomlSha256 { get; set; }
 
         static readonly JsonSerializerOptions Options = new() { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
@@ -47,6 +49,31 @@ namespace Extra.Format
         [JsonPropertyName("altura")] public int Height { get; set; }
         [JsonPropertyName("mips")] public int Mips { get; set; }
         [JsonPropertyName("usos")] public List<TextureUse> Uses { get; set; } = new();
+    }
+
+    /// <summary>
+    /// PBR de um material do GLB e as texturas comprimidas que os shaders do Extra usam (caminhos relativos a gerado/).
+    /// Os fatores vêm do glTF (cor em linear); o materiais.toml os ajusta no jogo, sem novo build.
+    /// </summary>
+    internal sealed class BuiltMaterial
+    {
+        [JsonPropertyName("nome")] public string Name { get; set; }
+        [JsonPropertyName("corBase")] public float[] BaseColor { get; set; } = { 1, 1, 1, 1 };
+        [JsonPropertyName("metal")] public float Metallic { get; set; } = 1;
+        [JsonPropertyName("rugosidade")] public float Roughness { get; set; } = 1;
+        [JsonPropertyName("emissiva")] public float[] Emissive { get; set; } = { 0, 0, 0 };
+        [JsonPropertyName("alfa")] public string AlphaMode { get; set; } = "opaco";
+        [JsonPropertyName("corteAlfa")] public float AlphaCutoff { get; set; } = 0.5f;
+        [JsonPropertyName("normalEscala")] public float NormalScale { get; set; } = 1;
+        [JsonPropertyName("oclusao")] public float OcclusionStrength { get; set; } = 1;
+        [JsonPropertyName("duplaFace")] public bool DoubleSided { get; set; }
+        [JsonPropertyName("mapaBase")] public string BaseMap { get; set; }
+        [JsonPropertyName("mapaOrm")] public string OrmMap { get; set; }
+        [JsonPropertyName("mapaNormal")] public string NormalMap { get; set; }
+        [JsonPropertyName("mapaEmissivo")] public string EmissionMap { get; set; }
+        [JsonPropertyName("camadas")] public List<string> LayerMaps { get; set; } = new();
+        [JsonPropertyName("mapaSujeira")] public string DirtMap { get; set; }
+        [JsonPropertyName("mapaDetalhe")] public string DetailNormalMap { get; set; }
     }
 
     internal sealed class TextureUse

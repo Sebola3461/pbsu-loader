@@ -38,4 +38,19 @@
     <EmbeddedResource Include="$(PkgTomlyn)\lib\netstandard2.0\Tomlyn.dll" LogicalName="Extra.Tomlyn.dll" Visible="false" />
   </ItemGroup>
 
+  <!-- Bundle dos shaders (projeto Unity em Shaders\, do Aquarela): embutido quando o build do Unity já existe. Os .cs
+       do projeto Unity (editor) não são do mod e ficam fora da compilação. -->
+  <ItemGroup>
+    <Compile Remove="Shaders\**" />
+    <None Remove="Shaders\**" />
+    <EmbeddedResource Remove="Shaders\**" />
+    <EmbeddedResource Include="Shaders\Build\extra_shaders" LogicalName="Extra.extra_shaders" Condition="Exists('Shaders\Build\extra_shaders')" />
+  </ItemGroup>
+  <!-- Sem o bundle o DLL sai sem shaders e os materiais voltam para o Piglet sem erro: no Release isso não pode passar. -->
+  <Target Name="RequireShaderBundle" BeforeTargets="Build" Condition="'$(Configuration)' == 'Release' And !Exists('Shaders\Build\extra_shaders')">
+    <Error Text="Falta PBSLoaderExtra\Shaders\Build\extra_shaders (gerado pelo projeto Unity do Aquarela)." />
+  </Target>
+  <ItemGroup>
+  </ItemGroup>
+
 </Project>

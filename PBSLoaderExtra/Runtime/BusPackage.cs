@@ -38,12 +38,13 @@ namespace Extra.Runtime
             internal string IniGlb;
             internal string CachedGlb;        // o que o jogo abriu de fato
             internal GameObject PigletRoot;
-            internal float ModelAt = -1, SpawnedAt = -1;
+            internal float ModelAt = -1, SpawnedAt = -1, GoneAt = -1;
             internal bool Spawned, Applied;
             internal readonly List<LoadedTexture> Textures = new();
             internal readonly List<Texture2D> Retired = new(); // saem depois do próximo Apply
             internal int Aniso = 8;
-            internal DateTime TomlStamp, ManifestStamp;
+            internal DateTime TomlStamp, ManifestStamp, MaterialsStamp;
+            internal TomlDocument MaterialsToml;
             internal float NextPoll;
             internal readonly PacoteExtra Public = new();
             // A Utils limpa os Avisos quando o veículo troca; o que aparece na carga é repetido depois do spawn.
@@ -79,6 +80,8 @@ namespace Extra.Runtime
             _s = s;
             s.Package = PackageFile.Load(dir);
             s.TomlStamp = Stamp(Path.Combine(dir, PackageFile.FileName));
+            s.MaterialsToml = MaterialFile.Load(dir);
+            s.MaterialsStamp = Stamp(Path.Combine(dir, MaterialSchema.FileName));
             Publish(s);
             ReadRuntimeSettings(s, s.Package);
             if (!Compatible(s)) return;
@@ -245,8 +248,17 @@ namespace Extra.Runtime
         {
             var s = _s;
             if (s == null) return;
-            if (!Veiculo.Existe) { if (s.Spawned) Release(); return; }
-            if (s.Spawned) return;
+            // O SDK relê o veículo (nova geração) passando um instante por "sem veículo"; o jogo não pede o GLB de novo,
+            // então o estado só sai se o ônibus continuar ausente (GoneGraceS), e volta inteiro se for o mesmo pacote.
+            if (!Veiculo.Existe) { if (s.Spawned && s.GoneAt < 0) s.GoneAt = Time.realtimeSinceStartup; return; }
+            if (s.Spawned)
+            {
+                if (s.GoneAt < 0) return;
+                s.GoneAt = -1;
+                if (IsPackageVehicle(s)) { s.Applied = false; s.SpawnedAt = Time.realtimeSinceStartup; }
+                else Release();
+                return;
+            }
             // O estado é do ônibus que pediu o GLB; se outro veículo nasceu (o pedido não virou ônibus), ele é largado.
             if (!IsPackageVehicle(s))
             {
@@ -262,6 +274,11 @@ namespace Extra.Runtime
         {
             var s = _s;
             if (s == null) return;
+            if (s.GoneAt >= 0)
+            {
+                if (Time.realtimeSinceStartup - s.GoneAt >= GoneGraceS) Release();
+                return;
+            }
             if (s.Spawned && !s.Applied && ReadyToApply(s)) Apply(s);
             if (ExtraMod.DevMode.Value && s.Spawned && Time.realtimeSinceStartup >= s.NextPoll)
             {
@@ -273,7 +290,7 @@ namespace Extra.Runtime
         // O SDK vê o veículo antes de o Piglet terminar (E0c), e o jogo ainda ajusta os materiais logo depois do import
         // (AjeitaShadersMateriais/AjeitaSkin): espera o modelo e uma folga. Sem o aviso do modelo, desiste de esperar
         // depois de ModelTimeoutS e procura na raiz do veículo.
-        const float SettleS = 0.5f, ModelTimeoutS = 30f;
+        const float SettleS = 0.5f, ModelTimeoutS = 30f, GoneGraceS = 3f;
 
         static bool ReadyToApply(State s)
         {
@@ -287,6 +304,8 @@ namespace Extra.Runtime
         static void Apply(State s)
         {
             s.Applied = true;
+            // As texturas comprimidas entram nos materiais do Piglet, que também são a base dos materiais do Extra.
+            ExtraMaterials.Restore();
             var byMaterial = new Dictionary<string, List<(string Prop, Texture2D Tex)>>(StringComparer.Ordinal);
             int failed = 0;
             foreach (var t in s.Textures)
@@ -330,13 +349,20 @@ namespace Extra.Runtime
                             if (m.HasProperty(prop)) { m.SetTexture(prop, tex); applied++; }
                     }
             s.Public.TexturasAplicadas = applied;
+            int extraMaterials = 0;
+            try { extraMaterials = ExtraMaterials.Apply(roots, s.Manifest, s.MaterialsToml, file => s.Textures.FirstOrDefault(t => t.Info.File == file)?.Texture, s.Aniso); }
+            catch (Exception e) { ExtraMaterials.Restore(); ExtraMod.Log.Warning("materiais do Extra: " + e); }
+            s.Public.MateriaisExtra = extraMaterials;
+            try { if (extraMaterials > 0) ExtraProbes.Start(ExtraMaterials.Renderers.ToList()); else ExtraProbes.Stop(); }
+            catch (Exception e) { ExtraProbes.Stop(); ExtraMod.Log.Warning("sondas do Extra: " + e); }
             var inUse = new HashSet<IntPtr>(s.Textures.Where(t => t.Texture != null).Select(t => t.Texture.Pointer));
             foreach (var r in s.Retired) if (r != null && !inUse.Contains(r.Pointer)) Object.Destroy(r);
             s.Retired.Clear();
             Publish(s, log: false);
             foreach (var (g, title, detail) in s.LoadProblems) Avisos.Notificar(ExtraMod.Name, "carga", g, $"Extra: {title}", detail, 10f);
             s.LoadProblems.Clear();
-            var msg = $"{applied} textura(s) comprimida(s) em {materials} material(is)" + (failed > 0 ? $", {failed} falharam" : "");
+            var msg = $"{applied} textura(s) comprimida(s) em {materials} material(is), {extraMaterials} material(is) do Extra"
+                      + (ShaderBundle.Loaded ? "" : " (sem bundle: materiais do Piglet)") + (failed > 0 ? $", {failed} falharam" : "");
             ExtraMod.Log.Msg($"{s.Package.Id}: {msg}");
             if (failed > 0) Problem(s, Gravidade.Aviso, $"{failed} textura(s) do pacote não carregaram", "Veja o log; rode extra build de novo.");
             else if (ExtraMod.DevMode.Value) Avisos.Notificar(ExtraMod.Name, "aplicado", Gravidade.Info, $"Extra: {s.Package.Name}", msg, 6f);
@@ -368,6 +394,22 @@ namespace Extra.Runtime
                     ReadRuntimeSettings(s, p);
                     if (before != s.Aniso) foreach (var t in s.Textures.Where(t => t.Texture != null)) t.Texture.anisoLevel = s.Aniso;
                     Avisos.Notificar(ExtraMod.Name, "recarregado", Gravidade.Info, $"Extra: {p.Name}", "pacote.toml recarregado", 4f);
+                }
+            }
+
+            var matsPath = Path.Combine(s.Package.Folder, MaterialSchema.FileName);
+            var mst = Stamp(matsPath);
+            if (mst != s.MaterialsStamp)
+            {
+                s.MaterialsStamp = mst;
+                var md = MaterialFile.Load(s.Package.Folder);
+                if (md.Diagnostics.HasErrors) { Publish(s, shownMaterials: md); ExtraMod.Log.Warning($"{s.Package.Id}: materiais.toml com erro, mantida a versão anterior"); }
+                else
+                {
+                    s.MaterialsToml = md;
+                    Publish(s);
+                    s.Applied = false;
+                    Avisos.Notificar(ExtraMod.Name, "recarregado", Gravidade.Info, $"Extra: {s.Package.Name}", "materiais.toml recarregado", 4f);
                 }
             }
 
@@ -415,17 +457,20 @@ namespace Extra.Runtime
 
         static void ReadRuntimeSettings(State s, PackageFile p) => s.Aniso = (int)(p.Document.Integer("texturas", "anisotropia") ?? 8);
 
-        static void Publish(State s, PackageFile shown = null, bool log = true)
+        static void Publish(State s, PackageFile shown = null, bool log = true, TomlDocument shownMaterials = null)
         {
             var p = shown ?? s.Package;
+            var all = new DiagnosticList();
+            all.AddRange(p.Diagnostics);
+            if ((shownMaterials ?? s.MaterialsToml) is TomlDocument md) all.AddRange(md.Diagnostics);
             s.Public.Id = s.Package.Id; s.Public.Nome = s.Package.Name; s.Public.Versao = s.Package.Version; s.Public.Pasta = s.Package.Folder;
-            s.Public.Problemas = p.Diagnostics.Sorted().Select(d => d.ToString()).ToList();
-            if (log) foreach (var d in p.Diagnostics.Sorted())
+            s.Public.Problemas = all.Sorted().Select(d => d.ToString()).ToList();
+            if (log) foreach (var d in all.Sorted())
                 if (d.Level == DiagnosticLevel.Error) ExtraMod.Log.Warning($"{p.Id}: {d}");
                 else if (ExtraMod.DevMode.Value) ExtraMod.Log.Msg($"{p.Id}: {d}");
 
-            var errors = p.Diagnostics.Where(d => d.Level == DiagnosticLevel.Error).ToList();
-            var warnings = p.Diagnostics.Where(d => d.Level == DiagnosticLevel.Warning).ToList();
+            var errors = all.Where(d => d.Level == DiagnosticLevel.Error).ToList();
+            var warnings = all.Where(d => d.Level == DiagnosticLevel.Warning).ToList();
             if (errors.Count > 0)
             {
                 var first = errors[0];
@@ -459,6 +504,8 @@ namespace Extra.Runtime
             var s = _s;
             _s = null;
             if (s == null) return;
+            ExtraProbes.Stop();
+            ExtraMaterials.Restore();
             var all = new Dictionary<IntPtr, Texture2D>();
             foreach (var t in s.Textures.Select(t => t.Texture).Concat(s.Retired)) if (t != null) all[t.Pointer] = t;
             foreach (var t in all.Values) Object.Destroy(t);

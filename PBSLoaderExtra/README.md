@@ -44,8 +44,37 @@ Com o PBSLoaderExtra instalado, o jogo abre o `sem_imagens.glb` (copiado para `U
 Extra põe as texturas comprimidas nos materiais depois que o ônibus aparece. Sem o PBSLoader, o jogo abre o
 `modelo.glb` com as imagens: o ônibus funciona, sem compressão.
 
-Erros do `pacote.toml` aparecem na tela (Avisos) e no log, com arquivo, linha e sugestão. Uma seção com erro fica
-desligada; o ônibus sempre carrega.
+Erros do `pacote.toml` e do `materiais.toml` aparecem na tela (Avisos) e no log, com arquivo, linha e sugestão. Uma
+seção com erro fica desligada; o ônibus sempre carrega.
+
+### Materiais
+
+Com o bundle de shaders do Extra carregado, cada material do GLB vira um material `extra/<nome>` com os shaders do
+Extra, montado do PBR do GLB. O `materiais.toml` (opcional, esquema em `docs/schemas/materiais.schema.json`) muda o
+tipo e os parâmetros por nome de material, sem exportar de novo:
+
+```toml
+["pintura externa"]        # nome com espaço ou ponto vai entre aspas, como no Blender
+tipo     = "pintura"       # padrao | plastico | pintura | vidro | emissivo
+verniz   = 0.9
+flocos   = 0.2
+camadas  = ["logos.png"]   # imagens do pacote, comprimidas pelo extra build
+
+[vidro_lateral]
+tipo        = "vidro"
+transmissao = 0.6
+sujeira     = 0.1
+
+[painel_led]
+tipo = "emissivo"
+nits = 400                 # convertido pela constante do DESENHO 7.7
+interior = true            # reflete a sonda do salão
+```
+
+Números (cor, metal, verniz, nits...) valem na hora, com recarga a quente no modo desenvolvedor. Imagens (`camadas`,
+`sujeiraMapa`, `detalhe`) e `normalDirectX` passam pelo `extra build`. O Extra põe duas sondas de reflexo no ônibus
+(salão e fora), refeitas só quando ele anda, a hora passa meia hora ou o clima muda, e calcula delas a luz difusa (SH)
+só para as peças do Extra. Sem o bundle, ficam os materiais do Piglet com as texturas comprimidas.
 
 ### Modo desenvolvedor
 
@@ -55,8 +84,12 @@ Menu Mods → PBSLoader Extra → Modo desenvolvedor (ou `ModoDesenvolvedor = tr
 - recarga a quente do `pacote.toml` e das texturas: ao salvar, ou ao rodar `extra build` de novo. Um arquivo com erro
   mantém a última versão válida;
 - avisos também para os avisos do pacote (sem o modo, só os erros);
+- recarga a quente do `materiais.toml` e do bundle de shaders (`UserData/PBSLoaderExtra/extra_shaders`, lab
+  `shaders recarregar`);
+- a vista de validação (Ctrl+Alt+V, ou lab `vista N`): albedo, rugosidade, metal, normal e valores fora da faixa;
 - o lab: comandos por arquivo em `UserData/PBSLoaderExtra/lab/`, com o cliente `lab/extra_lab.py` (hora, clima,
-  câmera, quadros, bench, foto, volante, porta, condução);
+  câmera, quadros, bench, foto, volante, porta, condução, sondas, carta de referência, medida da constante por nit,
+  exportação da sonda do jogo como `.hdr` para o Blender);
 - o jogo continua rodando sem foco na janela.
 
 ## Para mods

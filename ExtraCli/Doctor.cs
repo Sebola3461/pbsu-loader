@@ -16,6 +16,7 @@ namespace Extra.Cli
     internal static class Doctor
     {
         const string Model = "modelo";
+        const float WheelOriginToleranceM = 0.02f;
 
         // Trechos que o jogo interpreta no nome (E0 3.1: sufixos de tile, _gps_ e _det1 dos detalhes).
         static readonly Regex GameSuffixRx = new("_det1|_rand_\\d+_|_gps_|_transparent_|_cutout_|_emissive_|_additive_|_invisible_|_gencol_|_dirtroad_|_low_speed_zone_|_force_exit_", RegexOptions.Compiled);
@@ -76,6 +77,11 @@ namespace Extra.Cli
                 if (Math.Abs(fl.Center.X + fr.Center.X) > 0.05f)
                     d.Warning(file, 0, $"as rodas dianteiras não são simétricas em X ({F(fl.Center.X)} e {F(fr.Center.X)})", "O ônibus vai puxar para um lado.");
             }
+            // O build põe o pivô no centro da malha e o jogo gira o pivô, então a roda não balança; a
+            // origem fora do centro só confunde quem edita o modelo.
+            foreach (var w in parts.Wheels.Where(w => Vector3.Distance(w.Origin, w.Center) > WheelOriginToleranceM))
+                d.Hint(file, 0, $"a origem da roda {w.Node} está a {F(Vector3.Distance(w.Origin, w.Center) * 100)} cm do centro da malha",
+                    "No jogo a roda gira pelo centro mesmo assim; para editar no Blender, use Centralizar origens do plugin.");
             foreach (var w in parts.Wheels.Where(w => w.Radius < 0.2f || w.Radius > 0.8f))
                 d.Warning(file, 0, $"a roda {w.Node} tem raio {F(w.Radius)} m", "Confira a escala.");
             if (parts.Wheels.Count > 0)
@@ -104,6 +110,84 @@ namespace Extra.Cli
                 else if (Math.Max(w, h) > max) d.Hint(file, 0, $"{name} tem {w}×{h}", $"O build reduz para {max} ([texturas] tamanhoMaximo).");
                 if ((w & (w - 1)) != 0 || (h & (h - 1)) != 0) d.Hint(file, 0, $"{name} tem {w}×{h}, fora de potência de 2", "Mipmaps de potência de 2 filtram melhor.");
             }
+        }
+
+        // Faixas do DESENHO 7.9: albedo de dielétrico entre ~30 e ~240 em sRGB; metal com albedo claro (o albedo do metal
+        // é a cor do reflexo); rugosidade 0 é espelho perfeito, que serrilha.
+        const int DielectricMin = 30, DielectricMax = 240, MetalMinSrgb = 140;
+        const double MetalThreshold = 0.5, GlossyThreshold = 0.02, Share = 0.10;
+        const int SampleTarget = 65536;
+
+        internal static void TextureRanges(PreparedModel m, DiagnosticList d)
+        {
+            var file = m.Package.ModelFile ?? Model;
+            var decoded = new Dictionary<int, ImageResult>();
+            ImageResult Img(int i)
+            {
+                if (i < 0) return null;
+                if (decoded.TryGetValue(i, out var r)) return r;
+                try { r = Cli.Build.TextureCompressor.Decode(GlbTools.ImageBytes(m.Glb, i)); } catch (Exception) { r = null; }
+                return decoded[i] = r;
+            }
+
+            // Material só de fator (sem imagem) tem a mesma cor inteira: vão juntos num aviso só, não um por material.
+            var flatOut = new List<string>();
+            foreach (var (mat, baseImg, mrImg, occImg, nrmImg, _) in m.Materials.Materials)
+            {
+                // No vidro e na mistura a cor é tinta, não albedo: a faixa não vale.
+                bool tinted = m.MaterialsToml.Text(mat.Name, "tipo") == "vidro" || (m.MaterialsToml.Text(mat.Name, "alfa") ?? mat.AlphaMode) == "mistura";
+                if (tinted) continue;
+                var baseI = Img(baseImg);
+                var mrI = Img(mrImg);
+                int n = 0, outDielectric = 0, metalPx = 0, darkMetal = 0, glossy = 0;
+                int w = baseI?.Width ?? mrI?.Width ?? 1, h = baseI?.Height ?? mrI?.Height ?? 1;
+                int step = Math.Max(1, (int)Math.Sqrt((double)w * h / SampleTarget));
+                for (int y = 0; y < h; y += step)
+                    for (int x = 0; x < w; x += step)
+                    {
+                        n++;
+                        double metal = mat.Metallic * (mrI == null ? 1 : At(mrI, x, y, w, h, 2) / 255.0);
+                        double rough = mat.Roughness * (mrI == null ? 1 : At(mrI, x, y, w, h, 1) / 255.0);
+                        int srgb = baseI == null ? 255 : Lum(baseI, x, y, w, h);
+                        srgb = (int)(srgb * Math.Pow(Max3(mat.BaseColor), 1 / 2.2));
+                        if (metal >= MetalThreshold) { metalPx++; if (srgb < MetalMinSrgb) darkMetal++; }
+                        else if (srgb < DielectricMin || srgb > DielectricMax) outDielectric++;
+                        if (rough < GlossyThreshold) glossy++;
+                    }
+                if (n == 0) continue;
+                string Pct(int k) => $"{100.0 * k / n:0}%";
+                if (outDielectric > n * Share && baseI == null && mrI == null) flatOut.Add(mat.Name);
+                else if (outDielectric > n * Share)
+                    d.Warning(file, 0, $"material \"{mat.Name}\": {Pct(outDielectric)} do albedo fora de 30–240 sRGB", "Preto ou branco puro não existe em material real; use 30–240.");
+                if (metalPx > 0 && darkMetal > metalPx * Share)
+                    d.Warning(file, 0, $"material \"{mat.Name}\": metal com albedo escuro em {100.0 * darkMetal / metalPx:0}% da área metálica", "O albedo do metal é a cor do reflexo: fica acima de ~140 sRGB.");
+                if (glossy > n * Share)
+                    d.Hint(file, 0, $"material \"{mat.Name}\": rugosidade quase 0 em {Pct(glossy)}", "Espelho perfeito serrilha; 0,05 já parece polido.");
+
+                var nI = Img(nrmImg);
+                if (nI != null && AverageChannel(nI, 2) < 160)
+                    d.Warning(file, 0, $"material \"{mat.Name}\": o mapa normal não parece um mapa normal (azul médio baixo)", "Confira se a imagem certa está no encaixe de normal.");
+            }
+            if (flatOut.Count > 0)
+                d.Warning(file, 0, $"{flatOut.Count} material(is) sem textura com cor fora de 30–240 sRGB: {string.Join(", ", flatOut.Take(8))}{(flatOut.Count > 8 ? ", ..." : "")}",
+                    "Cor base 1,0 é branco perfeito (255); um branco real fica em ~0,85 (240 sRGB).");
+        }
+
+        static int At(ImageResult img, int x, int y, int w, int h, int channel) =>
+            img.Data[((y * img.Height / h) * img.Width + x * img.Width / w) * 4 + channel];
+
+        static int Lum(ImageResult img, int x, int y, int w, int h) =>
+            Math.Max(At(img, x, y, w, h, 0), Math.Max(At(img, x, y, w, h, 1), At(img, x, y, w, h, 2)));
+
+        static double Max3(float[] c) => c == null || c.Length < 3 ? 1 : Math.Max(c[0], Math.Max(c[1], c[2]));
+
+        static double AverageChannel(ImageResult img, int channel)
+        {
+            long sum = 0; int n = 0;
+            int step = Math.Max(1, (int)Math.Sqrt((double)img.Width * img.Height / SampleTarget));
+            for (int y = 0; y < img.Height; y += step)
+                for (int x = 0; x < img.Width; x += step) { sum += img.Data[(y * img.Width + x) * 4 + channel]; n++; }
+            return n == 0 ? 255 : (double)sum / n;
         }
 
         /// <summary>Confere se os arquivos gerados ainda batem com o pacote e com o modelo (peça longe do pivô).</summary>

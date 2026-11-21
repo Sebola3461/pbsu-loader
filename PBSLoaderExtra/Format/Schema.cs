@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Extra.Format
 {
-    internal enum ValueKind { Text, Integer, Number, Boolean, Vector3, Choice, TextList }
+    internal enum ValueKind { Text, Integer, Number, Boolean, Vector3, Choice, TextList, PointList }
 
     internal sealed class KeySchema
     {
@@ -50,6 +50,7 @@ namespace Extra.Format
         internal SectionSchema Bool(string name, bool def, string desc) => Add(name, ValueKind.Boolean, def, desc, false);
         internal SectionSchema Vec3(string name, string desc) => Add(name, ValueKind.Vector3, null, desc, false);
         internal SectionSchema TextList(string name, string desc) => Add(name, ValueKind.TextList, null, desc, false);
+        internal SectionSchema Points(string name, string desc) => Add(name, ValueKind.PointList, null, desc, false);
         internal SectionSchema Choice(string name, string def, string desc, params string[] choices)
         { Add(name, ValueKind.Choice, def, desc, def == null); Keys[^1].Choices = choices; return this; }
         // Sem padrão e sem obrigação: vale o que o GLB disser.

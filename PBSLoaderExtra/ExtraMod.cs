@@ -42,7 +42,7 @@ namespace Extra
             var cat = MelonPreferences.CreateCategory(Name, "PBSLoader Extra");
             DevMode = cat.CreateEntry("ModoDesenvolvedor", false, "Modo desenvolvedor",
                 "Recarrega pacote.toml e texturas ao salvar, mostra avisos de pacote e liga o lab (UserData/PBSLoaderExtra/lab).");
-            if (!Sdk.Requer("2.2", Name)) return;
+            if (!Sdk.Requer("2.3", Name)) return;
 
             // Sem foco a Unity para o Update e o lab não responde.
             if (DevMode.Value) UnityEngine.Application.runInBackground = true;
@@ -66,6 +66,7 @@ namespace Extra
                 }
                 else if (labOn) { labOn = false; Sdk.Seguro(Runtime.Lab.Stop, "Extra.Lab"); }
             };
+            Sdk.QuadroTardio += () => Sdk.Seguro(Runtime.Rig.LateFrame, "Extra.Rig");
             Sdk.QuadroTardio += () => { if (DevMode.Value) Sdk.Seguro(Runtime.Lab.LateFrame, "Extra.Lab"); };
             LoggerInstance.Msg($"PBSLoaderExtra {Pacotes.Versao} (modo desenvolvedor {(DevMode.Value ? "ligado" : "desligado")})");
         }
@@ -74,6 +75,15 @@ namespace Extra
         {
             try { PBSLoaderCommonInterface.PainelMods.Nome(Name, "PBSLoader Extra"); }
             catch (Exception e) { LoggerInstance.Warning("PainelMods: " + e.Message); }
+            if (DevMode.Value)
+                try
+                {
+                    PBSLoaderCommonInterface.Paineis.Criar(Name, "sinais", "Sinais do rig", "Ctrl+Alt+S")
+                        .Texto(Runtime.Rig.Describe)
+                        .Texto(Runtime.Rig.PartLines)
+                        .Texto(Runtime.Rig.SignalLines);
+                }
+                catch (Exception e) { LoggerInstance.Warning("painel de sinais: " + e.Message); }
         }
     }
 
@@ -98,7 +108,7 @@ namespace Extra
     /// <summary>Pacotes Extra carregados. API pública do PBSLoaderExtra (em português, como o SDK).</summary>
     public static class Pacotes
     {
-        public const string Versao = "0.1.0";
+        public const string Versao = "0.2.0";
 
         /// <summary>Pacote do ônibus do jogador, ou null se o ônibus não é Extra.</summary>
         public static PacoteExtra Onibus => Runtime.BusPackage.Public;

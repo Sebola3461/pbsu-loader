@@ -103,6 +103,8 @@ def node_name_for_mark(obj):
         return game_names.STEERING_NODE
     if mark.kind == game_names.KIND_SPEED_POINTER:
         return game_names.SPEED_POINTER_NODE
+    if mark.kind == game_names.KIND_RPM_POINTER:
+        return game_names.RPM_POINTER_NODE
     if mark.kind == game_names.KIND_DOOR:
         return game_names.door_node_name(mark.door_side, mark.door_number, mark.door_leaf)
     return None
@@ -164,6 +166,19 @@ def _cannot_apply(obj):
     return None
 
 
+def _flip_faces(mesh):
+    """Mesh.flip_normals não existe em todas as versões do Blender; o bmesh serve em qualquer uma."""
+    if hasattr(mesh, "flip_normals"):
+        mesh.flip_normals()
+        return
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+
+
 def apply_scale(obj):
     """Aplica a escala local à malha. Escala negativa inverte a ordem dos vértices; flip_normals() devolve as faces para fora.
     Malha compartilhada: se todos os usuários têm a mesma escala, aplica uma vez e preserva o instanciamento.
@@ -186,7 +201,7 @@ def apply_scale(obj):
     for user in users:
         user.scale = (1.0, 1.0, 1.0)
     if negative:
-        obj.data.flip_normals()
+        _flip_faces(obj.data)
     return "flipped" if negative else "ok"
 
 

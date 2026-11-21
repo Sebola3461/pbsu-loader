@@ -3,9 +3,10 @@
 import re
 from collections import Counter
 
+import bpy
 from mathutils import Vector
 
-from . import game_names, materials, scene_model
+from . import cli_bridge, game_names, materials, rig_properties, rig_writer, scene_model, signals
 from .report import IssueList
 
 MODEL_FILE = "modelo.glb"
@@ -21,6 +22,7 @@ LIST_LIMIT = 5
 
 PACKAGE_ID_RX = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
 SEMVER_RX = re.compile(r"^\d+\.\d+\.\d+$")
+BARE_KEY_RX = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 def validate(context, require_folder=False):
@@ -44,9 +46,12 @@ def validate(context, require_folder=False):
             issues.warning(MODEL_FILE, f"o modelo mede {length:.3g} m de comprimento", "Confira a escala (1 unidade = 1 metro) e a frente (-Y).")
 
     _game_names(objects, parts, issues)
+    _piglet_collisions(objects, issues)
     _wheels(parts, members, depsgraph, issues, settings)
     _steering(parts, members, depsgraph, issues, settings)
     _doors(parts, issues)
+    _rig(objects, excluded, issues)
+    _animations(objects, excluded, issues)
     _transforms(meshes, issues)
     _primitives(meshes, issues)
     _textures(materials.used_materials(objects), settings.texture_max_size, issues)
@@ -78,6 +83,18 @@ def _body_bounds(meshes, members, depsgraph):
     low = Vector(tuple(min(b.low[i] for b in boxes) for i in range(3)))
     high = Vector(tuple(max(b.high[i] for b in boxes) for i in range(3)))
     return scene_model.Bounds(low, high)
+
+
+def _piglet_collisions(objects, issues):
+    """O Piglet troca \".\" por \"_\" em nós e materiais: \"Ponteiro.001\" e \"Ponteiro_001\" viram o mesmo nome no jogo."""
+    for what, names in (("nó", [rig_writer.node_name(o) for o in objects]), ("material", sorted(m.name for m in materials.used_materials(objects)))):
+        seen = {}
+        for name in names:
+            seen.setdefault(name.replace(".", "_"), []).append(name)
+        for swapped, originals in seen.items():
+            if len(set(originals)) > 1:
+                issues.warning(MODEL_FILE, f"o {what} {' e '.join(chr(34) + n + chr(34) for n in sorted(set(originals)))} viram o mesmo nome no jogo (\"{swapped}\"): o Piglet troca \".\" por \"_\"",
+                               "Renomeie um deles; o rig acha o nó ou o material pelo nome.")
 
 
 def _game_names(objects, parts, issues):
@@ -154,6 +171,174 @@ def _pivot_issue(issues, obj, offset, what, settings):
         why = "tem filhos ou modificadores" if not scene_model.can_center(obj) else "a opção de centralizar está desligada"
         issues.error(MODEL_FILE, text + f": a peça gira fora do eixo e {why}",
                      "Ponha a origem no centro da malha (Centralizar origens, ou à mão).")
+
+
+def _glb_materials(objects):
+    names = set()
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        for index in {p.material_index for p in obj.data.polygons}:
+            if index < len(obj.material_slots) and obj.material_slots[index].material:
+                names.add(obj.material_slots[index].material.name)
+    return names
+
+
+class _RigCheck:
+    """Confere uma ligação com as mesmas regras e o mesmo texto do extra doctor (contrato-rig v1)."""
+
+    def __init__(self, glb_materials, clips, issues):
+        self.glb_materials, self.clips, self.issues, self.unchecked = glb_materials, clips, issues, 0
+        self.queue = []
+        self.where = ""
+
+    def error(self, message, suggestion=""):
+        self.issues.error(f"rig.toml, {self.where}", message, suggestion)
+
+    def expression(self, key, text, tipo):
+        self.queue.append((self.where, key, text, tipo))
+
+    def resolve_expressions(self):
+        """Uma chamada só ao CLI para todas as expressões da cena."""
+        answers = cli_bridge.check_expressions([(text, tipo) for _, _, text, tipo in self.queue])
+        for (where, key, _, _), answer in zip(self.queue, answers):
+            if answer is None:
+                self.unchecked += 1
+            elif not answer[0]:
+                column, message = answer[1].split(":", 1)
+                wrong_type = re.match(r"\s*o resultado precisa ser (.+?), e esta expressão dá", message)
+                if wrong_type:   # texto do contrato para erro de tipo
+                    self.where = where
+                    self.error(f"{key} precisa ser {wrong_type.group(1)}")
+                else:
+                    self.issues.error(f"rig.toml, {where}, {key}, {column}", message.strip())
+        self.queue = []
+
+    def signal(self, binding):
+        name = binding.signal_name.strip()
+        if not name:
+            self.error("o sinal está vazio.")
+        elif binding.signal_choice != "CUSTOM":
+            return
+        elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", name):
+            if not signals.is_known(name):
+                near = signals.suggest(name)
+                self.error(f"o sinal \"{name}\" não existe.", f"Você quis dizer \"{near}\"?" if near else "")
+        else:
+            self.expression("sinal", name, "numero")
+
+    def dynamics(self, binding):
+        if binding.spring > 0 and binding.smooth > 0:
+            self.error("use suavizar ou mola, não os dois.")
+
+    def curve(self, binding, clip):
+        values = [p.signal_value for p in binding.points]
+        known = signals.get(binding.signal_name)
+        if known and known["tipo"] == "logico" and values and max(values) > 1:
+            self.issues.warning(f"rig.toml, {self.where}", f"o sinal {binding.signal_name} é lógico (entra como 0 ou 1), mas o mapa vai até {max(values):g}.",
+                                "Para porta, tampa ou janela use uma ligação Parte.")
+        if any(b <= a for a, b in zip(values, values[1:])):
+            self.error("o mapa precisa de entradas em ordem crescente.")
+        if clip and any(not 0.0 <= p.output <= 1.0 for p in binding.points):
+            self.error("o mapa de um clipe usa tempo de 0 a 1.")
+
+    def material(self, name):
+        if name not in self.glb_materials:
+            self.error(f"o material \"{name}\" não existe no modelo.")
+
+    def game_node(self, clip_name, objects):
+        for obj in objects:
+            node = rig_writer.node_name(obj)
+            if game_names.embedded_game_name(node) and any(a.name == clip_name for a in _assigned_actions(obj)):
+                self.issues.warning(f"rig.toml, {self.where}", f"o clipe \"{clip_name}\" anima o nó \"{node}\", que é do jogo; o clipe não alcança a peça.",
+                                    "Anime uma peça sem marca do jogo, ou deixe o jogo cuidar dela pelo .ini.")
+
+    def clip(self, name):
+        if name not in self.clips:
+            listed = ", ".join(sorted(self.clips)) or "nenhum; exporte com animações"
+            self.error(f"o clipe \"{name}\" não existe no modelo (clipes: {listed}).")
+
+
+def _rig(objects, excluded, issues):
+    for obj, reason in excluded:
+        if len(obj.pbsx_rig):
+            issues.warning("rig.toml", f"\"{obj.name}\" tem {len(obj.pbsx_rig)} ligação(ões) de rig, mas ficou fora do GLB ({reason}); elas não serão gravadas")
+    check = _RigCheck(_glb_materials(objects), {a.name for o in objects for a in _assigned_actions(o)}, issues)
+    seen = {}
+    kinds = rig_properties
+    for obj, binding in rig_writer.bindings_of(objects):
+        section = kinds.SECTION_OF_KIND[binding.kind]
+        check.where = f"[{section}.{binding.section}]"
+        if not binding.section.strip():
+            issues.error("rig.toml", f"\"{obj.name}\": uma ligação de rig está sem nome de seção")
+        elif (section, binding.section) in seen:
+            check.error(f"seção repetida em \"{obj.name}\" e \"{seen[(section, binding.section)]}\".", "O nome é único por tipo.")
+        seen.setdefault((section, binding.section), obj.name)
+        kind = binding.kind
+        if kind == kinds.KIND_POINTER and game_names.is_game_pointer(rig_writer.node_name(obj)):
+            check.error(f"o nó \"{rig_writer.node_name(obj)}\" é um ponteiro do jogo.", "Tire a marca para o rig mandar.")
+        if kind in kinds.CURVE_KINDS:
+            check.signal(binding)
+            check.dynamics(binding)
+            check.curve(binding, kind == kinds.KIND_CLIP)
+            if kind == kinds.KIND_CLIP:
+                check.clip(binding.clip)
+                check.game_node(binding.clip, objects)
+        elif kind == kinds.KIND_LIGHT:
+            if not binding.light_node and not binding.material:
+                check.error("falta \"no\" ou \"material\". Uma luz liga um nó (objeto) ou a emissão de um material.")
+            if binding.material:
+                check.material(binding.material)
+            check.expression("quando", binding.condition, "logico")
+            if binding.intensity.strip():
+                check.expression("intensidade", binding.intensity, "numero") if binding.material else check.error("intensidade só vale com material.")
+        elif kind == kinds.KIND_VISIBLE:
+            check.expression("quando", binding.condition, "logico")
+        elif kind == kinds.KIND_MATERIAL:
+            check.material(binding.material)
+            check.expression("valor", binding.value, "numero")
+        elif kind == kinds.KIND_PART:
+            check.clip(binding.clip)
+            check.game_node(binding.clip, objects)
+            check.expression("quando", binding.condition, "logico")
+            if not binding.state_start.strip() or binding.state_start == binding.state_end or not binding.state_end.strip():
+                check.error("os estados precisam de dois nomes diferentes.")
+    check.resolve_expressions()
+    if check.unchecked:
+        issues.hint("rig.toml", f"{check.unchecked} expressão(ões) não foram conferidas: sem extra.exe ou sem o comando extra check-expr",
+                    "Aponte o extra.exe nas preferências; o extra doctor confere de novo.")
+
+
+def _assigned_actions(obj):
+    data = obj.animation_data
+    if data is None:
+        return []
+    actions = [data.action] if data.action else []
+    actions += [strip.action for track in data.nla_tracks for strip in track.strips if strip.action]
+    return actions
+
+
+def _animations(objects, excluded, issues):
+    exported = {}
+    for obj in objects:
+        for action in _assigned_actions(obj):
+            exported.setdefault(action.name, obj.name)
+    for obj, reason in excluded:
+        for action in _assigned_actions(obj):
+            if action.name not in exported:
+                issues.warning(MODEL_FILE, f"o clipe \"{action.name}\" está em \"{obj.name}\", que ficou fora do GLB ({reason}); ele não será exportado")
+    unassigned = sorted(a.name for a in bpy.data.actions if a.name not in exported and not any(a in _assigned_actions(o) for o, _ in excluded))
+    if unassigned:
+        issues.warning(MODEL_FILE, f"{len(unassigned)} action(s) sem objeto exportado: {_names(unassigned)}",
+                       "O GLB só leva a action que está ligada a um objeto (ou numa faixa NLA dele). Atribua ao objeto do nó.")
+    for name in sorted(exported):
+        if not BARE_KEY_RX.match(name):
+            issues.warning("rig.toml", f"o nome do clipe \"{name}\" não vira chave TOML simples (tem espaço, ponto ou outro caractere)",
+                           "Use só letras, números, _ e -; o rig.toml cita o clipe pelo nome.")
+    idle = sorted(n for n in exported if n not in rig_writer.cited_clips(objects))
+    if idle:
+        issues.warning("rig.toml", f"{len(idle)} action(s) que nenhuma ligação Clipe ou Parte cita não vão para o GLB: {_names(idle)}",
+                       "O jogo tocaria sozinho, ao nascer, um clipe que o rig não cita. Acrescente uma ligação no painel Rig para exportá-lo.")
 
 
 def _publish_excluded(settings, excluded, issues):

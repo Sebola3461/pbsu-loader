@@ -6,7 +6,7 @@
     <AssemblyName>extra</AssemblyName>
     <RootNamespace>Extra.Cli</RootNamespace>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -24,6 +24,7 @@
   <!-- Formato do pacote: o mesmo código que o PBSLoaderExtra usa no jogo. -->
   <ItemGroup>
     <Compile Include="..\PBSLoaderExtra\Format\*.cs" Link="Format\%(Filename)%(Extension)" />
+    <Compile Include="..\PBSLoaderCommonUtils\Veiculos\SignalCatalog.cs" Link="Format\SignalCatalog.cs" />
   </ItemGroup>
 
 </Project>

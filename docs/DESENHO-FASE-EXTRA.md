@@ -677,3 +677,61 @@ Relatório: `L:\pbs_dump\saida\fase-extra-E1a.md`. Cenário D11 (só Utils, Inte
 | Ordem | [Certo] O SDK vê o veículo antes do `OnComplete` do Piglet; o Extra aplica as texturas depois do modelo carregado e de uma folga de 0,5 s |
 | Foco | [Certo] Sem foco a Unity para o Update; no modo desenvolvedor o Extra liga `runInBackground` para o lab responder |
 
+
+## 21. Plano da E2 (2026-11-21)
+
+Escopo decidido pelo usuário (seção 15): painel vivo **mais** luzes reais **mais** retrovisores. Tudo funciona sem o BG3.
+Reconhecimento: `saida/fase-extra-E2-recon-jogo.md` (Escafandro) e `saida/fase-extra-E2-recon-custo.md` (Aquarela).
+
+### 21.1 O que o reconhecimento decidiu
+
+- [Certo] **Retrovisor é o item caro.** Cada render de câmera custa de 2,5 a 4 ms no CCS (limitado pela CPU), quase sem
+  depender da resolução. Luz real custa de 0,2 a 1,4 ms e não cresce de 2 para 8 luzes.
+- [Certo] **Num ônibus Extra, as 4 câmeras de espelho do jogo rodam à toa** (~0,8 render por quadro, sem espelho para
+  mostrar a imagem). Desligá-las poupa 1,71 ms.
+- **Decisão do usuário (2026-11-21): retrovisor no ritmo do jogo.** Padrão: esquerdo a cada 2 quadros, os demais a cada
+  3, sem sombra na câmera do espelho, `farClip` 60 m, RT 256x512, parados fora da vista do motorista. Menu da
+  Interface: desligado / igual ao jogo / fluido (1 render por quadro). Medido com 1 render por quadro: +1,39 ms sobre o
+  clássico; [Provável] no ritmo do jogo, perto de zero.
+- [Certo] O painel do jogo já fornece velocidade, rpm, setas, pisca-alerta, farol, bateria, freios, ré, parada
+  solicitada, portas e ar-condicionado. Combustível, pressão de ar, odômetro e temperatura vêm do SDK.
+- Halo dos postes: alarme falso (o halo continua aceso com 0, 4 e 8 luzes do Extra).
+
+### 21.2 Divisão
+
+| Etapa | Entrega | Pronto quando |
+|---|---|---|
+| **E2a Sinais e rig** | `Sinais` na Utils (5.1), compilador de expressões (5.2), `rig.toml` com `ponteiros`, `luzes` (só emissivo e objeto), `visiveis`, `materiais`, `clipes`, `partes`; volante e ponteiros pelos nós já marcados no plugin; inspetor de sinais no modo dev; painel de rig no plugin; `doctor` valida sinal e nó | No ônibus real, velocímetro, conta-giros, volante, setas, freio, ré e farol seguem o jogo; rig ≤ 0,3 ms no CCS, sem alocação por quadro |
+| **E2b Luzes reais e retrovisores** | `luzes` com `real` (spot/point, sombra só nos faróis, dura 512, até 8 por ônibus do jogador, nenhuma em ônibus de IA); retrovisores do Extra no ritmo do jogo; desligar as câmeras de espelho do jogo no ônibus Extra e devolver o estado ao sair; opção no menu da Interface; marca de espelho no plugin | Custo sobre o ônibus clássico ≤ 0,7 ms no CCS (ruído da medida) no padrão; nada do cenário some; as regras da 21.3 respeitadas |
+| **E2c Telas, interação, sons e Lua** | `telas` (7 segmentos, dot-matrix, LCD), `botoes` com collider e cursor (6.3), `sons`, Lua (MoonSharp) com sandbox | Letreiro e odômetro do ônibus real funcionam; botão clicável liga o farol; Lua ≤ 0,2 ms por pacote; revisão de segurança do sandbox |
+
+A E2a vem antes porque E2b e E2c se apoiam nos sinais. E2b e E2c podem andar em paralelo depois dela.
+
+### 21.3 Regras do jogo que o Extra respeita (Escafandro)
+
+- Luz real do Extra obedece a `MepMobileControls.TemLuzReal`, `usarLuzLeveNoBusao`, às preferências `luzRealFarois`,
+  `luzRealInternas` e `luzRealPortas`, e a `ForcarDesligarTodasLuzesAgora`.
+- Quando o FPS cai, o gerente do jogo (`FPSDisplayNovo.VeSeTahBaixosFPSPraLimitarRecursos`) desliga luz real e sombra.
+  O Extra segue esse gerente; não cria outro.
+- Estado de luz do ônibus: `Mep.MEPControlesBus` (farol alto e baixo, `luzesDoBusao`, `ProcessaLuzesRapidas`). Os
+  sinais `luzes.*` leem dali pela fachada do SDK.
+- Critério de pronto de toda a E2: **um ônibus Extra não apaga nem muda nada do cenário.**
+
+### 21.4 Donos
+
+- Ferrolho: `Sinais` (Utils), rig e expressões no `PBSLoaderExtra`, Lua, retrovisores (C#), `doctor`.
+- Aquarela: luzes reais (shader e custo), material de espelho e de tela, medida final de custo.
+- Cinzel: painel de rig no plugin (sinal, curva, eixo; marca de espelho, luz e tela).
+- Vitral: opção de retrovisor no menu da Interface (E2b), pela API que já existe.
+- Escafandro: só leitura, sob pedido (rpm no VPP, espelhos no modo mobile).
+- Crivo: revisão ao fim de cada subetapa, e revisão de segurança do Lua na E2c.
+
+### 21.5 Riscos
+
+- **Clipes do Blender:** [Certo] E2a passo 1 (Ferrolho): o Piglet importa animação de GLB no jogo, como `Animation`
+  legacy com um clipe por action e a `Static Pose` de repouso. Tocar por tempo (`normalizedTime`, `speed` 0, `Sample()`)
+  funciona. Os clipes vêm do GLB; não há curva própria no `rig.toml`. O plugin exportava com `export_animations` desligado.
+- **rpm:** o índice exato no VPP ainda não foi lido (lacuna do Escafandro).
+- **Espelhos no modo mobile:** os valores de `AtualizaEspelhosMobile` não foram lidos.
+- **Lua:** é código de terceiros rodando no jogo. Sandbox sem IO, sem reflexão, com orçamento de instruções; sem isso,
+  a E2c não fecha.

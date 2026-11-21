@@ -45,6 +45,9 @@ namespace Extra.Runtime
             internal int Aniso = 8;
             internal DateTime TomlStamp, ManifestStamp, MaterialsStamp;
             internal TomlDocument MaterialsToml;
+            internal RigDefinition Rig;
+            internal Dictionary<string, Transform> Nodes;   // nós do GLB na carga, antes de o jogo mexer
+            internal DateTime RigStamp;
             internal float NextPoll;
             internal readonly PacoteExtra Public = new();
             // A Utils limpa os Avisos quando o veículo troca; o que aparece na carga é repetido depois do spawn.
@@ -82,6 +85,8 @@ namespace Extra.Runtime
             s.TomlStamp = Stamp(Path.Combine(dir, PackageFile.FileName));
             s.MaterialsToml = MaterialFile.Load(dir);
             s.MaterialsStamp = Stamp(Path.Combine(dir, MaterialSchema.FileName));
+            s.Rig = RigFile.Load(dir);
+            s.RigStamp = Stamp(Path.Combine(dir, RigSchema.FileName));
             Publish(s);
             ReadRuntimeSettings(s, s.Package);
             if (!Compatible(s)) return;
@@ -239,9 +244,15 @@ namespace Extra.Runtime
         {
             if (ExtraMod.DevMode.Value) ExtraMod.Log.Msg($"[glb] carregado {path} ({model.name})");
             var s = _s;
-            if (s?.CachedGlb == null || !string.Equals(Path.GetFullPath(path), s.CachedGlb, StringComparison.OrdinalIgnoreCase)) return;
+            // Sem build válido o jogo abre o GLB original (sem textura comprimida); o rig e os materiais valem do mesmo jeito.
+            var expected = s?.CachedGlb ?? s?.IniGlb;
+            if (expected == null || !string.Equals(Path.GetFullPath(path), expected, StringComparison.OrdinalIgnoreCase)) return;
             s.PigletRoot = model;
             s.ModelAt = Time.realtimeSinceStartup;
+            s.Nodes = new Dictionary<string, Transform>(StringComparer.Ordinal);
+            foreach (var t in model.GetComponentsInChildren<Transform>(true)) if (!s.Nodes.ContainsKey(t.name)) s.Nodes[t.name] = t;
+            // GLB grande (sem o cache do build) termina de carregar depois do spawn: aplica de novo com o modelo inteiro.
+            if (s.Applied) s.Applied = false;
         }
 
         static void OnVehicleChanged()
@@ -304,6 +315,8 @@ namespace Extra.Runtime
         static void Apply(State s)
         {
             s.Applied = true;
+            // O rig guarda a emissão e a pose de repouso dos materiais e nós de agora: sai antes de os materiais mudarem.
+            Rig.Stop();
             // As texturas comprimidas entram nos materiais do Piglet, que também são a base dos materiais do Extra.
             ExtraMaterials.Restore();
             var byMaterial = new Dictionary<string, List<(string Prop, Texture2D Tex)>>(StringComparer.Ordinal);
@@ -331,11 +344,7 @@ namespace Extra.Runtime
                     list.Add((u.Property, t.Texture));
                 }
             }
-            // O jogo tira rodas, portas e volante da raiz do GLB e pendura no veículo: a busca é na raiz do veículo,
-            // mais o modelo se ele ainda não estiver dentro dela.
-            var roots = new List<Transform>();
-            if (Veiculo.Raiz != null) roots.Add(Veiculo.Raiz);
-            if (s.PigletRoot != null && !s.PigletRoot.WasCollected && (Veiculo.Raiz == null || !s.PigletRoot.transform.IsChildOf(Veiculo.Raiz))) roots.Add(s.PigletRoot.transform);
+            var roots = Roots(s);
             int applied = 0, materials = 0;
             var done = new HashSet<IntPtr>();
             foreach (var root in roots)
@@ -355,6 +364,7 @@ namespace Extra.Runtime
             s.Public.MateriaisExtra = extraMaterials;
             try { if (extraMaterials > 0) ExtraProbes.Start(ExtraMaterials.Renderers.ToList()); else ExtraProbes.Stop(); }
             catch (Exception e) { ExtraProbes.Stop(); ExtraMod.Log.Warning("sondas do Extra: " + e); }
+            StartRig(s, roots);
             var inUse = new HashSet<IntPtr>(s.Textures.Where(t => t.Texture != null).Select(t => t.Texture.Pointer));
             foreach (var r in s.Retired) if (r != null && !inUse.Contains(r.Pointer)) Object.Destroy(r);
             s.Retired.Clear();
@@ -367,6 +377,25 @@ namespace Extra.Runtime
             if (failed > 0) Problem(s, Gravidade.Aviso, $"{failed} textura(s) do pacote não carregaram", "Veja o log; rode extra build de novo.");
             else if (ExtraMod.DevMode.Value) Avisos.Notificar(ExtraMod.Name, "aplicado", Gravidade.Info, $"Extra: {s.Package.Name}", msg, 6f);
             Pacotes.NotifyApplied();
+        }
+
+        // O jogo tira rodas, portas e volante da raiz do GLB e pendura no veículo: a busca é na raiz do veículo,
+        // mais o modelo se ele ainda não estiver dentro dela.
+        static List<Transform> Roots(State s)
+        {
+            var roots = new List<Transform>();
+            if (Veiculo.Raiz != null) roots.Add(Veiculo.Raiz);
+            if (s.PigletRoot != null && !s.PigletRoot.WasCollected && (Veiculo.Raiz == null || !s.PigletRoot.transform.IsChildOf(Veiculo.Raiz))) roots.Add(s.PigletRoot.transform);
+            return roots;
+        }
+
+        static void StartRig(State s, List<Transform> roots)
+        {
+            try { Rig.StopModelAnimations(roots, s.PigletRoot); }
+            catch (Exception e) { ExtraMod.Log.Warning("animações do modelo: " + e.Message); }
+            try { Rig.Start(roots, s.Rig, s.Package.Id, s.Nodes); }
+            catch (Exception e) { Rig.Stop(); ExtraMod.Log.Warning("rig do Extra: " + e); }
+            Publish(s, log: false);
         }
 
         // O Piglet e o jogo podem acrescentar " (Instance)" ao copiar o material.
@@ -411,6 +440,16 @@ namespace Extra.Runtime
                     s.Applied = false;
                     Avisos.Notificar(ExtraMod.Name, "recarregado", Gravidade.Info, $"Extra: {s.Package.Name}", "materiais.toml recarregado", 4f);
                 }
+            }
+
+            var rigStamp = Stamp(Path.Combine(s.Package.Folder, RigSchema.FileName));
+            if (rigStamp != s.RigStamp)
+            {
+                s.RigStamp = rigStamp;
+                s.Rig = RigFile.Load(s.Package.Folder);
+                // Seção com erro fica desligada e o resto roda: o rig novo vale mesmo com problemas, que vão para o aviso.
+                if (s.Applied) StartRig(s, Roots(s)); else Publish(s);
+                Avisos.Notificar(ExtraMod.Name, "recarregado", Gravidade.Info, $"Extra: {s.Package.Name}", "rig.toml recarregado", 4f);
             }
 
             var manifestPath = Path.Combine(s.GeneratedDir, BuildManifest.FileName);
@@ -463,6 +502,8 @@ namespace Extra.Runtime
             var all = new DiagnosticList();
             all.AddRange(p.Diagnostics);
             if ((shownMaterials ?? s.MaterialsToml) is TomlDocument md) all.AddRange(md.Diagnostics);
+            if (s.Rig != null) all.AddRange(s.Rig.Diagnostics);
+            all.AddRange(Rig.Problems);
             s.Public.Id = s.Package.Id; s.Public.Nome = s.Package.Name; s.Public.Versao = s.Package.Version; s.Public.Pasta = s.Package.Folder;
             s.Public.Problemas = all.Sorted().Select(d => d.ToString()).ToList();
             if (log) foreach (var d in all.Sorted())
@@ -504,6 +545,7 @@ namespace Extra.Runtime
             var s = _s;
             _s = null;
             if (s == null) return;
+            Rig.Stop();
             ExtraProbes.Stop();
             ExtraMaterials.Restore();
             var all = new Dictionary<IntPtr, Texture2D>();

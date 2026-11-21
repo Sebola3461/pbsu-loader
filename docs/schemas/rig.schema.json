@@ -1,0 +1,274 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Rig do PBSLoaderExtra",
+  "description": "Gerado por extra schema a partir de PBSLoaderExtra/Format/Schema.cs. Não edite à mão.",
+  "type": "object",
+  "properties": {
+    "ponteiros": {
+      "type": "object",
+      "description": "Gira, move ou escala um nó por um número",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Gira, move ou escala um nó por um número",
+        "properties": {
+          "no": {
+            "description": "Nó do GLB (nome do objeto no Blender)",
+            "type": "string"
+          },
+          "sinal": {
+            "description": "Expressão numérica (ex.: veiculo.velocidadeKmh)",
+            "type": "string"
+          },
+          "girar": {
+            "description": "Eixo local do Blender para girar (graus)",
+            "type": "string",
+            "enum": [
+              "x",
+              "y",
+              "z",
+              "-x",
+              "-y",
+              "-z"
+            ]
+          },
+          "mover": {
+            "description": "Eixo local do Blender para mover (metros)",
+            "type": "string",
+            "enum": [
+              "x",
+              "y",
+              "z",
+              "-x",
+              "-y",
+              "-z"
+            ]
+          },
+          "escalar": {
+            "description": "Eixo local do Blender para escalar (fator)",
+            "type": "string",
+            "enum": [
+              "x",
+              "y",
+              "z",
+              "-x",
+              "-y",
+              "-z"
+            ]
+          },
+          "mapa": {
+            "description": "Pares [entrada, saída] em ordem crescente de entrada; sem mapa, saída = entrada",
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "suavizar": {
+            "description": "Constante de tempo da resposta (s)",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0
+          },
+          "mola": {
+            "description": "Agulha com inércia: tempo de resposta (s), passa ~10% e volta",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0
+          },
+          "interior": {
+            "description": "Só avalia com a câmera dentro ou a menos de 15 m",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "no",
+          "sinal"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "luzes": {
+      "type": "object",
+      "description": "Liga emissivo ou objeto por uma condição (luz real é a E2b)",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Liga emissivo ou objeto por uma condição (luz real é a E2b)",
+        "properties": {
+          "quando": {
+            "description": "Expressão lógica",
+            "type": "string"
+          },
+          "no": {
+            "description": "Nó ligado e desligado (com os filhos)",
+            "type": "string"
+          },
+          "material": {
+            "description": "Material cuja emissão vai a zero quando apagada",
+            "type": "string"
+          },
+          "intensidade": {
+            "description": "Expressão numérica que multiplica a emissão acesa (só com material)",
+            "type": "string",
+            "default": "1"
+          }
+        },
+        "required": [
+          "quando"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "visiveis": {
+      "type": "object",
+      "description": "Mostra ou esconde as peças de um nó",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Mostra ou esconde as peças de um nó",
+        "properties": {
+          "no": {
+            "description": "Nó do GLB",
+            "type": "string"
+          },
+          "quando": {
+            "description": "Expressão lógica: verdadeiro = visível",
+            "type": "string"
+          }
+        },
+        "required": [
+          "no",
+          "quando"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "materiais": {
+      "type": "object",
+      "description": "Anima uma propriedade de material",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Anima uma propriedade de material",
+        "properties": {
+          "material": {
+            "description": "Material do GLB",
+            "type": "string"
+          },
+          "propriedade": {
+            "description": "emissao (multiplica a emissão), uvX ou uvY (deslocam a textura base)",
+            "type": "string",
+            "enum": [
+              "emissao",
+              "uvX",
+              "uvY"
+            ]
+          },
+          "valor": {
+            "description": "Expressão numérica",
+            "type": "string"
+          }
+        },
+        "required": [
+          "material",
+          "propriedade",
+          "valor"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "clipes": {
+      "type": "object",
+      "description": "Clipe do Blender comandado por sinal: o sinal escolhe o tempo (0 a 1)",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Clipe do Blender comandado por sinal: o sinal escolhe o tempo (0 a 1)",
+        "properties": {
+          "clipe": {
+            "description": "Action do Blender",
+            "type": "string"
+          },
+          "sinal": {
+            "description": "Expressão numérica",
+            "type": "string"
+          },
+          "mapa": {
+            "description": "Pares [entrada, tempo 0..1]; sem mapa, tempo = entrada",
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "suavizar": {
+            "description": "Constante de tempo da resposta (s)",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0
+          },
+          "mola": {
+            "description": "Tempo de resposta com inércia (s)",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 0
+          }
+        },
+        "required": [
+          "clipe",
+          "sinal"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "partes": {
+      "type": "object",
+      "description": "Estados com clipe: porta, tampa, janela",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Estados com clipe: porta, tampa, janela",
+        "properties": {
+          "clipe": {
+            "description": "Action do Blender",
+            "type": "string"
+          },
+          "quando": {
+            "description": "Expressão lógica: verdadeiro = estado final",
+            "type": "string"
+          },
+          "estados": {
+            "description": "Nomes do início e do fim do clipe; padrão [\"fechada\", \"aberta\"]",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duracaoS": {
+            "description": "Tempo para ir de um estado ao outro (s); padrão: a duração do clipe",
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 60
+          }
+        },
+        "required": [
+          "clipe",
+          "quando"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

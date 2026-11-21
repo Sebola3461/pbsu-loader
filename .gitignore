@@ -12,3 +12,5 @@ PBSLoaderExtra/Shaders/Library/
 PBSLoaderExtra/Shaders/Logs/
 PBSLoaderExtra/Shaders/Temp/
 PBSLoaderExtra/Shaders/UserSettings/
+
+__pycache__/

@@ -15,7 +15,10 @@ namespace Extra.Cli
   extra new onibus <pasta>       cria o esqueleto do pacote
   extra build <pasta> [--forcar] gera o .ini, os arquivos do jogo, o GLB do jogo, o GLB sem imagens e as texturas BC7/BC5
   extra doctor <pasta>           confere o pacote e o modelo sem gravar nada
-  extra schema [pacote|materiais] [arquivo.json]   escreve o JSON Schema do pacote.toml ou do materiais.toml
+  extra schema [pacote|materiais|rig] [arquivo.json]   escreve o JSON Schema do pacote.toml, materiais.toml ou rig.toml
+  extra signals [arquivo.json]   lista os sinais (nome, tipo, unidade, faixa, valores) para o plugin
+  extra check-expr ""texto"" [--tipo numero|logico|texto]   confere uma expressão do rig: ok TIPO ou erro coluna N
+  extra check-expr --stdin [--tipo T]   uma expressão por linha (ou TIPO<TAB>expressão), uma resposta por linha
 
 Saída do doctor e do build: erro, aviso ou dica, com arquivo e linha. Código de saída 1 quando há erro.";
 
@@ -31,11 +34,16 @@ Saída do doctor e do build: erro, aviso ou dica, com arquivo e linha. Código d
                     case "build" when args.Length >= 2: return Commands.Build(args[1], args.Contains("--forcar"));
                     case "doctor" when args.Length >= 2: return Commands.Doctor(args[1]);
                     case "schema":
-                        bool materials = args.Length >= 2 && args[1] == "materiais";
-                        int fileArg = args.Length >= 2 && (args[1] == "pacote" || materials) ? 2 : 1;
-                        var json = SchemaExport.Json(materials ? MaterialSchema.Materials : PackageSchema.Package);
+                        string which = args.Length >= 2 && args[1] is "pacote" or "materiais" or "rig" ? args[1] : "pacote";
+                        int fileArg = args.Length >= 2 && args[1] == which ? 2 : 1;
+                        var json = SchemaExport.Json(which switch { "materiais" => MaterialSchema.Materials, "rig" => RigSchema.Rig, _ => PackageSchema.Package });
                         if (args.Length > fileArg) File.WriteAllText(args[fileArg], json, new UTF8Encoding(false)); else Console.WriteLine(json);
                         return 0;
+                    case "signals": return SignalCommands.Signals(args.Length >= 2 ? args[1] : null);
+                    case "check-expr" when args.Length >= 2:
+                        int t = Array.IndexOf(args, "--tipo");
+                        string tipo = t > 0 && t + 1 < args.Length ? args[t + 1] : null;
+                        return args[1] == "--stdin" ? SignalCommands.CheckExpressions(Console.In, tipo) : SignalCommands.CheckExpression(args[1], tipo);
                     case "--version": Console.WriteLine(Commands.Version); return 0;
                 }
             }
@@ -117,6 +125,12 @@ Saída do doctor e do build: erro, aviso ou dica, com arquivo e linha. Código d
                 case ValueKind.Number: o["type"] = "number"; break;
                 case ValueKind.Vector3:
                     o["type"] = "array"; o["items"] = new JsonObject { ["type"] = "number" }; o["minItems"] = 3; o["maxItems"] = 3; break;
+                case ValueKind.TextList:
+                    o["type"] = "array"; o["items"] = new JsonObject { ["type"] = "string" }; break;
+                case ValueKind.PointList:
+                    o["type"] = "array"; o["minItems"] = 2;
+                    o["items"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "number" }, ["minItems"] = 2, ["maxItems"] = 2 };
+                    break;
             }
             if (k.Min.HasValue) o["minimum"] = k.Min.Value;
             if (k.Max.HasValue) o["maximum"] = k.Max.Value;

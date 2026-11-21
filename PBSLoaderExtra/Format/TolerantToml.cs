@@ -11,7 +11,7 @@ namespace Extra.Format
     internal sealed class TomlEntry
     {
         internal string Key;
-        internal object Value;   // string, long, double, bool, double[] (Vector3)
+        internal object Value;   // string, long, double, bool, double[] (Vector3), string[], double[][] (pares)
         internal int Line;
     }
 
@@ -50,6 +50,7 @@ namespace Extra.Format
         internal bool Bool(string section, string key) => Raw(section, key) is bool b && b;
         internal double[] Vector(string section, string key) => Raw(section, key) as double[];
         internal string[] TextList(string section, string key) => Raw(section, key) as string[] ?? System.Array.Empty<string>();
+        internal double[][] Points(string section, string key) => Raw(section, key) as double[][];
         internal int LineOf(string section, string key) =>
             Sections.TryGetValue(section, out var s) ? (s.Entries.TryGetValue(key, out var e) ? e.Line : s.Line) : 0;
     }
@@ -240,6 +241,16 @@ namespace Extra.Format
                     var items = av.Items?.Select(i => i.Value).ToList() ?? new List<ValueSyntax>();
                     if (items.Count > 0 && items.All(i => i is StringValueSyntax))
                         return items.Select(i => ((StringValueSyntax)i).Value).ToArray();
+                    if (items.Count > 0 && items.All(i => i is ArraySyntax))
+                    {
+                        var rows = new List<double[]>();
+                        foreach (var row in items)
+                        {
+                            if (Convert(row, out problem) is not double[] r) { problem ??= "lista de pares precisa só de números"; return null; }
+                            rows.Add(r);
+                        }
+                        return rows.ToArray();
+                    }
                     var nums = new List<double>();
                     foreach (var i in items)
                     {
@@ -352,6 +363,9 @@ namespace Extra.Format
                     return e.Value is double[] v && v.Length == 3 ? null : ("precisa ser [x, y, z]", "Exemplo: [0.0, 1.8, 4.2].");
                 case ValueKind.TextList:
                     return e.Value is string[] ? null : ("precisa ser uma lista de textos", "Exemplo: [\"logos.png\", \"sujeira.png\"].");
+                case ValueKind.PointList:
+                    return e.Value is double[][] p && p.Length >= 2 && p.All(x => x.Length == 2) ? null
+                        : ("precisa ser uma lista de pares [entrada, saída], com dois pares ou mais", "Exemplo: [[0, -135], [120, 135]].");
             }
             return null;
         }

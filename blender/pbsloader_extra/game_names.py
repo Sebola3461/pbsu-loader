@@ -5,6 +5,7 @@ KIND_WHEEL = "WHEEL"
 KIND_STEERING = "STEERING"
 KIND_DOOR = "DOOR"
 KIND_SPEED_POINTER = "SPEED_POINTER"
+KIND_RPM_POINTER = "RPM_POINTER"
 KIND_EXCLUDE = "EXCLUDE"
 
 KIND_ITEMS = (
@@ -12,7 +13,8 @@ KIND_ITEMS = (
     (KIND_WHEEL, "Roda", "Roda que gira e esterça"),
     (KIND_STEERING, "Volante", "Volante do motorista"),
     (KIND_DOOR, "Porta", "Folha de uma porta de passageiros"),
-    (KIND_SPEED_POINTER, "Ponteiro de velocidade", "Ponteiro do velocímetro"),
+    (KIND_SPEED_POINTER, "Ponteiro de velocidade do jogo", "Velocímetro que o jogo gira pelo .ini (não é do rig)"),
+    (KIND_RPM_POINTER, "Ponteiro de rpm do jogo", "Conta-giros que o jogo gira pelo .ini (não é do rig)"),
     (KIND_EXCLUDE, "Excluir do GLB", "Não vai para o GLB (sobra, referência, peça de outro jogo)"),
 )
 
@@ -39,6 +41,7 @@ DOOR_SIDES = (
 
 STEERING_NODE = "_steering_wheel_"
 SPEED_POINTER_NODE = "_speed_"
+RPM_POINTER_NODE = "_rpm_"
 
 WHEEL_RX = re.compile(r"_wheel_(f|r)(l|r)(\d?)_")
 DOOR_RX = re.compile(r"_(r|l)door_(\d)x(\d)_")
@@ -61,8 +64,13 @@ def door_node_name(side, number, leaf):
     return f"_{'r' if side == 'RIGHT' else 'l'}door_{number}x{leaf}_"
 
 
+def is_game_pointer(name):
+    """Nó que o jogo transforma em ponteiro (ele gira uma cópia e deixa o original inativo)."""
+    return STEERING_NODE in name or RPM_POINTER_NODE in name or SPEED_POINTER_NODE in name.replace("_low_speed_zone_", "")
+
+
 def is_exact_game_name(name):
-    if name in (STEERING_NODE, SPEED_POINTER_NODE):
+    if name in (STEERING_NODE, SPEED_POINTER_NODE, RPM_POINTER_NODE):
         return True
     wheel = WHEEL_RX.fullmatch(name)
     if wheel:
@@ -80,4 +88,6 @@ def embedded_game_name(name):
         return STEERING_NODE
     if SPEED_POINTER_NODE in name.replace("_low_speed_zone_", ""):
         return SPEED_POINTER_NODE
+    if RPM_POINTER_NODE in name:
+        return RPM_POINTER_NODE
     return None

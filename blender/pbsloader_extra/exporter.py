@@ -10,11 +10,12 @@ from datetime import datetime
 
 import bpy
 
-from . import cli_bridge, game_names, limits, materials, preferences, scene_model, tomlwriter, validation
+from . import cli_bridge, game_names, limits, materials, preferences, rig_writer, scene_model, tomlwriter, validation
 from .report import IssueList
 
 # Preset travado: o extra build espera +Y para cima, tangentes MikkTSpace e modificadores aplicados.
-# Animações ficam de fora porque o rig só chega na E2; um clipe no GLB poderia tocar sozinho no jogo.
+# Um clipe por action (ACTIONS), sem reamostrar tudo: o Piglet do jogo importa os clipes pelo nome da action e a
+# pose do GLB é a de repouso (prova do Ferrolho, E2a).
 LOCKED_GLTF_OPTIONS = {
     "export_format": "GLB",
     "export_yup": True,
@@ -26,7 +27,10 @@ LOCKED_GLTF_OPTIONS = {
     "export_image_format": "AUTO",
     "export_cameras": False,
     "export_lights": False,
-    "export_animations": False,
+    "export_animations": True,
+    "export_animation_mode": "ACTIONS",
+    "export_force_sampling": False,
+    "export_frame_range": False,
     "export_extras": False,
     "export_current_frame": False,
     "export_unused_images": False,
@@ -128,6 +132,40 @@ def _surface_overrides(objects, issues):
             setattr(target, attribute, old)
 
 
+@contextmanager
+def _rest_pose(context):
+    """A pose do GLB é a do frame inicial; o frame atual da cena volta ao que era."""
+    scene = context.scene
+    current = scene.frame_current
+    try:
+        scene.frame_set(scene.frame_start)
+        yield
+    finally:
+        scene.frame_set(current)
+
+
+@contextmanager
+def _only_cited_actions(objects, cited):
+    """O Piglet toca sozinho, ao nascer, o clipe que o rig não cita; só as actions citadas vão para o GLB."""
+    restore = []
+    try:
+        for obj in objects:
+            data = obj.animation_data
+            if data is None:
+                continue
+            if data.action is not None and data.action.name not in cited:
+                restore.append((data, "action", data.action))
+                data.action = None
+            for track in data.nla_tracks:
+                if not track.mute and any(s.action is not None and s.action.name not in cited for s in track.strips):
+                    restore.append((track, "mute", False))
+                    track.mute = True
+        yield
+    finally:
+        for target, attribute, old in restore:
+            setattr(target, attribute, old)
+
+
 def _gltf_arguments(issues):
     available = {p.identifier for p in bpy.ops.export_scene.gltf.get_rna_type().properties}
     missing = [k for k in ESSENTIAL_OPTIONS if k not in available]
@@ -139,6 +177,7 @@ def _gltf_arguments(issues):
 
 def _export_glb(context, objects, parts, path, issues):
     settings = context.scene.pbsx
+    cited_clips = rig_writer.cited_clips(objects)
     arguments = _gltf_arguments(issues)
     if arguments is None:
         return False
@@ -148,8 +187,8 @@ def _export_glb(context, objects, parts, path, issues):
     try:
         # A centralização vem antes do Triangulate temporário: com um modificador na peça ela não se centraliza.
         centering = scene_model.centered_for_export(context, parts) if settings.auto_center_wheels else nullcontext()
-        with scene_model.game_node_names(parts), _selected(context, objects), centering, \
-                scene_model.triangulated_for_export(objects), _surface_overrides(objects, issues):
+        with scene_model.game_node_names(parts), _selected(context, objects), _rest_pose(context), centering, \
+                scene_model.triangulated_for_export(objects), _surface_overrides(objects, issues), _only_cited_actions(objects, cited_clips):
             result = bpy.ops.export_scene.gltf(filepath=path, use_selection=True, **arguments)
     except (RuntimeError, OSError) as error:
         issues.error("modelo.glb", f"a exportação falhou: {error}")
@@ -252,6 +291,23 @@ def _write_generated(path, body, overwrite_edited, issues):
     return True
 
 
+def _write_rig(folder, body, overwrite, issues):
+    path = os.path.join(folder, "rig.toml")
+    if body is not None:
+        _write_generated(path, body, overwrite, issues)
+        return
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as handle:
+        edited = tomlwriter.is_hand_edited(handle.read())
+    if edited:
+        issues.warning("rig.toml", "o .blend não tem ligações de rig, mas o rig.toml da pasta foi editado à mão e ficou como está",
+                       "O jogo continua carregando esse rig. Apague o arquivo se não o quer mais.")
+    else:
+        os.remove(path)
+        issues.hint("rig.toml", "o .blend não tem ligações de rig; o rig.toml que o plugin gravou antes foi removido")
+
+
 def export_package(context):
     result = ExportResult()
     settings = context.scene.pbsx
@@ -277,6 +333,7 @@ def export_package(context):
     settings.overwrite_edited_toml = False   # vale para uma exportação só
     _write_generated(os.path.join(folder, "materiais.toml"), materials_toml_text(objects, folder, alpha_modes, result.issues), overwrite, result.issues)
     _write_generated(os.path.join(folder, "pacote.toml"), package_toml_text(settings, parts, model_name), overwrite, result.issues)
+    _write_rig(folder, rig_writer.rig_toml_body(objects), overwrite, result.issues)
     result.info.append(f"Exportado em {folder}")
     if cli_bridge.find_cli() is None:
         result.issues.hint("extra", "extra.exe não encontrado: o pacote foi exportado sem rodar o extra build",

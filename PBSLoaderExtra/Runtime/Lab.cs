@@ -38,7 +38,7 @@ namespace Extra.Runtime
         static float _yaw = 30, _pitch = 12, _dist = 14;
 
         const string Help = "comandos: hora H[.MM] | clima NOME | cam motorista|externa [YAW PITCH DIST] | esperar S | quadros S | fps | " +
-                            "bench S | carga S [INT] | cargash S [INT] | vsync 0|1 | sonda 0|1 | info | texturas | shaders [recarregar] | sondas [refazer|zerar|0|1|cpu 0|1|comparar] | vista N | carta [DIST|0] | medir | hdri [LADO] [ARQ] | volante | rodas [pos] | material TEXTO | direcao V S | dirigir S | porta [N] | glb CAMINHO | foto ARQ | sair";
+                            "bench S | carga S [INT] | cargash S [INT] | vsync 0|1 | sonda 0|1 | info | texturas | shaders [recarregar] | sondas [refazer|zerar|0|1|cpu 0|1|comparar] | luzes N [0|hard|soft] [RES] [pixel|auto|nao] | postes [N] | luzes ver | resolucao W H|0 | gpu N | espelho N W H K [FAR] [deferred|forward] [sombra 0] [cull D] [alterna] | espelhosjogo [0|1] | espelho ver 0|1 | vista N | carta [DIST|0] | medir | hdri [LADO] [ARQ] | volante | rodas [pos] | material TEXTO | direcao V S | dirigir S | porta [N] | glb CAMINHO | foto ARQ | sair";
 
         // Dispose roda os finally dos comandos (o bench devolve vsync e limite de fps) mesmo quando eles não terminam.
         static void Finish()
@@ -56,10 +56,12 @@ namespace Extra.Runtime
             _batch = null;
             _orbitCamera = false;
             if (_probe != null) { Object.Destroy(_probe); _probe = null; }
+            CostRigs.Stop();
         }
 
         internal static void Frame()
         {
+            CostRigs.Frame();
             if (_current != null)
             {
                 if (Time.realtimeSinceStartup < _resumeAt) return;
@@ -141,6 +143,19 @@ namespace Extra.Runtime
                     if (Arg(1) == "1") ExtraProbes.Start(ExtraMaterials.Renderers.ToList());
                     return ExtraProbes.Describe();
                 }),
+                "resolucao" => Once(() => CostRigs.Resolution((int)Num(1, 0), (int)Num(2, 0))),
+                "postes" => Once(() => CostRigs.StreetLights((int)Num(1, 2))),
+                "gpu" => Once(() => CostRigs.GpuLoad((int)Num(1, 0))),
+                "luzes" => Once(() => Arg(1) == "ver" ? $"luzes: visíveis {CostRigs.VisibleLights()}" : CostRigs.Lights((int)Num(1, 0), Arg(2, "0"), (int)Num(3, 0), Arg(4, "pixel"))),
+                "espelho" => Once(() => Arg(1) == "ver" ? CostRigs.Preview(Arg(2) == "1")
+                    : CostRigs.MirrorsCommand(a)),
+                "espelhosjogo" => CostRigs.GameMirrors(Arg(1), Reply),
+                "nos" => Once(() => FindNodes(Arg(1))),
+                "marcha" => GearProbe((int)Num(1, -1)),
+                "anims" => Once(AnimationsReport),
+                "cmd" => Once(() => VehicleCommand(Arg(1), Arg(2))),
+                "rig" => Once(() => { if (Arg(1) == "zerar") Rig.ResetStats(); return Arg(1) == "partes" ? "rig partes: " + Rig.PartLines().Replace("\n", " | ") : Rig.Describe(); }),
+                "sinais" => Once(() => a.Length > 1 ? "sinais: " + string.Join(" | ", a.Skip(1).Select(n => $"{n}={PBSLoaderCommonUtils.Veiculos.Sinais.Ler(n)}")) : Rig.Signals()),
                 "vista" => Once(() => DebugView.Set((int)Num(1, 0))),
                 "carta" => Once(() => Chart(Num(1, 8))),
                 "medir" => Once(ReferenceChart.Measure),
@@ -378,7 +393,113 @@ namespace Extra.Runtime
             PBSLoaderCommonUtils.Midia.Carregar.Modelo(path, m => { result = m; done = true; });
             while (!done && Time.realtimeSinceStartup - t0 < 120f) yield return 0f;
             Reply($"ok glb {(result != null ? result.name : "null")} em {(Time.realtimeSinceStartup - t0) * 1000:F0} ms e {Time.frameCount - f0} quadros");
-            if (result != null) Object.Destroy(result);
+            if (result != null) { Reply(AnimationReport(result)); Object.Destroy(result); }
+        }
+
+        static string AnimationReport(GameObject root)
+        {
+            var sb = new StringBuilder("animacao:");
+            sb.Append($" Animator {root.GetComponentsInChildren<Animator>(true).Length}");
+            var animations = root.GetComponentsInChildren<Animation>(true);
+            sb.Append($", Animation {animations.Length}");
+            foreach (var anim in animations)
+            {
+                var states = new List<AnimationState>();
+                var e = anim.GetEnumerator();
+                while (e.MoveNext()) { var st = e.Current?.TryCast<AnimationState>(); if (st != null) states.Add(st); }
+                sb.Append($" || {anim.name}: {states.Count} clipe(s), clip padrão {(anim.clip != null ? anim.clip.name : "-")}");
+                foreach (var st in states)
+                {
+                    var c = st.clip;
+                    sb.Append($" | {st.name} {(c != null ? $"{c.length:F2} s legacy {c.legacy} empty {c.empty}" : "sem clip")}");
+                }
+                foreach (var st in states)
+                {
+                    var before = Pose(root);
+                    st.enabled = true; st.weight = 1; st.speed = 0;
+                    foreach (var t in new[] { 0.25f, 0.5f })
+                    {
+                        st.normalizedTime = t;
+                        anim.Sample();
+                        sb.Append($" | {st.name} em {t:F2}: {Pose(root)}");
+                    }
+                    sb.Append($" (antes {before})");
+                    st.enabled = false;
+                }
+            }
+            return sb.ToString();
+        }
+
+        static string Pose(GameObject root)
+        {
+            var parts = new List<string>();
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name is "ponteiro" or "porta" or "bezier")
+                    parts.Add($"{t.name} pos {t.localPosition.x:F2},{t.localPosition.y:F2},{t.localPosition.z:F2} rot {t.localEulerAngles.x:F1},{t.localEulerAngles.y:F1},{t.localEulerAngles.z:F1}");
+            return string.Join("; ", parts);
+        }
+
+        static string FindNodes(string part)
+        {
+            if (string.IsNullOrEmpty(part)) return "nos: informe um trecho do nome";
+            var found = new List<string>();
+            foreach (var t in Resources.FindObjectsOfTypeAll<Transform>())
+            {
+                if (t == null || t.name.IndexOf(part, StringComparison.OrdinalIgnoreCase) < 0 || !t.gameObject.scene.IsValid()) continue;
+                var path = t.name;
+                for (var p = t.parent; p != null; p = p.parent) path = p.name + "/" + path;
+                var e = t.localEulerAngles; var lp = t.localPosition;
+                found.Add($"{path} ativo {t.gameObject.activeInHierarchy} pos {lp.x:F2},{lp.y:F2},{lp.z:F2} rot {e.x:F1},{e.y:F1},{e.z:F1}");
+                if (found.Count >= 12) break;
+            }
+            return $"nos '{part}': " + (found.Count == 0 ? "nenhum" : string.Join(" | ", found));
+        }
+
+        static string AnimationsReport()
+        {
+            var parts = new List<string>();
+            foreach (var anim in Resources.FindObjectsOfTypeAll<Animation>())
+            {
+                if (anim == null || !anim.gameObject.scene.IsValid()) continue;
+                parts.Add($"{anim.name}: ativo {anim.gameObject.activeInHierarchy} enabled {anim.enabled} playAutomatically {anim.playAutomatically} tocando {anim.isPlaying} clipe {(anim.clip != null ? anim.clip.name : "-")}");
+            }
+            return "anims: " + (parts.Count == 0 ? "nenhum" : string.Join(" | ", parts));
+        }
+
+        static IEnumerator<float> GearProbe(int gear)
+        {
+            string Before() => $"marcha {Veiculo.Cambio.Marcha} ({Veiculo.Cambio.MarchaTexto}) manual {Veiculo.Cambio.Manual} automatizado {Veiculo.Cambio.Automatizado} " +
+                               $"v {Veiculo.VelocidadeKmh:F1} motor {Veiculo.Motor.Ligado} freio {Veiculo.Pedais.Freio:F2} re {Veiculo.Luzes.Re}";
+            var start = Before();
+            // No câmbio manual o Comandos.Marcha não age (retorna false); a marcha vem da Conducao, pedida todo quadro.
+            bool ok = Comandos.Marcha(gear);
+            float end = Time.realtimeSinceStartup + 1.5f;
+            try
+            {
+                while (Time.realtimeSinceStartup < end)
+                {
+                    if (!ok) Conducao.Marcha("ExtraLab", gear);
+                    yield return 0f;
+                }
+                Reply($"marcha {gear}: Comandos {(ok ? "agiu" : "não age (manual), pedida pela Conducao")} | antes {start} | depois {Before()} | rig {Rig.PartLines().Replace("\n", " | ")}");
+            }
+            finally { Conducao.Soltar("ExtraLab"); }
+        }
+
+        static string VehicleCommand(string what, string arg)
+        {
+            switch (what)
+            {
+                case "seta": if (arg == "esq") Comandos.SetaEsquerda(); else Comandos.SetaDireita(); break;
+                case "alerta": Comandos.PiscaAlerta(); break;
+                case "farol": if (arg == "alto") Comandos.FarolAlto(); else Comandos.FarolBaixo(); break;
+                case "eletrica": Comandos.Eletrica(arg != "0"); break;
+                case "motor": Comandos.Motor(arg != "0"); break;
+                case "portas": Comandos.TodasAsPortas(); break;
+                case "freiomao": Comandos.FreioDeMao(); break;
+                default: return "cmd: seta esq|dir, alerta, farol baixo|alto, eletrica 0|1, motor 0|1, portas, freiomao (marcha: comando marcha N)";
+            }
+            return $"ok cmd {what} {arg}";
         }
 
         static IEnumerator<float> Photo(string file)

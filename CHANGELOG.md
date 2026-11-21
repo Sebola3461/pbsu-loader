@@ -2,6 +2,23 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderExtra 0.2.0 (não lançado)
+
+- Precisa da PBSLoaderCommonUtils 2.3.
+- Materiais PBR do Extra (`materiais.toml`), bundle de shaders carregado nativamente, sondas de reflexo e SH (E1b).
+- `rig.toml` (E2a, nota contrato-rig): ponteiros, luzes por emissão ou objeto, peças visíveis, propriedades de
+  material, clipes do Blender comandados por sinal e partes com estado. Expressões compiladas na carga, sem alocação por
+  quadro. Recarga a quente no modo desenvolvedor.
+- Inspetor de sinais e do rig no modo desenvolvedor (`Ctrl+Alt+S`).
+- `ExtraCli`: `extra signals`, `extra check-expr`, `extra schema rig`; o `doctor` e o `build` conferem o `rig.toml`
+  (sinal, nó, material, clipe, tipo, nós controlados pelo jogo). JSON Schema em `docs/schemas/rig.schema.json`.
+
+## PBSLoaderCommonUtils 2.3.0 (não lançada)
+
+- `Sinais`: valores do veículo e do mundo com nome estável, tipo, unidade e faixa (`Sinais.Usar`, `Soltar`, `Achar`,
+  `Ler`, `Parecido`, `Todos`). Só os sinais em uso são lidos, uma vez por quadro, antes de `Sdk.Quadro`. Também lê
+  `dados.<Mod>.<chave>`.
+
 ## PBSLoaderExtra 0.1.0 (não lançado)
 
 - Primeira versão (Fase Extra, E1a): ônibus em GLB descritos por `pacote.toml`, no chassi clássico do jogo. Precisa da

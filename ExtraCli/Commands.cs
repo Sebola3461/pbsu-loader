@@ -49,6 +49,7 @@ namespace Extra.Cli
                 m.Materials = MaterialPlan.Build(m, m.MaterialsToml, d);
                 Doctor.Analyze(pkg, m.Glb, m.Geometry, m.Parts, d);
                 Doctor.TextureRanges(m, d);
+                RigDoctor.Check(m, d);
             }
             catch (Exception e) when (IsBadInput(e))
             {

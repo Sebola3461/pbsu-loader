@@ -99,6 +99,8 @@ class PBSX_PT_mark(_SidebarPanel):
         layout.prop(mark, "kind")
         if mark.kind == game_names.KIND_WHEEL:
             layout.prop(mark, "wheel_position")
+        elif mark.kind in (game_names.KIND_SPEED_POINTER, game_names.KIND_RPM_POINTER):
+            layout.label(text="Ponteiro do jogo (pelo .ini): o rig não manda aqui.", icon="INFO")
         elif mark.kind == game_names.KIND_DOOR:
             for name in ("door_side", "door_number", "door_leaf"):
                 layout.prop(mark, name)

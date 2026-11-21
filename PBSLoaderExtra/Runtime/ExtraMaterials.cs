@@ -15,6 +15,9 @@ namespace Extra.Runtime
     /// </summary>
     internal static class ExtraMaterials
     {
+        /// <summary>Prefixo dos materiais criados pelo Extra (D12: o nome do GLB continua achável).</summary>
+        internal const string Prefix = "extra/";
+
         /// <summary>
         /// Unidade de emissivo do jogo por nit (cd/m²), medida com a carta de referência (DESENHO 7.7): esfera branca ao
         /// sol do meio-dia, céu limpo, comparada com ρ·E/π para E = 100 klux.
@@ -170,7 +173,7 @@ namespace Extra.Runtime
             var shader = ShaderBundle.Find(type switch { "pintura" => "Extra/Paint", "vidro" => "Extra/Glass", _ => "Extra/Standard" });
             if (shader == null || !shader.isSupported) return null;
 
-            var m = new Material(shader) { name = "extra/" + n };
+            var m = new Material(shader) { name = Prefix + n };
             Texture Tex(string file, string pigletProperty)
             {
                 var t = file != null ? texture(file) : null;
@@ -250,7 +253,7 @@ namespace Extra.Runtime
                 var coatShader = ShaderBundle.Find("Extra/PaintCoat");
                 if (coat > 0 && coatShader != null && coatShader.isSupported)
                 {
-                    var coatMat = new Material(coatShader) { name = "extra/" + n + "_verniz" };
+                    var coatMat = new Material(coatShader) { name = Prefix + n + "_verniz" };
                     coatMat.SetFloat("_CoatStrength", coat);
                     coatMat.SetFloat("_CoatRoughness", m.GetFloat("_CoatRoughness"));
                     _coats[n] = coatMat;

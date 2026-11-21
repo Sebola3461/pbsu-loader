@@ -133,7 +133,10 @@ namespace PBSLoaderCommonInterface
                 {
                     // a atualização sai da lista; o erro vai para o log em vez de sumir (um item parado sem aviso é pior)
                     _aoQuadro.RemoveAt(i);
-                    MelonLoader.MelonLogger.Warning($"[Kit] atualização por quadro removida: {e.GetType().Name}: {e.Message}");
+                    // O nome do dono e o stack dizem qual tela montou a atualização que falhou.
+                    string nomeDono = null;
+                    try { nomeDono = dono != null ? dono.name : null; } catch { }
+                    MelonLoader.MelonLogger.Warning($"[Kit] atualização por quadro removida (dono '{nomeDono}'): {e.GetType().Name}: {e.Message}\n{e.StackTrace}");
                 }
             }
         }

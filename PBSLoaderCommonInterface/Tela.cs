@@ -207,13 +207,16 @@ namespace PBSLoaderCommonInterface
 
         // ---------- localizar originais ----------
 
-        protected Transform O(string caminho) => Cache("p:" + caminho, () => raizOrig.Find(caminho));
+        // A raiz do jogo some na troca de cena enquanto o nosso canvas ainda roda alguns quadros.
+        protected Transform O(string caminho) => Cache("p:" + caminho, () => RaizViva ? raizOrig.Find(caminho) : null);
+
+        bool RaizViva => raizOrig != null && !raizOrig.WasCollected;
 
         protected Func<Transform> P(string caminho) => caminho == null ? null : () => O(caminho);
 
         // Botão original cujo onClick chama "metodo" (com esse argumento int, se informado).
         protected Func<Transform> Chama(string metodo, int? arg = null) =>
-            () => Cache($"m:{metodo}:{arg}", () => Orig.BotaoQueChama(raizOrig, metodo, arg));
+            () => Cache($"m:{metodo}:{arg}", () => RaizViva ? Orig.BotaoQueChama(raizOrig, metodo, arg) : null);
 
         protected static Func<Transform> De(Func<Component> c) => () =>
         {

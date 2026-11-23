@@ -15,7 +15,6 @@ MelonLoader 0.7.3.
 - [Regras gerais](#regras-gerais)
 - [Sdk: fase do jogo e eventos](#sdk-fase-do-jogo-e-eventos)
 - [Veículo](#veículo)
-- [Sinais](#sinais)
 - [Comandos](#comandos)
 - [Mapa](#mapa)
 - [Linha, letreiro e passageiros](#linha-letreiro-e-passageiros)
@@ -160,28 +159,6 @@ Detalhes:
   referência e ler o estado depois. As listas são reescaneadas a cada 2 s, porque alguns mods de ônibus montam o
   veículo aos poucos.
 - **Buzina:** vem do pedido do jogo (`MEPControlesBus.TocaBuzina`), não do som.
-
-## Sinais
-
-A partir da 2.3. Cada valor do veículo e do mundo tem um nome estável (`veiculo.velocidadeKmh`, `luzes.seta`,
-`ar.pressao`), com tipo, unidade e faixa típica. É a mesma lista que o rig do PBSLoaderExtra usa e que o `extra signals`
-imprime.
-
-```csharp
-var vel = Sinais.Usar("veiculo.velocidadeKmh");   // liga a leitura por quadro; null se o nome não existe
-Sdk.Quadro += () => _ponteiro = (float)vel.Numero;  // valor deste quadro, sem alocar
-// ao sair:
-Sinais.Soltar(vel);
-```
-
-- **Tipos:** `Numero`, `Logico` e `Texto`. Lógico vale 0 ou 1 em `Numero`. Texto sai sempre de `Valores`
-  (`luzes.seta`: nenhuma, esquerda, direita, alerta), então comparar não aloca.
-- **Custo:** só os sinais em uso são lidos, uma vez por quadro, depois da leitura do veículo e antes de `Sdk.Quadro`.
-  `Usar` conta os usos; a leitura para quando o último uso faz `Soltar`.
-- **Catálogo:** `Sinais.Todos` traz todos, com `Unidade`, `Minimo`, `Maximo` e `Descricao`. `Sinais.Achar` olha sem
-  ligar a leitura; `Sinais.Ler(nome)` devolve o valor como texto (para inspetor e log); `Sinais.Parecido(nome)` sugere o
-  nome certo num erro de digitação.
-- **Outros mods:** `dados.<Mod>.<chave>` lê o que um mod publicou com `Dados.Publicar`, como número (lógico vale 0 ou 1).
 
 ## Comandos
 

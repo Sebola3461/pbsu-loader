@@ -2,35 +2,6 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
-## PBSLoaderExtra 0.2.0 (não lançado)
-
-- Precisa da PBSLoaderCommonUtils 2.3.
-- Materiais PBR do Extra (`materiais.toml`), bundle de shaders carregado nativamente, sondas de reflexo e SH (E1b).
-- `rig.toml` (E2a, nota contrato-rig): ponteiros, luzes por emissão ou objeto, peças visíveis, propriedades de
-  material, clipes do Blender comandados por sinal e partes com estado. Expressões compiladas na carga, sem alocação por
-  quadro. Recarga a quente no modo desenvolvedor.
-- Inspetor de sinais e do rig no modo desenvolvedor (`Ctrl+Alt+S`).
-- `ExtraCli`: `extra signals`, `extra check-expr`, `extra schema rig`; o `doctor` e o `build` conferem o `rig.toml`
-  (sinal, nó, material, clipe, tipo, nós controlados pelo jogo). JSON Schema em `docs/schemas/rig.schema.json`.
-
-## PBSLoaderCommonUtils 2.3.0 (não lançada)
-
-- `Sinais`: valores do veículo e do mundo com nome estável, tipo, unidade e faixa (`Sinais.Usar`, `Soltar`, `Achar`,
-  `Ler`, `Parecido`, `Todos`). Só os sinais em uso são lidos, uma vez por quadro, antes de `Sdk.Quadro`. Também lê
-  `dados.<Mod>.<chave>`.
-
-## PBSLoaderExtra 0.1.0 (não lançado)
-
-- Primeira versão (Fase Extra, E1a): ônibus em GLB descritos por `pacote.toml`, no chassi clássico do jogo. Precisa da
-  PBSLoaderCommonUtils 2.2.
-- Carregador TOML tolerante: erro com arquivo, linha e sugestão em português, chave desconhecida com "você quis dizer",
-  seção com erro desligada sem derrubar o ônibus. Erros na tela pelos Avisos.
-- Texturas BC7/BC5 com mipmaps aplicadas nos materiais do Piglet depois do spawn; GLB sem imagens pelo cache
-  `UserData/PBSLoaderExtra/cache/<sha256>`.
-- Modo desenvolvedor: recarga a quente do `pacote.toml` e das texturas, e lab neutro (`lab/extra_lab.py`).
-- API: `Extra.Pacotes.Onibus` (`PacoteExtra`), `Extra.Pacotes.PacoteAplicado`.
-- `ExtraCli` (`extra new`, `extra build`, `extra doctor`, `extra schema`) e o JSON Schema em `docs/schemas/pacote.schema.json`.
-
 ## PBSLoaderCommonUtils 2.2.0 (não lançada)
 
 - `Sdk.Atende(instalada, minima)`: compara versões ("2", "2.1", "2.1.3") sem mostrar aviso. `Sdk.Requer` e o

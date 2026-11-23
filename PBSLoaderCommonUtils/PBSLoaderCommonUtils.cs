@@ -83,7 +83,6 @@ namespace PBSLoaderCommonUtils
             Sdk.Seguro(Midia.CarregadorGlb.Quadro, "Midia.Glb");
             Sdk.Seguro(Salvos.Quadro, "Salvos");
             Sdk.Seguro(VersaoDoJogo.Quadro, "VersaoDoJogo");
-            Sdk.Seguro(Veiculos.Sinais.Atualizar, "Sinais");
             Sdk.AvisarQuadro();
             Sdk.Seguro(Carregador.Quadro, "Conteudo");
             Sdk.Seguro(Teste.Quadro, "Teste");

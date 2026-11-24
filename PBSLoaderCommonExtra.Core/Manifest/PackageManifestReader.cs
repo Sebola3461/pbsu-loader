@@ -33,6 +33,9 @@ public static class PackageManifestReader
     const int MaxDoorsPerSide = 6;
 
     static readonly Regex IdPattern = new("^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$", RegexOptions.CultureInvariant);
+
+    /// <summary>O id segue a regra do <c>pacote.toml</c>; serve também para ids lidos de outros arquivos.</summary>
+    public static bool IsValidId(string? id) => id is not null && IdPattern.IsMatch(id);
     static readonly Regex VersionPattern = new(@"^\d+\.\d+\.\d+$", RegexOptions.CultureInvariant);
 
     static readonly Dictionary<string, ModelFront> Fronts = new() { ["+z"] = ModelFront.PositiveZ, ["-z"] = ModelFront.NegativeZ };
@@ -96,6 +99,8 @@ public static class PackageManifestReader
         string? version = root.String("versao", required: true);
         root.ReportUnknownKeys();
         CheckPattern(id, IdPattern, root, "id", "só letras minúsculas sem acento, números e hífen, de 3 a 64 caracteres");
+        if (name is not null && name.Any(char.IsControl))
+            root.ReportAt("nome", DiagnosticCodes.InvalidValue, "\"nome\" não pode ter quebra de linha nem caractere de controle.");
         CheckPattern(version, VersionPattern, root, "versao", "no formato 1.0.0");
 
         var tables = CollectTables(document, diagnostics);

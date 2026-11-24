@@ -223,6 +223,14 @@ public class PackageManifestReaderTests
     }
 
     [Fact]
+    public void NameWithLineBreakIsRejected()
+    {
+        PackageDiagnostic diagnostic = Single(ReadValidWith("nome = \"Ônibus Teste\"", "nome = \"Linha\\n[config]\""), DiagnosticCodes.InvalidValue);
+
+        Assert.Contains("quebra de linha", diagnostic.Message);
+    }
+
+    [Fact]
     public void ChoiceIgnoresSurroundingSpaces()
     {
         ManifestReadResult result = ReadValidWith("tipo = \"rigido\"", "tipo = \" rigido \"");

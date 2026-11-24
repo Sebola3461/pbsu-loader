@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -25,26 +26,7 @@ public class ModelConverterTests
             doors,
             seats ? new SeatsSection("Banco") : null);
 
-    /// <summary>
-    /// Ônibus na convenção do glTF exportado pelo Blender: frente em +Z, e, olhando para a frente com Y para cima, a
-    /// esquerda do motorista fica em +X.
-    /// </summary>
-    static TestGlb BlenderBus()
-    {
-        var glb = new TestGlb();
-        int body = glb.Node("Carroceria", new[] { 0f, 1.5f, 0.7f }, withMesh: true);
-        glb.Node("Roda.DE", new[] { 0.95f, 0.52f, 3.7f });
-        glb.Node("Roda.DD", new[] { -0.95f, 0.52f, 3.7f });
-        glb.Node("Roda.TE", new[] { 0.95f, 0.52f, -2.3f });
-        glb.Node("Roda.TD", new[] { -0.95f, 0.52f, -2.3f });
-        glb.Node("Volante", new[] { 0.7f, 1.5f, 5.6f });
-        glb.Node("Porta1.A", new[] { -1.27f, 1.6f, 5.35f });
-        glb.Node("Porta1.B", new[] { -1.27f, 1.6f, 4.85f });
-        glb.Node("Porta2", new[] { -1.27f, 1.6f, -0.5f });
-        glb.Node("Banco.001", new[] { 0.6f, 0.9f, 2f }, parent: body);
-        glb.Node("Banco.002", new[] { -0.6f, 0.9f, 2f }, parent: body);
-        return glb;
-    }
+    static TestGlb BlenderBus() => SampleBus.Glb();
 
     static readonly DoorSection[] TwoRightDoors =
     {
@@ -366,6 +348,32 @@ public class ModelConverterTests
 
         Assert.Equal("_sit_.001", document.NodeName(two));
         Assert.Equal("_sit_.002", document.NodeName(ten));
+    }
+
+    [Fact]
+    public void SteeringWheelTiltIsMeasuredInGameConvention()
+    {
+        TestGlb glb = BlenderBus();
+        float half = -MathF.PI / 8;
+        glb.Json["nodes"]![5]!["rotation"] = new JsonArray(MathF.Sin(half), 0f, 0f, MathF.Cos(half));
+
+        Quaternion rotation = ModelConverter.Convert(Manifest(), glb.Build()).Layout!.SteeringWheelRotation!.Value;
+        Vector3 up = Vector3.Transform(Vector3.UnitY, rotation);
+
+        Assert.True(up.Z < -0.6f && up.Y > 0.6f, $"o topo do volante devia inclinar para o motorista (−Z), veio {up}");
+    }
+
+    [Fact]
+    public void SteeringWheelWithZeroScaleIsOnlyAWarning()
+    {
+        TestGlb glb = BlenderBus();
+        glb.Json["nodes"]![5]!["scale"] = new JsonArray(0f, 1f, 1f);
+
+        ConversionResult result = ModelConverter.Convert(Manifest(), glb.Build());
+
+        Assert.True(result.Succeeded);
+        Assert.Null(result.Layout!.SteeringWheelRotation);
+        Assert.Contains(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("inclinação do volante"));
     }
 
     [Fact]

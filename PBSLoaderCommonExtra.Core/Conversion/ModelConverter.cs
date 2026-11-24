@@ -220,10 +220,21 @@ public static class ModelConverter
         IReadOnlyDictionary<int, Matrix4x4> world = document.WorldMatrices();
         string file = manifest.Model.File;
         var positions = new Dictionary<string, Vector3>();
+        Quaternion? steeringRotation = null;
         foreach (Rename rename in renames)
         {
-            if (world.TryGetValue(rename.Node, out Matrix4x4 matrix)) positions[rename.GameName] = ToGame(matrix.Translation);
-            else diagnostics.Add(Error(DiagnosticCodes.NodeNotFound, file, $"O nó \"{rename.SourceName}\" existe, mas não está na cena exportada."));
+            if (!world.TryGetValue(rename.Node, out Matrix4x4 matrix))
+            {
+                diagnostics.Add(Error(DiagnosticCodes.NodeNotFound, file, $"O nó \"{rename.SourceName}\" existe, mas não está na cena exportada."));
+                continue;
+            }
+
+            positions[rename.GameName] = ToGame(matrix.Translation);
+            if (rename.GameName != GameNodeNames.SteeringWheel) continue;
+            if (Matrix4x4.Decompose(matrix, out Vector3 scale, out Quaternion rotation, out _) && !HasZeroAxis(scale))
+                steeringRotation = ToGame(rotation);
+            else diagnostics.Add(new PackageDiagnostic(DiagnosticCodes.InvalidModel, DiagnosticSeverity.Warning, file, 0, 0,
+                $"Não deu para medir a inclinação do volante \"{rename.SourceName}\" (escala zero em algum eixo?); ele fica reto. Aplique a escala no Blender."));
         }
 
         (Vector3 Min, Vector3 Max)? bounds = MeasureBounds(document, world);
@@ -239,9 +250,12 @@ public static class ModelConverter
             positions[GameNodeNames.WheelFrontLeft], positions[GameNodeNames.WheelFrontRight],
             positions[GameNodeNames.WheelRearLeft], positions[GameNodeNames.WheelRearRight],
             positions.TryGetValue(GameNodeNames.SteeringWheel, out Vector3 steering) ? steering : null,
+            steeringRotation,
             doors, renames.Count(r => GameNodeNames.IsSeat(r.GameName)),
             bounds!.Value.Min, bounds.Value.Max);
     }
+
+    static bool HasZeroAxis(Vector3 scale) => MathF.Abs(scale.X) < 1e-6f || MathF.Abs(scale.Y) < 1e-6f || MathF.Abs(scale.Z) < 1e-6f;
 
     static (Vector3 Min, Vector3 Max)? MeasureBounds(GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world)
     {
@@ -271,6 +285,9 @@ public static class ModelConverter
 
     /// <summary>Posição do glTF (já convertido) como o jogo vê depois do Piglet.</summary>
     internal static Vector3 ToGame(Vector3 gltf) => new(gltf.X, gltf.Y, -gltf.Z);
+
+    /// <summary>Rotação do glTF como o jogo vê: espelhar Z troca o eixo para (x, y, −z) e inverte o sentido do giro.</summary>
+    internal static Quaternion ToGame(Quaternion gltf) => new(-gltf.X, -gltf.Y, gltf.Z, gltf.W);
 
     static bool IsError(PackageDiagnostic d) => d.Severity == DiagnosticSeverity.Error;
 

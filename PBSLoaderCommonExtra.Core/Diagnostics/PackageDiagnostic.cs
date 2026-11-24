@@ -90,4 +90,10 @@ public static class DiagnosticCodes
 
     /// <summary>Mais de um nó com o mesmo nome no GLB.</summary>
     public const string AmbiguousNode = "EXTRA016";
+
+    /// <summary>Não foi possível gravar a casca na pasta do jogo.</summary>
+    public const string WriteFailed = "EXTRA017";
+
+    /// <summary>Dois pacotes com o mesmo id.</summary>
+    public const string DuplicateId = "EXTRA018";
 }

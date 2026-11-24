@@ -17,6 +17,7 @@ public sealed record ModelLayout(
     Vector3 WheelRearLeft,
     Vector3 WheelRearRight,
     Vector3? SteeringWheel,
+    Quaternion? SteeringWheelRotation,
     IReadOnlyList<DoorLayout> Doors,
     int SeatCount,
     Vector3 BoundsMin,

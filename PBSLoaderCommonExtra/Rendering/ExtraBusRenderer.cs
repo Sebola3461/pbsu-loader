@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MelonLoader;
 using PBSLoaderCommonExtra.Core.Rendering;
 using PBSLoaderCommonUtils.Veiculos;
@@ -20,6 +21,7 @@ internal sealed class ExtraBusRenderer
     string? _busId;
     float _changedAt;
     int _swappedTotal;
+    IReadOnlyDictionary<string, MaterialPlan> _plans = new Dictionary<string, MaterialPlan>();
     BusReflection? _reflection;
 
     public ExtraBusRenderer(ShaderLibrary shaders, MelonLogger.Instance log)
@@ -34,6 +36,7 @@ internal sealed class ExtraBusRenderer
         _reflection = null;
         _swappedTotal = 0;
         _busId = Veiculo.Existe ? ExtraShaders.ExtraBusId(Veiculo.Pasta) : null;
+        _plans = _busId is null ? new Dictionary<string, MaterialPlan>() : MaterialPlanner.Load(Veiculo.Pasta);
         _changedAt = Time.unscaledTime;
     }
 
@@ -78,13 +81,42 @@ internal sealed class ExtraBusRenderer
         {
             foreach (Material material in renderer.sharedMaterials)
             {
-                if (material == null || ExtraShaders.ReplacementFor(material.shader.name) is not { } name) continue;
-                if (_shaders.Find(name) is not { } shader) continue;
+                if (material == null || ExtraShaders.ReplacementFor(material.shader.name) is not { } fallback) continue;
+                MaterialPlan? plan = PlanFor(material, fallback);
+                Shader? shader = (plan is null ? null : _shaders.Find(plan.Shader)) ?? _shaders.Find(fallback);
+                if (shader is null) continue;
+                bool planned = plan is not null && shader.name == plan.Shader;
                 material.shader = shader;
+                if (planned) ApplyFloats(material, plan!);
+                DisablePlaceholderNormal(material);
                 swapped++;
             }
         }
 
         return swapped;
+    }
+
+    // O plano só vale se for do mesmo tipo que o Piglet importou: vidro para material transparente, opaco para opaco.
+    MaterialPlan? PlanFor(Material material, string fallback)
+    {
+        if (!_plans.TryGetValue(material.name, out MaterialPlan? plan)) return null;
+        bool planIsGlass = plan.Shader == ExtraShaders.Glass;
+        return planIsGlass == (fallback == ExtraShaders.Glass) ? plan : null;
+    }
+
+    // Sem mapa de normal no glTF, o Piglet põe a RuntimeDefaultNormalTexture da Unity, que é sRGB e codificada para o
+    // UnpackNormal; lida como normal RGB do glTF ela entorta a superfície uns 45°.
+    static void DisablePlaceholderNormal(Material material)
+    {
+        if (!material.HasProperty("_normalTexture")) return;
+        Texture normal = material.GetTexture("_normalTexture");
+        if (normal == null || normal.name.StartsWith("RuntimeDefault", System.StringComparison.Ordinal))
+            material.SetFloat("_normalScale", 0f);
+    }
+
+    static void ApplyFloats(Material material, MaterialPlan plan)
+    {
+        foreach ((string property, float value) in plan.Floats)
+            if (material.HasProperty(property)) material.SetFloat(property, value);
     }
 }

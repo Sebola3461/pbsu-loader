@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using PBSLoaderCommonExtra.Core.Diagnostics;
 using PBSLoaderCommonExtra.Core.Gltf;
 using PBSLoaderCommonExtra.Core.Manifest;
+using PBSLoaderCommonExtra.Core.Rendering;
 using PBSLoaderCommonExtra.Core.Text;
 
 namespace PBSLoaderCommonExtra.Core.Conversion;
@@ -14,7 +15,9 @@ namespace PBSLoaderCommonExtra.Core.Conversion;
 /// <param name="Glb">GLB pronto para o jogo, ou null se houve erro.</param>
 /// <param name="Layout">Posições medidas no modelo convertido, ou null se houve erro.</param>
 /// <param name="Diagnostics">Problemas encontrados.</param>
-public sealed record ConversionResult(byte[]? Glb, ModelLayout? Layout, IReadOnlyList<PackageDiagnostic> Diagnostics)
+/// <param name="Materials">Shader do Extra para cada material, pelo que o glTF declara.</param>
+public sealed record ConversionResult(byte[]? Glb, ModelLayout? Layout, IReadOnlyList<PackageDiagnostic> Diagnostics,
+    IReadOnlyList<MaterialPlan>? Materials = null)
 {
     /// <summary>A conversão terminou sem erro.</summary>
     public bool Succeeded => Glb is not null;
@@ -56,7 +59,7 @@ public static class ModelConverter
         if (layout is null) return Fail(diagnostics);
 
         foreach (Rename rename in renames) document.RenameNode(rename.Node, rename.GameName);
-        return new ConversionResult(container.Write(), layout, diagnostics);
+        return new ConversionResult(container.Write(), layout, diagnostics, MaterialPlanner.Plan(container.Json));
     }
 
     static string? CheckFeatures(JsonObject json)

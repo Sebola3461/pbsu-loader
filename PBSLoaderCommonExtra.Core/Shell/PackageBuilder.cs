@@ -59,7 +59,7 @@ public static class PackageBuilder
     /// versão. Não usa o identificador do módulo compilado: ele muda entre Debug e Release, e o jogo e o ExtraTool
     /// ficariam refazendo as cascas um do outro.
     /// </summary>
-    public const int GeneratorRevision = 2;
+    public const int GeneratorRevision = 3;
 
     /// <summary>Versão do Extra e revisão do gerador, gravadas no registro do build.</summary>
     public static string BuildFingerprint { get; } = $"{ExtraVersion}+g{GeneratorRevision}";
@@ -152,7 +152,7 @@ public static class PackageBuilder
         if (ReadAndConvert(packageDirectory, manifest, diagnostics) is not { Succeeded: true } conversion)
             return context.Failed(previous?.Id, manifest.Id, diagnostics);
 
-        ShellFiles shell = ShellGenerator.Generate(manifest, conversion.Layout!, context.FolderName);
+        ShellFiles shell = ShellGenerator.Generate(manifest, conversion.Layout!, context.FolderName, conversion.Materials);
         var record = new BuildRecord(manifest.Id, BuildFingerprint, inputs, DateTime.UtcNow);
         if (WriteShell(context, shell, conversion.Glb!, record) is { } writeError)
         {

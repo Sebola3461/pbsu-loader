@@ -1,9 +1,9 @@
 ManifestFileVersion: 0
-CRC: 3260953127
+CRC: 3088330940
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 05647642b43754ee730bef798dcaed36
+    Hash: a1226d19e332624114e456600b648c32
   TypeTreeHash:
     serializedVersion: 2
     Hash: 68c985bf88fecc38b460cdb825182138
@@ -13,5 +13,7 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
+- Assets/Shaders/ExtraPaint.shader
 - Assets/Shaders/ExtraStandard.shader
+- Assets/Shaders/ExtraGlass.shader
 Dependencies: []

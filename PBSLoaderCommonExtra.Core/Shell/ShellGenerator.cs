@@ -4,6 +4,8 @@ using System.Linq;
 using System.Numerics;
 using PBSLoaderCommonExtra.Core.Conversion;
 using PBSLoaderCommonExtra.Core.Manifest;
+using PBSLoaderCommonExtra.Core.Rendering;
+using System.Text.Json;
 
 namespace PBSLoaderCommonExtra.Core.Shell;
 
@@ -38,8 +40,12 @@ public static class ShellGenerator
     const float WheelMassKg = 20f;
     const float WheelCenterOffsetM = 0.1f;
 
-    /// <summary>Gera a casca do pacote que está na pasta <paramref name="packageFolderName"/> de <c>buses</c>.</summary>
-    public static ShellFiles Generate(PackageManifest manifest, ModelLayout layout, string packageFolderName)
+    /// <summary>
+    /// Gera a casca do pacote que está na pasta <paramref name="packageFolderName"/> de <c>buses</c>; com
+    /// <paramref name="materials"/>, grava também o plano de materiais que o mod aplica no jogo.
+    /// </summary>
+    public static ShellFiles Generate(PackageManifest manifest, ModelLayout layout, string packageFolderName,
+        IReadOnlyList<MaterialPlan>? materials = null)
     {
         var files = new Dictionary<string, string>
         {
@@ -49,6 +55,7 @@ public static class ShellGenerator
             ["motor_manual.txt"] = EngineText(layout, EngineDefaults.Manual),
         };
         foreach (DoorLayout door in layout.Doors) files[DoorFileName(door)] = DoorText(door, GroundY(manifest, layout));
+        if (materials is not null) files[ExtraShaders.PlanFile] = JsonSerializer.Serialize(materials);
 
         return new ShellFiles(manifest.Id + IniSuffix, IniText(manifest, layout, packageFolderName), files);
     }

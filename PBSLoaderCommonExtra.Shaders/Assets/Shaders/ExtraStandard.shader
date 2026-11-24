@@ -17,43 +17,17 @@ Shader "Extra/Standard"
         [HDR] _emissiveFactor ("Emissão", Color) = (0, 0, 0, 1)
         _emissiveTexture ("Textura de emissão", 2D) = "white" {}
         _emissiveStrength ("Intensidade da emissão", Float) = 1
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Faces", Float) = 2
     }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "Queue" = "Geometry" }
+        Cull [_Cull]
         CGPROGRAM
-        #pragma surface surf ExtraStandard fullforwardshadows addshadow exclude_path:deferred exclude_path:prepass
+        #pragma surface ExtraSurface ExtraStandard fullforwardshadows addshadow exclude_path:deferred exclude_path:prepass
         #pragma target 3.5
         #include "ExtraLighting.cginc"
-
-        fixed4 _baseColorFactor;
-        sampler2D _baseColorTexture;
-        half _metallicFactor;
-        half _roughnessFactor;
-        sampler2D _metallicRoughnessTexture;
-        sampler2D _normalTexture;
-        half _normalScale;
-        sampler2D _occlusionTexture;
-        half _occlusionStrength;
-        half4 _emissiveFactor;
-        sampler2D _emissiveTexture;
-        half _emissiveStrength;
-
-        struct Input { float2 uv_baseColorTexture; };
-
-        void surf(Input IN, inout SurfaceOutputStandard o)
-        {
-            float2 uv = IN.uv_baseColorTexture;
-            fixed4 color = ExtraSampleSrgb(_baseColorTexture, uv) * _baseColorFactor;
-            half4 metalRough = tex2D(_metallicRoughnessTexture, uv);
-            o.Albedo = color.rgb;
-            o.Metallic = metalRough.b * _metallicFactor;
-            o.Smoothness = 1 - metalRough.g * _roughnessFactor;
-            o.Occlusion = lerp(1, tex2D(_occlusionTexture, uv).r, _occlusionStrength);
-            o.Normal = ExtraUnpackGltfNormal(tex2D(_normalTexture, uv), _normalScale);
-            o.Emission = ExtraSampleSrgb(_emissiveTexture, uv).rgb * _emissiveFactor.rgb * _emissiveStrength;
-            o.Alpha = 1;
-        }
+        #include "ExtraSurface.cginc"
         ENDCG
     }
     FallBack "Diffuse"

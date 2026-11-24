@@ -11,7 +11,7 @@ namespace PBSLoaderCommonExtra.Rendering;
 /// </summary>
 internal sealed class BusReflection : IDisposable
 {
-    const int Size = 128;
+    const int Size = 512;
 
     static readonly int ReflectionId = Shader.PropertyToID("_ExtraReflection");
     static readonly int MipsId = Shader.PropertyToID("_ExtraReflectionMips");
@@ -37,7 +37,8 @@ internal sealed class BusReflection : IDisposable
         {
             dimension = TextureDimension.Cube,
             useMipMap = true,
-            autoGenerateMips = true,
+            autoGenerateMips = false,
+            filterMode = FilterMode.Trilinear,
             name = "ExtraReflection",
         };
         _cube.Create();
@@ -52,9 +53,11 @@ internal sealed class BusReflection : IDisposable
         _camera.farClipPlane = 500f;
 
         Shader.SetGlobalTexture(ReflectionId, _cube);
-        Shader.SetGlobalFloat(MipsId, Mathf.Log(Size, 2));
+        // Mesma proporção do Standard da Unity (6 níveis de rugosidade num mapa de 128): o mip mais borrado fica com 2 px.
+        Shader.SetGlobalFloat(MipsId, Mathf.Log(Size, 2) - 1);
         Shader.SetGlobalFloat(IntensityId, 1f);
         for (int face = 0; face < 6; face++) RenderFace(face);
+        _cube.GenerateMips();
     }
 
     /// <summary>Atualiza uma face; chamado uma vez por quadro.</summary>
@@ -63,6 +66,7 @@ internal sealed class BusReflection : IDisposable
         if (_bus == null || _camera == null) return;
         RenderFace(_nextFace);
         _nextFace = (_nextFace + 1) % 6;
+        if (_nextFace == 0) _cube.GenerateMips();
     }
 
     void RenderFace(int face)

@@ -22,9 +22,9 @@ public sealed class ExtraShadersTests : IDisposable
 
     [Theory]
     [InlineData("Piglet/MetallicRoughnessOpaque", "Extra/Standard")]
-    [InlineData("Piglet/MetallicRoughnessBlend", null)]
+    [InlineData("Piglet/MetallicRoughnessBlend", "Extra/Glass")]
     [InlineData("Standard", null)]
-    public void PigletOpaqueBecomesExtraStandard(string piglet, string? extra)
+    public void PigletShadersMapToExtraShaders(string piglet, string? extra)
     {
         Assert.Equal(extra, ExtraShaders.ReplacementFor(piglet));
     }

@@ -15,9 +15,19 @@ public static class ExtraShaders
     /// <summary>Material padrão: metal e rugosidade, opaco.</summary>
     public const string Standard = "Extra/Standard";
 
+    /// <summary>Pintura com verniz.</summary>
+    public const string Paint = "Extra/Paint";
+
+    /// <summary>Vidro: transparente, com reflexo pleno.</summary>
+    public const string Glass = "Extra/Glass";
+
+    /// <summary>Nome do plano de materiais em <c>_gerado/</c>.</summary>
+    public const string PlanFile = "materiais.json";
+
     static readonly Dictionary<string, string> PigletToExtra = new(StringComparer.Ordinal)
     {
         ["Piglet/MetallicRoughnessOpaque"] = Standard,
+        ["Piglet/MetallicRoughnessBlend"] = Glass,
     };
 
     /// <summary>Shader do Extra que substitui este shader do Piglet, ou null se o material fica como está.</summary>
@@ -33,14 +43,6 @@ public static class ExtraShaders
         string trimmed = vehicleFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (!string.Equals(Path.GetFileName(trimmed), ShellGenerator.GeneratedFolder, StringComparison.OrdinalIgnoreCase)) return null;
 
-        try
-        {
-            string record = Path.Combine(trimmed, PackageBuilder.RecordFile);
-            return File.Exists(record) ? JsonSerializer.Deserialize<BuildRecord>(File.ReadAllText(record))?.Id : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
-        }
+        return GeneratedJson.TryRead<BuildRecord>(trimmed, PackageBuilder.RecordFile)?.Id;
     }
 }

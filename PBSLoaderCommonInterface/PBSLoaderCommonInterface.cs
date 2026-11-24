@@ -5,7 +5,7 @@ using PBSLoaderCommonUtils;
 using UnityEngine;
 using UnityEngine.UI;
 
-[assembly: MelonInfo(typeof(PBSLoaderCommonInterface.PBSLoaderCommonInterfaceMod), "PBSLoaderCommonInterface", "0.7.1", "nzrn")]
+[assembly: MelonInfo(typeof(PBSLoaderCommonInterface.PBSLoaderCommonInterfaceMod), "PBSLoaderCommonInterface", "0.7.2", "nzrn")]
 [assembly: MelonGame(null, "Proton Bus Simulator")]
 
 namespace PBSLoaderCommonInterface
@@ -13,6 +13,7 @@ namespace PBSLoaderCommonInterface
     public class PBSLoaderCommonInterfaceMod : MelonMod
     {
         static MelonPreferences_Entry<bool> _ativo;
+        static MelonPreferences_Entry<bool> _rodarForaDeFoco;
 
         // Telas redesenhadas. Várias podem estar ativas juntas (ex.: overlay do ALT + configurações
         // + painel do banco na partida). O que não tem tela aqui continua com a UI original.
@@ -49,6 +50,8 @@ namespace PBSLoaderCommonInterface
         {
             var cat = MelonPreferences.CreateCategory("PBSLoaderCommonInterface", "UI Moderna");
             _ativo = cat.CreateEntry("UiNovaAtiva", true, "Usa a UI nova nas telas redesenhadas");
+            _rodarForaDeFoco = cat.CreateEntry("RodarForaDeFoco", true, "Continuar rodando fora de foco",
+                "O jogo não pausa ao trocar de janela (Alt+Tab). O teclado e o volante só respondem com o jogo em foco.");
             // Atalhos ficam no registro comum (PBSLoaderCommonUtils, categoria "Atalhos"), com os dos outros mods.
             Atalhos.Registrar("PBSLoaderCommonInterface", "Alternar", "Interface nova ou original", "Ctrl+Alt+F2", () =>
             {
@@ -103,6 +106,7 @@ namespace PBSLoaderCommonInterface
 
         public override void OnUpdate()
         {
+            if (Application.runInBackground != _rodarForaDeFoco.Value) Application.runInBackground = _rodarForaDeFoco.Value;
             if (_gravarEm >= 0 && Time.unscaledTime >= _gravarEm)
             {
                 _gravarEm = -1;

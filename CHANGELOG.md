@@ -2,6 +2,11 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonInterface 0.7.2 (não lançada)
+
+- Opção "Continuar rodando fora de foco" (`RodarForaDeFoco`, ligada por padrão): o jogo não pausa ao trocar de janela
+  com Alt+Tab. Teclado e volante só respondem com o jogo em foco.
+
 ## PBSLoaderCommonUtils 2.2.0 (não lançada)
 
 - `Sdk.Atende(instalada, minima)`: compara versões ("2", "2.1", "2.1.3") sem mostrar aviso. `Sdk.Requer` e o

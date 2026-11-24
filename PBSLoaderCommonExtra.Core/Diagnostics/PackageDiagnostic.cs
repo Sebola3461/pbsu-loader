@@ -81,4 +81,13 @@ public static class DiagnosticCodes
 
     /// <summary>Listas ou tabelas aninhadas fundo demais.</summary>
     public const string NestingTooDeep = "EXTRA013";
+
+    /// <summary>GLB inválido ou com recurso que o jogo não lê.</summary>
+    public const string InvalidModel = "EXTRA014";
+
+    /// <summary>Nó citado no pacote.toml que não existe no GLB.</summary>
+    public const string NodeNotFound = "EXTRA015";
+
+    /// <summary>Mais de um nó com o mesmo nome no GLB.</summary>
+    public const string AmbiguousNode = "EXTRA016";
 }

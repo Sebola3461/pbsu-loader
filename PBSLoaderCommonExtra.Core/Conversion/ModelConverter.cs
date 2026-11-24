@@ -1,0 +1,287 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Text.Json.Nodes;
+using PBSLoaderCommonExtra.Core.Diagnostics;
+using PBSLoaderCommonExtra.Core.Gltf;
+using PBSLoaderCommonExtra.Core.Manifest;
+using PBSLoaderCommonExtra.Core.Text;
+
+namespace PBSLoaderCommonExtra.Core.Conversion;
+
+/// <summary>Resultado da conversão do modelo.</summary>
+/// <param name="Glb">GLB pronto para o jogo, ou null se houve erro.</param>
+/// <param name="Layout">Posições medidas no modelo convertido, ou null se houve erro.</param>
+/// <param name="Diagnostics">Problemas encontrados.</param>
+public sealed record ConversionResult(byte[]? Glb, ModelLayout? Layout, IReadOnlyList<PackageDiagnostic> Diagnostics)
+{
+    /// <summary>A conversão terminou sem erro.</summary>
+    public bool Succeeded => Glb is not null;
+}
+
+/// <summary>
+/// Converte o GLB exportado pelo criador no GLB que o jogo carrega: gira para a frente ficar onde o jogo espera,
+/// renomeia os nós do <c>pacote.toml</c> para as marcas do jogo e mede as posições que vão para a casca.
+/// </summary>
+public static class ModelConverter
+{
+    // O Piglet do jogo nega o Z do glTF (medido na E0), então um modelo com a frente em +Z chegaria de ré; meia volta
+    // em Y nos nós do topo deixa a frente em +Z no jogo sem trocar esquerda e direita.
+    static readonly Quaternion HalfTurnY = new(0, 1, 0, 0);
+
+    static readonly string[] UnsupportedExtensions = { "KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_texture_basisu" };
+
+    sealed record Rename(int Node, string GameName, string SourceName);
+
+    /// <summary>Converte <paramref name="glb"/> segundo <paramref name="manifest"/>.</summary>
+    public static ConversionResult Convert(PackageManifest manifest, byte[] glb)
+    {
+        var diagnostics = new List<PackageDiagnostic>();
+        string file = manifest.Model.File;
+        GlbContainer? container = GlbContainer.Read(glb, file, diagnostics);
+        if (container is null) return Fail(diagnostics);
+
+        GltfDocument? document = GltfDocument.Open(container, out string? structureError);
+        string? error = structureError ?? CheckFeatures(container.Json);
+        if (document is null || error is not null) return Fail(diagnostics, InvalidModel(file, error!));
+
+        List<Rename> renames = ResolveRenames(manifest, document, diagnostics);
+        if (diagnostics.Any(IsError)) return Fail(diagnostics);
+
+        if (manifest.Model.Front == ModelFront.PositiveZ && TurnHalfAroundY(document) is { } animationError)
+            return Fail(diagnostics, InvalidModel(file, animationError));
+
+        ModelLayout? layout = MeasureLayout(manifest, document, renames, diagnostics);
+        if (layout is null) return Fail(diagnostics);
+
+        foreach (Rename rename in renames) document.RenameNode(rename.Node, rename.GameName);
+        return new ConversionResult(container.Write(), layout, diagnostics);
+    }
+
+    static string? CheckFeatures(JsonObject json)
+    {
+        string? extension = (json["extensionsRequired"] as JsonArray)?.Select(JsonRead.String).FirstOrDefault(e => UnsupportedExtensions.Contains(e));
+        if (extension is not null) return $"usa {extension}, que o carregador do jogo não lê. Exporte sem compressão.";
+
+        if (json["buffers"] is not JsonArray buffers) return null;
+        if (buffers.Count > 1 || buffers.Any(b => JsonRead.Get(b, "uri") is not null))
+            return "usa buffer externo. Exporte como .glb com tudo embutido.";
+        return null;
+    }
+
+    static List<Rename> ResolveRenames(PackageManifest manifest, GltfDocument document, ICollection<PackageDiagnostic> diagnostics)
+    {
+        var renames = new List<Rename>();
+        foreach ((string source, string gameName) in MappedNodes(manifest))
+        {
+            if (FindSingle(document, source, manifest.Model.File, diagnostics) is int node) renames.Add(new Rename(node, gameName, source));
+        }
+
+        if (manifest.Seats is { } seats)
+            renames.AddRange(FindSeats(document, seats.Prefix, renames, manifest.Model.File, diagnostics));
+
+        CheckStrayMarkers(document, renames, manifest.Model.File, diagnostics);
+        return renames;
+    }
+
+    static IEnumerable<(string Source, string GameName)> MappedNodes(PackageManifest manifest)
+    {
+        WheelsSection w = manifest.Wheels;
+        yield return (w.FrontLeft, GameNodeNames.WheelFrontLeft);
+        yield return (w.FrontRight, GameNodeNames.WheelFrontRight);
+        yield return (w.RearLeft, GameNodeNames.WheelRearLeft);
+        yield return (w.RearRight, GameNodeNames.WheelRearRight);
+        if (manifest.SteeringWheel is { } steering) yield return (steering.Node, GameNodeNames.SteeringWheel);
+
+        foreach ((DoorSection door, int number) in NumberDoors(manifest.Doors))
+            for (int leaf = 0; leaf < door.Leaves.Count; leaf++)
+                yield return (door.Leaves[leaf], GameNodeNames.DoorLeaf(door.Side, number, leaf + 1));
+    }
+
+    /// <summary>Numera as portas por lado, na ordem do <c>pacote.toml</c>, a partir de 1.</summary>
+    internal static IEnumerable<(DoorSection Door, int Number)> NumberDoors(IEnumerable<DoorSection> doors)
+    {
+        var counters = new Dictionary<VehicleSide, int>();
+        foreach (DoorSection door in doors)
+        {
+            counters[door.Side] = counters.GetValueOrDefault(door.Side) + 1;
+            yield return (door, counters[door.Side]);
+        }
+    }
+
+    static int? FindSingle(GltfDocument document, string name, string file, ICollection<PackageDiagnostic> diagnostics)
+    {
+        IReadOnlyList<int> found = document.FindNodes(name);
+        if (found.Count == 1) return found[0];
+
+        if (found.Count > 1)
+        {
+            diagnostics.Add(Error(DiagnosticCodes.AmbiguousNode, file, $"Há {found.Count} nós chamados \"{name}\" no modelo; o nome precisa ser único."));
+            return null;
+        }
+
+        string? closest = NameSuggester.FindClosest(name, document.NodeNames());
+        diagnostics.Add(Error(DiagnosticCodes.NodeNotFound, file, $"O nó \"{name}\" do pacote.toml não existe no modelo.")
+            with { Suggestion = closest is null ? null : $"Você quis dizer \"{closest}\"?" });
+        return null;
+    }
+
+    static IEnumerable<Rename> FindSeats(GltfDocument document, string prefix, List<Rename> taken, string file,
+        ICollection<PackageDiagnostic> diagnostics)
+    {
+        HashSet<int> used = taken.Select(t => t.Node).ToHashSet();
+        List<int> seats = Enumerable.Range(0, document.NodeCount)
+            .Where(i => !used.Contains(i) && document.NodeName(i).StartsWith(prefix, StringComparison.Ordinal))
+            .OrderBy(document.NodeName, NaturalComparer.Instance)
+            .ToList();
+        if (seats.Count == 0)
+            diagnostics.Add(new PackageDiagnostic(DiagnosticCodes.NodeNotFound, DiagnosticSeverity.Warning, file, 0, 0,
+                $"Nenhum nó começa com \"{prefix}\": o ônibus fica sem bancos e os passageiros viajam em pé."));
+        return seats.Select((node, i) => new Rename(node, GameNodeNames.Seat(i + 1), document.NodeName(node)));
+    }
+
+    static void CheckStrayMarkers(GltfDocument document, List<Rename> renames, string file, ICollection<PackageDiagnostic> diagnostics)
+    {
+        HashSet<int> renamed = renames.Select(r => r.Node).ToHashSet();
+        foreach (string name in Enumerable.Range(0, document.NodeCount).Where(n => !renamed.Contains(n)).Select(document.NodeName)
+                     .Where(GameNodeNames.IsGeneratedMarker).Distinct())
+            diagnostics.Add(Error(DiagnosticCodes.AmbiguousNode, file,
+                $"O modelo já tem um nó \"{name}\", que é uma marca do jogo, fora do pacote.toml; renomeie-o no Blender."));
+    }
+
+    static string? TurnHalfAroundY(GltfDocument document)
+    {
+        IReadOnlyList<int> roots = document.SceneRoots();
+        string? error = TurnRootAnimations(document, roots.ToHashSet());
+        if (error is not null) return error;
+        foreach (int root in roots) document.RotateAboutSceneOrigin(root, HalfTurnY);
+        return null;
+    }
+
+    static string? TurnRootAnimations(GltfDocument document, HashSet<int> roots)
+    {
+        if (document.Json["animations"] is not JsonArray animations) return null;
+        foreach (JsonNode? animation in animations)
+        {
+            if (JsonRead.Get(animation, "channels") is not JsonArray channels || JsonRead.Get(animation, "samplers") is not JsonArray samplers)
+                continue;
+            foreach (JsonNode? channel in channels)
+            {
+                if (TurnChannel(document, channel, samplers, roots) is { } error) return error;
+            }
+        }
+
+        return null;
+    }
+
+    static string? TurnChannel(GltfDocument document, JsonNode? channel, JsonArray samplers, HashSet<int> roots)
+    {
+        JsonNode? target = JsonRead.Get(channel, "target");
+        int? node = JsonRead.Int(JsonRead.Get(target, "node"));
+        string? path = JsonRead.String(JsonRead.Get(target, "path"));
+        if (node is null || !roots.Contains(node.Value) || path is not ("translation" or "rotation")) return null;
+
+        if (JsonRead.At(samplers, JsonRead.Int(JsonRead.Get(channel, "sampler"))) is not JsonObject sampler)
+            return "animação com amostrador inválido.";
+
+        int components = path == "rotation" ? 4 : 3;
+        float[]? values = document.ReadFloatAccessor(JsonRead.Int(sampler["output"]), components);
+        if (values is null) return $"a animação de \"{document.NodeName(node.Value)}\" não está em float; exporte sem compactar animações.";
+
+        TurnKeys(values, components);
+        int output = document.AppendFloatAccessor(values, components == 4 ? "VEC4" : "VEC3", values.Length / components);
+        var copy = (JsonObject)JsonNode.Parse(sampler.ToJsonString())!;
+        copy["output"] = output;
+        samplers.Add(copy);
+        ((JsonObject)channel!)["sampler"] = samplers.Count - 1;
+        return null;
+    }
+
+    static void TurnKeys(float[] values, int components)
+    {
+        for (int i = 0; i < values.Length; i += components)
+        {
+            if (components == 3)
+            {
+                Vector3 v = Vector3.Transform(new Vector3(values[i], values[i + 1], values[i + 2]), HalfTurnY);
+                (values[i], values[i + 1], values[i + 2]) = (v.X, v.Y, v.Z);
+                continue;
+            }
+
+            Quaternion q = Quaternion.Concatenate(new Quaternion(values[i], values[i + 1], values[i + 2], values[i + 3]), HalfTurnY);
+            (values[i], values[i + 1], values[i + 2], values[i + 3]) = (q.X, q.Y, q.Z, q.W);
+        }
+    }
+
+    static ModelLayout? MeasureLayout(PackageManifest manifest, GltfDocument document, List<Rename> renames,
+        ICollection<PackageDiagnostic> diagnostics)
+    {
+        IReadOnlyDictionary<int, Matrix4x4> world = document.WorldMatrices();
+        string file = manifest.Model.File;
+        var positions = new Dictionary<string, Vector3>();
+        foreach (Rename rename in renames)
+        {
+            if (world.TryGetValue(rename.Node, out Matrix4x4 matrix)) positions[rename.GameName] = ToGame(matrix.Translation);
+            else diagnostics.Add(Error(DiagnosticCodes.NodeNotFound, file, $"O nó \"{rename.SourceName}\" existe, mas não está na cena exportada."));
+        }
+
+        (Vector3 Min, Vector3 Max)? bounds = MeasureBounds(document, world);
+        if (bounds is null) diagnostics.Add(InvalidModel(file, "a cena não tem nenhuma malha."));
+        if (diagnostics.Any(IsError)) return null;
+
+        List<DoorLayout> doors = NumberDoors(manifest.Doors)
+            .Select(d => new DoorLayout(d.Door.Side, d.Number, d.Door.Use,
+                Enumerable.Range(1, d.Door.Leaves.Count).Select(leaf => positions[GameNodeNames.DoorLeaf(d.Door.Side, d.Number, leaf)]).ToList()))
+            .ToList();
+
+        return new ModelLayout(
+            positions[GameNodeNames.WheelFrontLeft], positions[GameNodeNames.WheelFrontRight],
+            positions[GameNodeNames.WheelRearLeft], positions[GameNodeNames.WheelRearRight],
+            positions.TryGetValue(GameNodeNames.SteeringWheel, out Vector3 steering) ? steering : null,
+            doors, renames.Count(r => GameNodeNames.IsSeat(r.GameName)),
+            bounds!.Value.Min, bounds.Value.Max);
+    }
+
+    static (Vector3 Min, Vector3 Max)? MeasureBounds(GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world)
+    {
+        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        bool any = false;
+        foreach ((int node, Matrix4x4 matrix) in world)
+        {
+            if (document.MeshOf(node) is not int mesh) continue;
+            foreach ((Vector3 boxMin, Vector3 boxMax) in document.MeshPositionBounds(mesh))
+                foreach (Vector3 corner in Corners(boxMin, boxMax))
+                {
+                    Vector3 game = ToGame(Vector3.Transform(corner, matrix));
+                    min = Vector3.Min(min, game);
+                    max = Vector3.Max(max, game);
+                    any = true;
+                }
+        }
+
+        return any ? (min, max) : null;
+    }
+
+    static IEnumerable<Vector3> Corners(Vector3 a, Vector3 b)
+    {
+        for (int i = 0; i < 8; i++)
+            yield return new Vector3((i & 1) == 0 ? a.X : b.X, (i & 2) == 0 ? a.Y : b.Y, (i & 4) == 0 ? a.Z : b.Z);
+    }
+
+    /// <summary>Posição do glTF (já convertido) como o jogo vê depois do Piglet.</summary>
+    internal static Vector3 ToGame(Vector3 gltf) => new(gltf.X, gltf.Y, -gltf.Z);
+
+    static bool IsError(PackageDiagnostic d) => d.Severity == DiagnosticSeverity.Error;
+
+    static PackageDiagnostic Error(string code, string file, string message) =>
+        new(code, DiagnosticSeverity.Error, file, 0, 0, message);
+
+    static PackageDiagnostic InvalidModel(string file, string reason) => Error(DiagnosticCodes.InvalidModel, file, "GLB inválido: " + reason);
+
+    static ConversionResult Fail(List<PackageDiagnostic> diagnostics, PackageDiagnostic? extra = null)
+    {
+        if (extra is not null) diagnostics.Add(extra);
+        return new ConversionResult(null, null, diagnostics);
+    }
+}

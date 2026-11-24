@@ -1,0 +1,148 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using PBSLoaderCommonExtra.Core.Diagnostics;
+using PBSLoaderCommonExtra.Core.Text;
+using PBSLoaderCommonExtra.Core.Toml;
+
+namespace PBSLoaderCommonExtra.Core.Manifest;
+
+/// <summary>
+/// Cada leitura registra a chave como conhecida, então <see cref="ReportUnknownKeys"/> só vale depois de todas as
+/// leituras da seção.
+/// </summary>
+internal sealed class SectionReader
+{
+    readonly TomlSection _section;
+    readonly string _fileLabel;
+    readonly ICollection<PackageDiagnostic> _diagnostics;
+    readonly List<string> _knownKeys = new();
+
+    public SectionReader(TomlSection section, string fileLabel, ICollection<PackageDiagnostic> diagnostics)
+    {
+        _section = section;
+        _fileLabel = fileLabel;
+        _diagnostics = diagnostics;
+    }
+
+    string Where => _section.Name.Length == 0 ? "na raiz do arquivo" : $"em [{_section.Name}]";
+
+    public string? String(string key, bool required)
+    {
+        TomlEntry? entry = Find(key, required);
+        if (entry is null) return null;
+        if (entry.Kind != TomlValueKind.String) return WrongType<string>(entry, "um texto entre aspas");
+
+        string text = ((string)entry.Value!).Trim();
+        if (text.Length > 0) return text;
+        Report(DiagnosticCodes.InvalidValue, entry, $"\"{key}\" {Where} não pode ficar vazio.");
+        return null;
+    }
+
+    public int? Integer(string key, bool required)
+    {
+        TomlEntry? entry = Find(key, required);
+        if (entry is null) return null;
+        if (entry.Kind != TomlValueKind.Integer) return WrongType<int?>(entry, "um número inteiro");
+
+        long value = (long)entry.Value!;
+        if (value is >= int.MinValue and <= int.MaxValue) return (int)value;
+        Report(DiagnosticCodes.InvalidValue, entry, $"\"{key}\" {Where} está fora da faixa de um inteiro.");
+        return null;
+    }
+
+    public double? Number(string key, bool required, double min, double max, double? fallback = null)
+    {
+        TomlEntry? entry = Find(key, required);
+        if (entry is null) return fallback;
+
+        double value;
+        if (entry.Kind == TomlValueKind.Integer) value = (long)entry.Value!;
+        else if (entry.Kind == TomlValueKind.Float) value = (double)entry.Value!;
+        else return WrongType<double?>(entry, "um número");
+
+        if (value >= min && value <= max) return value;
+        Report(DiagnosticCodes.InvalidValue, entry,
+            $"\"{key}\" {Where} vale {Format(value)}, fora da faixa de {Format(min)} a {Format(max)}.");
+        return null;
+    }
+
+    public T? Choice<T>(string key, bool required, IReadOnlyDictionary<string, T> options, T? fallback = default)
+        where T : struct
+    {
+        TomlEntry? entry = Find(key, required);
+        if (entry is null) return fallback;
+        if (entry.Kind != TomlValueKind.String) return WrongType<T?>(entry, "um texto entre aspas");
+
+        string text = ((string)entry.Value!).Trim();
+        if (options.TryGetValue(text, out T value)) return value;
+
+        string? closest = NameSuggester.FindClosest(text, options.Keys);
+        Report(DiagnosticCodes.InvalidValue, entry,
+            $"\"{key}\" {Where} não aceita \"{text}\". Valores aceitos: {string.Join(", ", options.Keys.Select(k => $"\"{k}\""))}.",
+            closest is null ? null : $"Você quis dizer \"{closest}\"?");
+        return null;
+    }
+
+    public IReadOnlyList<string>? StringList(string key, bool required, int minCount, int maxCount)
+    {
+        TomlEntry? entry = Find(key, required);
+        if (entry is null) return null;
+        if (entry.Kind != TomlValueKind.Array) return WrongType<IReadOnlyList<string>>(entry, "uma lista de textos, como [\"a\", \"b\"]");
+
+        var items = (IReadOnlyList<TomlEntry>)entry.Value!;
+        if (items.Any(item => item.Kind != TomlValueKind.String || string.IsNullOrWhiteSpace((string?)item.Value)))
+        {
+            Report(DiagnosticCodes.WrongType, entry, $"\"{key}\" {Where} só aceita textos não vazios na lista.");
+            return null;
+        }
+
+        if (items.Count >= minCount && items.Count <= maxCount)
+            return items.Select(item => ((string)item.Value!).Trim()).ToList();
+
+        Report(DiagnosticCodes.InvalidValue, entry,
+            $"\"{key}\" {Where} tem {items.Count} item(ns); o aceito é de {minCount} a {maxCount}.");
+        return null;
+    }
+
+    public void ReportAt(string key, string code, string message)
+    {
+        TomlEntry? entry = _section.Entries.FirstOrDefault(e => e.Key == key);
+        if (entry is null) ReportAtSection(code, message);
+        else Report(code, entry, message);
+    }
+
+    public void ReportAtSection(string code, string message) =>
+        _diagnostics.Add(new PackageDiagnostic(code, DiagnosticSeverity.Error, _fileLabel, _section.Line, _section.Column, message));
+
+    public void ReportUnknownKeys()
+    {
+        foreach (TomlEntry entry in _section.Entries.Where(e => !_knownKeys.Contains(e.Key)))
+        {
+            string? closest = NameSuggester.FindClosest(entry.Key, _knownKeys);
+            Report(DiagnosticCodes.UnknownKey, entry, $"Chave desconhecida \"{entry.Key}\" {Where}.",
+                closest is null ? null : $"Você quis dizer \"{closest}\"?");
+        }
+    }
+
+    TomlEntry? Find(string key, bool required)
+    {
+        _knownKeys.Add(key);
+        TomlEntry? entry = _section.Entries.FirstOrDefault(e => e.Key == key);
+        if (entry is null && required)
+            ReportAtSection(DiagnosticCodes.MissingRequired, $"Falta \"{key}\" {Where}.");
+        return entry;
+    }
+
+    T? WrongType<T>(TomlEntry entry, string expected)
+    {
+        Report(DiagnosticCodes.WrongType, entry, $"\"{entry.Key}\" {Where} precisa ser {expected}.");
+        return default;
+    }
+
+    void Report(string code, TomlEntry entry, string message, string? suggestion = null) =>
+        _diagnostics.Add(new PackageDiagnostic(code, DiagnosticSeverity.Error, _fileLabel, entry.Line, entry.Column, message, suggestion));
+
+    // Com InvariantGlobalization ligado no host, só a cultura invariante existe; pedir pt-BR lançaria exceção.
+    static string Format(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+}

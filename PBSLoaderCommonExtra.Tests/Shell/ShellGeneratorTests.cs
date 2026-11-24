@@ -52,7 +52,7 @@ public class ShellGeneratorTests
     {
         string ini = ShellGenerator.Generate(Manifest(), Layout(), "p").IniText;
 
-        Assert.Contains("[collision1]\r\nposX=0\r\nposY=1.7\r\nposZ=0.75\r\nsizeX=2.5\r\nsizeY=2.6\r\nsizeZ=11.5\r\n", ini);
+        Assert.Contains("[collision1]\r\nposX=0\r\nposY=1.9\r\nposZ=0.75\r\nsizeX=2.5\r\nsizeY=2.2\r\nsizeZ=11.5\r\n", ini);
         Assert.Contains("[posCenterOfMass1]\r\nposX=0\r\nposY=0.6\r\nposZ=0.7\r\n", ini);
     }
 

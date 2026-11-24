@@ -47,7 +47,7 @@ public sealed class PackageBuilderTests : IDisposable
         foreach (string file in new[] { "modelo.glb", "modelo.txt", "rodas.txt", "motor.txt", "motor_manual.txt", "porta_d1.txt", "porta_d2.txt", "build.json" })
             Assert.True(File.Exists(Path.Combine(generated, file)), file);
         BuildRecord record = JsonSerializer.Deserialize<BuildRecord>(File.ReadAllText(Path.Combine(generated, "build.json")))!;
-        Assert.Equal(PackageBuilder.ExtraVersion, record.ExtraVersion);
+        Assert.Equal($"{PackageBuilder.ExtraVersion}+g{PackageBuilder.GeneratorRevision}", record.Fingerprint);
         Assert.Equal((byte)'[', File.ReadAllBytes(Ini())[0]);
     }
 
@@ -237,6 +237,38 @@ public sealed class PackageBuilderTests : IDisposable
 
         Assert.True(File.Exists(victim));
         File.Delete(victim);
+    }
+
+    [Fact]
+    public void BuildSingleRefusesAnIdUsedByAnotherFolder()
+    {
+        Package("A");
+        string second = Package("B");
+
+        PackageBuildResult result = PackageBuilder.BuildSingle(second);
+
+        Assert.Equal(BuildStatus.Failed, result.Status);
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.DuplicateId);
+        Assert.False(File.Exists(Ini()));
+    }
+
+    [Fact]
+    public void BuildSingleBuildsAUniquePackage()
+    {
+        Package("A");
+        string second = Package("B", PackageFolder.ValidManifest.Replace("onibus-teste", "unico"));
+
+        Assert.Equal(BuildStatus.Built, PackageBuilder.BuildSingle(second).Status);
+        Assert.True(File.Exists(Ini("unico")));
+    }
+
+    [Fact]
+    public void BuildSingleAtTheDriveRootIsRejected()
+    {
+        PackageBuildResult result = PackageBuilder.BuildSingle(Path.GetPathRoot(_buses)!);
+
+        Assert.Equal(BuildStatus.Failed, result.Status);
+        Assert.Contains("dentro da pasta buses", Assert.Single(result.Diagnostics).Message);
     }
 
     [Fact]

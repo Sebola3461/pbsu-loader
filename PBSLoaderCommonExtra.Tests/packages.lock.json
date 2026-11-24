@@ -112,6 +112,12 @@
           "xunit.extensibility.core": "[2.9.2]"
         }
       },
+      "extra": {
+        "type": "Project",
+        "dependencies": {
+          "PBSLoaderCommonExtra.Core": "[0.1.0, )"
+        }
+      },
       "pbsloadercommonextra.core": {
         "type": "Project",
         "dependencies": {

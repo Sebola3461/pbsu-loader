@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net8.0": {
+      "Tomlyn": {
+        "type": "Transitive",
+        "resolved": "0.20.0",
+        "contentHash": "Z8TmFcz6oeULVSVGDvbF1h+gnCoy/6NbWrlsQg9f2i+lzqXtUoU4+2RJIm8/s/14uSu0OqTv6JcSngTw3tlkTQ=="
+      },
+      "pbsloadercommonextra.core": {
+        "type": "Project",
+        "dependencies": {
+          "Tomlyn": "[0.20.0, 0.20.0]"
+        }
+      }
+    }
+  }
+}

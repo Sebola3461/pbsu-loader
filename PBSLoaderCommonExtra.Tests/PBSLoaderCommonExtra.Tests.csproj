@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PBSLoaderCommonExtra.Core\PBSLoaderCommonExtra.Core.csproj" />
+    <ProjectReference Include="..\ExtraTool\ExtraTool.csproj" />
   </ItemGroup>
 
 </Project>

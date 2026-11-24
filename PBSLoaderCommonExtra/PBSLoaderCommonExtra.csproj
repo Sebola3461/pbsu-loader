@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>PBSLoaderCommonExtra</AssemblyName>
+    <RootNamespace>PBSLoaderCommonExtra</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="MelonLoader"><HintPath>$(MLDir)\net6\MelonLoader.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(MLDir)\net6\Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2Cppmscorlib"><HintPath>$(Il2CppDir)\Il2Cppmscorlib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(Il2CppDir)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Il2CppDir)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PBSLoaderCommonUtils\PBSLoaderCommonUtils.csproj" Private="false" />
+    <ProjectReference Include="..\PBSLoaderCommonExtra.Core\PBSLoaderCommonExtra.Core.csproj" />
+  </ItemGroup>
+
+  <!-- O MelonLoader carrega de UserLibs as bibliotecas dos mods; a pasta Mods é só para mods. -->
+  <Target Name="InstalarDependenciasNoJogo" AfterTargets="Build" Condition="'$(Instalar)' == 'true' And Exists('$(GameDir)\UserLibs')">
+    <Copy SourceFiles="$(OutDir)PBSLoaderCommonExtra.Core.dll;$(OutDir)Tomlyn.dll" DestinationFolder="$(GameDir)\UserLibs" ContinueOnError="true" />
+  </Target>
+
+</Project>

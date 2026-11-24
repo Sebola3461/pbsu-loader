@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using MelonLoader;
+using MelonLoader.Utils;
+using PBSLoaderCommonExtra.Core.Diagnostics;
+using PBSLoaderCommonExtra.Core.Shell;
+using PBSLoaderCommonUtils;
+using PBSLoaderCommonUtils.Interface;
+using PBSLoaderCommonUtils.Partida;
+
+[assembly: MelonInfo(typeof(PBSLoaderCommonExtra.PBSLoaderCommonExtraMod), "PBSLoaderCommonExtra", "0.1.0", "nzrn")]
+[assembly: MelonGame(null, "Proton Bus Simulator")]
+
+namespace PBSLoaderCommonExtra;
+
+/// <summary>Fase Extra: gera a casca dos pacotes de ônibus Extra antes de o jogo listar os ônibus.</summary>
+public sealed class PBSLoaderCommonExtraMod : MelonMod
+{
+    const string ModName = "PBSLoaderCommonExtra";
+
+    static string ReportPath => Path.Combine(MelonEnvironment.UserDataDirectory, ModName, "relatorio.txt");
+
+    bool _enabled;
+    bool _built;
+
+    /// <inheritdoc />
+    public override void OnInitializeMelon() => _enabled = Sdk.Requer("2.2", ModName);
+
+    // A lista de ônibus já está montada quando a tela de escolha carrega (visto no jogo), então a geração acontece uma
+    // vez, assim que o jogo define a pasta de mods no menu. Gerar de novo com a lista montada poderia apagar a casca de
+    // um ônibus já listado.
+    /// <inheritdoc />
+    public override void OnUpdate()
+    {
+        if (!_enabled || _built) return;
+        string buses = Caminhos.ModsDeOnibus;
+        if (string.IsNullOrEmpty(buses) || !Directory.Exists(buses)) return;
+
+        _built = true;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            Report(PackageBuilder.BuildAll(buses), clock.ElapsedMilliseconds);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            LoggerInstance.Error("não foi possível gerar os pacotes Extra: " + e.Message);
+            Avisos.Notificar(ModName, "build", Gravidade.Falha, "Fase Extra: ônibus não gerados", "Pasta de ônibus inacessível; veja o log");
+        }
+    }
+
+    void Report(IReadOnlyList<PackageBuildResult> results, long elapsedMs)
+    {
+        int failed = results.Count(r => r.Status == BuildStatus.Failed);
+        LoggerInstance.Msg($"{results.Count} pacote(s): {results.Count(r => r.Status == BuildStatus.Built)} gerado(s), "
+            + $"{results.Count(r => r.Status == BuildStatus.UpToDate)} atualizado(s), {failed} com erro, {elapsedMs} ms");
+
+        var text = new StringBuilder();
+        foreach (PackageBuildResult result in results)
+        {
+            string folder = Path.GetFileName(result.PackageDirectory);
+            text.AppendLine($"[{result.Status}] {folder} ({result.Id ?? "sem id"})");
+            foreach (PackageDiagnostic diagnostic in result.Diagnostics)
+            {
+                text.AppendLine("  " + diagnostic);
+                if (diagnostic.Severity == DiagnosticSeverity.Error) LoggerInstance.Error($"{folder}: {diagnostic}");
+                else LoggerInstance.Warning($"{folder}: {diagnostic}");
+            }
+        }
+
+        WriteReport(text.ToString());
+        if (failed > 0)
+            Avisos.Notificar(ModName, "build", Gravidade.Falha, $"Fase Extra: {failed} ônibus com erro", "Detalhes em UserData/PBSLoaderCommonExtra/relatorio.txt");
+    }
+
+    void WriteReport(string text)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ReportPath)!);
+            File.WriteAllText(ReportPath, text);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            LoggerInstance.Warning("não foi possível gravar o relatório: " + e.Message);
+        }
+    }
+}

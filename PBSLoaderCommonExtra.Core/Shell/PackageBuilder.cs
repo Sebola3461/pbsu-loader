@@ -33,10 +33,10 @@ public sealed record PackageBuildResult(string PackageDirectory, string? Id, Bui
 
 /// <summary>Registro do último build, em <c>_gerado/build.json</c>.</summary>
 /// <param name="Id">Id do pacote.</param>
-/// <param name="ExtraVersion">Versão do Extra que gerou.</param>
+/// <param name="Fingerprint">Versão do Extra e revisão do gerador (<see cref="PackageBuilder.BuildFingerprint"/>).</param>
 /// <param name="Inputs">Pasta, tamanho e data de modificação das entradas, para saber se algo mudou.</param>
 /// <param name="BuiltAtUtc">Quando foi gerado.</param>
-public sealed record BuildRecord(string Id, string ExtraVersion, string Inputs, DateTime BuiltAtUtc);
+public sealed record BuildRecord(string Id, string Fingerprint, string Inputs, DateTime BuiltAtUtc);
 
 /// <summary>
 /// Gera a casca dos pacotes Extra na pasta <c>buses</c> do jogo. Tudo vai para uma pasta temporária e entra por
@@ -51,8 +51,18 @@ public static class PackageBuilder
     static readonly TimeSpan StaleTemporaryAge = TimeSpan.FromHours(1);
     static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>Versão deste Extra, gravada no registro; mudar a versão força nova geração.</summary>
+    /// <summary>Versão deste Extra.</summary>
     public static string ExtraVersion { get; } = typeof(PackageBuilder).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+    /// <summary>
+    /// Sobe a cada mudança no que a conversão ou a casca produzem, para cascas antigas serem refeitas sem trocar a
+    /// versão. Não usa o identificador do módulo compilado: ele muda entre Debug e Release, e o jogo e o ExtraTool
+    /// ficariam refazendo as cascas um do outro.
+    /// </summary>
+    public const int GeneratorRevision = 2;
+
+    /// <summary>Versão do Extra e revisão do gerador, gravadas no registro do build.</summary>
+    public static string BuildFingerprint { get; } = $"{ExtraVersion}+g{GeneratorRevision}";
 
     /// <summary>
     /// Gera todos os pacotes de <paramref name="busesDirectory"/>, recusa ids repetidos e remove cascas sem pacote.
@@ -88,6 +98,39 @@ public static class PackageBuilder
         }
     }
 
+    /// <summary>Lê o pacote e converte o modelo em memória, sem gravar nada; devolve as medidas ou null com erro.</summary>
+    public static (PackageManifest? Manifest, ModelLayout? Layout, IReadOnlyList<PackageDiagnostic> Diagnostics) Validate(string packageDirectory)
+    {
+        ManifestReadResult manifestResult = PackageManifestReader.Read(packageDirectory);
+        var diagnostics = new List<PackageDiagnostic>(manifestResult.Diagnostics);
+        if (manifestResult.Manifest is not { } manifest) return (null, null, diagnostics);
+        return (manifest, ReadAndConvert(packageDirectory, manifest, diagnostics)?.Layout, diagnostics);
+    }
+
+    /// <summary>
+    /// Gera um pacote só, como <see cref="BuildAll"/> faria com ele: recusa o id se outro pacote da mesma pasta
+    /// <c>buses</c> também o usa, e erro inesperado vira diagnóstico.
+    /// </summary>
+    public static PackageBuildResult BuildSingle(string packageDirectory, bool force = false)
+    {
+        string fullPath = Path.GetFullPath(packageDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string? buses = Path.GetDirectoryName(fullPath);
+        if (buses is null)
+            return new PackageBuildResult(fullPath, null, BuildStatus.Failed,
+                new[] { Error(DiagnosticCodes.WriteFailed, PackageManifestReader.FileName, "O pacote precisa estar dentro da pasta buses do jogo.") });
+
+        string? id = PackageManifestReader.Read(fullPath).Manifest?.Id;
+        bool duplicated = id is not null && Directory.EnumerateDirectories(buses)
+            .Where(d => !string.Equals(Path.GetFullPath(d), fullPath, StringComparison.OrdinalIgnoreCase))
+            .Any(d => File.Exists(Path.Combine(d, PackageManifestReader.FileName)) && PackageManifestReader.Read(d).Manifest?.Id == id);
+        if (!duplicated) return BuildIsolated(fullPath, force);
+
+        return new PackageBuildResult(fullPath, id, BuildStatus.Failed, new[]
+        {
+            Error(DiagnosticCodes.DuplicateId, PackageManifestReader.FileName, $"Outro pacote em buses/ também usa o id \"{id}\"; cada pacote precisa de um id próprio."),
+        });
+    }
+
     /// <summary>Gera a casca de um pacote; a pasta <c>buses</c> é a pasta-mãe dele.</summary>
     public static PackageBuildResult Build(string packageDirectory, bool force = false)
     {
@@ -106,14 +149,11 @@ public static class PackageBuilder
         if (!force && IsUpToDate(previous, manifest, inputs, context))
             return new PackageBuildResult(packageDirectory, manifest.Id, BuildStatus.UpToDate, diagnostics);
 
-        if (ReadModel(packageDirectory, manifest, diagnostics) is not { } glb) return context.Failed(previous?.Id, manifest.Id, diagnostics);
-
-        ConversionResult conversion = ModelConverter.Convert(manifest, glb);
-        diagnostics.AddRange(conversion.Diagnostics);
-        if (!conversion.Succeeded) return context.Failed(previous?.Id, manifest.Id, diagnostics);
+        if (ReadAndConvert(packageDirectory, manifest, diagnostics) is not { Succeeded: true } conversion)
+            return context.Failed(previous?.Id, manifest.Id, diagnostics);
 
         ShellFiles shell = ShellGenerator.Generate(manifest, conversion.Layout!, context.FolderName);
-        var record = new BuildRecord(manifest.Id, ExtraVersion, inputs, DateTime.UtcNow);
+        var record = new BuildRecord(manifest.Id, BuildFingerprint, inputs, DateTime.UtcNow);
         if (WriteShell(context, shell, conversion.Glb!, record) is { } writeError)
         {
             diagnostics.Add(writeError);
@@ -141,9 +181,17 @@ public static class PackageBuilder
     }
 
     static bool IsUpToDate(BuildRecord? previous, PackageManifest manifest, string inputs, PackageContext context) =>
-        previous is not null && previous.Id == manifest.Id && previous.ExtraVersion == ExtraVersion && previous.Inputs == inputs
+        previous is not null && previous.Id == manifest.Id && previous.Fingerprint == BuildFingerprint && previous.Inputs == inputs
         && File.Exists(context.IniPath(manifest.Id))
         && File.Exists(Path.Combine(context.GeneratedDirectory, ShellGenerator.ModelFile));
+
+    static ConversionResult? ReadAndConvert(string packageDirectory, PackageManifest manifest, List<PackageDiagnostic> diagnostics)
+    {
+        if (ReadModel(packageDirectory, manifest, diagnostics) is not { } glb) return null;
+        ConversionResult conversion = ModelConverter.Convert(manifest, glb);
+        diagnostics.AddRange(conversion.Diagnostics);
+        return conversion;
+    }
 
     static byte[]? ReadModel(string packageDirectory, PackageManifest manifest, ICollection<PackageDiagnostic> diagnostics)
     {

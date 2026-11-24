@@ -28,8 +28,12 @@ public static class ShellGenerator
     /// <summary>Nome do modelo convertido em <c>_gerado/</c>.</summary>
     public const string ModelFile = "modelo.glb";
 
-    // A caixa de colisão não pode envolver as rodas: com elas dentro, o ônibus se apoia na caixa e não anda.
-    const float CollisionGroundGapM = 0.4f;
+    const float SuspensionDistanceM = 0.4f;
+
+    // Com a suspensão comprimida a carroceria desce até o curso dela; a caixa de colisão precisa ficar acima disso com
+    // folga, senão encosta no chão e o ônibus se apoia nela e não anda. Ônibus de piso baixo ficam sem colisão nessa
+    // faixa até a etapa de física cuidar da colisão.
+    const float CollisionGroundGapM = SuspensionDistanceM + 0.4f;
 
     const float WheelMassKg = 20f;
     const float WheelCenterOffsetM = 0.1f;
@@ -108,7 +112,7 @@ public static class ShellGenerator
     static void Wheel(IniWriter text, string section, Vector3 position, PackageManifest manifest, float centerOffset) =>
         text.Section(section).Position(position)
             .Key("mass", WheelMassKg).Key("radius", manifest.Wheels.RadiusM).Key("wcenterx", centerOffset)
-            .Key("suspensionDistance", 0.4).Key("suspensionAnchor", 0.3)
+            .Key("suspensionDistance", SuspensionDistanceM).Key("suspensionAnchor", 0.3)
             .Key("springRate", 252257).Key("damperRate", 25215).Key("groundPenetration", 0.01);
 
     static string EngineText(ModelLayout layout, string gearbox)

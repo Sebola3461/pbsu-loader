@@ -15,6 +15,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PBSLoaderCommonExtra.Core",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PBSLoaderCommonExtra.Tests", "PBSLoaderCommonExtra.Tests\PBSLoaderCommonExtra.Tests.csproj", "{0403B4B8-3BD7-4AEE-8C05-85989D4FFBB6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PBSLoaderCommonExtra", "PBSLoaderCommonExtra\PBSLoaderCommonExtra.csproj", "{80DA19B7-1415-4DDF-8CA1-03D3D777E291}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ExtraTool", "ExtraTool\ExtraTool.csproj", "{2617494D-719A-4ADA-9C34-CFA2C49625EC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -48,5 +52,13 @@ Global
 		{0403B4B8-3BD7-4AEE-8C05-85989D4FFBB6}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0403B4B8-3BD7-4AEE-8C05-85989D4FFBB6}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{0403B4B8-3BD7-4AEE-8C05-85989D4FFBB6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{80DA19B7-1415-4DDF-8CA1-03D3D777E291}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{80DA19B7-1415-4DDF-8CA1-03D3D777E291}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{80DA19B7-1415-4DDF-8CA1-03D3D777E291}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{80DA19B7-1415-4DDF-8CA1-03D3D777E291}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2617494D-719A-4ADA-9C34-CFA2C49625EC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2617494D-719A-4ADA-9C34-CFA2C49625EC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2617494D-719A-4ADA-9C34-CFA2C49625EC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2617494D-719A-4ADA-9C34-CFA2C49625EC}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -7,6 +7,7 @@ using MelonLoader;
 using MelonLoader.Utils;
 using PBSLoaderCommonExtra.Core.Diagnostics;
 using PBSLoaderCommonExtra.Core.Shell;
+using PBSLoaderCommonExtra.Rendering;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Interface;
 using PBSLoaderCommonUtils.Partida;
@@ -25,9 +26,17 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
 
     bool _enabled;
     bool _built;
+    ExtraBusRenderer? _busRenderer;
 
     /// <inheritdoc />
-    public override void OnInitializeMelon() => _enabled = Sdk.Requer("2.2", ModName);
+    public override void OnInitializeMelon()
+    {
+        _enabled = Sdk.Requer("2.2", ModName);
+        if (!_enabled) return;
+        _busRenderer = new ExtraBusRenderer(new ShaderLibrary(LoggerInstance), LoggerInstance);
+        Sdk.VeiculoTrocou += _busRenderer.OnVehicleChanged;
+        Sdk.QuadroTardio += _busRenderer.Tick;
+    }
 
     // A lista de ônibus já está montada quando a tela de escolha carrega (visto no jogo), então a geração acontece uma
     // vez, assim que o jogo define a pasta de mods no menu. Gerar de novo com a lista montada poderia apagar a casca de

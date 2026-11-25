@@ -8,16 +8,21 @@ using MelonLoader.Utils;
 using PBSLoaderCommonExtra.Core.Diagnostics;
 using PBSLoaderCommonExtra.Core.Shell;
 using PBSLoaderCommonExtra.Rendering;
+using PBSLoaderCommonExtra.State;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Interface;
 using PBSLoaderCommonUtils.Partida;
 
 [assembly: MelonInfo(typeof(PBSLoaderCommonExtra.PBSLoaderCommonExtraMod), "PBSLoaderCommonExtra", "0.1.0", "nzrn")]
 [assembly: MelonGame(null, "Proton Bus Simulator")]
+[assembly: MelonAdditionalDependencies("PBSLoaderCommonUtils", "PBSLoaderCommonInterface")]
 
 namespace PBSLoaderCommonExtra;
 
-/// <summary>Fase Extra: gera a casca dos pacotes de ônibus Extra antes de o jogo listar os ônibus.</summary>
+/// <summary>
+/// Fase Extra: gera a casca dos pacotes de ônibus Extra antes de o jogo listar os ônibus e, com um ônibus Extra em uso,
+/// cuida dos materiais e do estado dele.
+/// </summary>
 public sealed class PBSLoaderCommonExtraMod : MelonMod
 {
     const string ModName = "PBSLoaderCommonExtra";
@@ -27,6 +32,7 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
     bool _enabled;
     bool _built;
     ExtraBusRenderer? _busRenderer;
+    ExtraBusState? _busState;
 
     /// <inheritdoc />
     public override void OnInitializeMelon()
@@ -34,8 +40,26 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         _enabled = Sdk.Requer("2.2", ModName);
         if (!_enabled) return;
         _busRenderer = new ExtraBusRenderer(new ShaderLibrary(LoggerInstance), LoggerInstance);
+        _busState = new ExtraBusState(ModName, LoggerInstance);
         Sdk.VeiculoTrocou += _busRenderer.OnVehicleChanged;
+        Sdk.VeiculoTrocou += _busState.OnVehicleChanged;
         Sdk.QuadroTardio += _busRenderer.Tick;
+        Sdk.QuadroTardio += _busState.Tick;
+    }
+
+    /// <inheritdoc />
+    public override void OnLateInitializeMelon()
+    {
+        if (_busState is not null) _ = new StateInspector(ModName, _busState);
+    }
+
+    // A Utils escreve as gavetas pendentes ao fechar, mas só o que já foi gravado nelas; o estado desde a última
+    // gravação periódica entra aqui.
+    /// <inheritdoc />
+    public override void OnApplicationQuit()
+    {
+        _busState?.Save();
+        Salvos.GravarAgora();
     }
 
     // A lista de ônibus já está montada quando a tela de escolha carrega (visto no jogo), então a geração acontece uma

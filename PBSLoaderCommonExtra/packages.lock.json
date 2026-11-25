@@ -13,6 +13,12 @@
           "Tomlyn": "[0.20.0, 0.20.0]"
         }
       },
+      "pbsloadercommoninterface": {
+        "type": "Project",
+        "dependencies": {
+          "PBSLoaderCommonUtils": "[1.0.0, )"
+        }
+      },
       "pbsloadercommonutils": {
         "type": "Project"
       }

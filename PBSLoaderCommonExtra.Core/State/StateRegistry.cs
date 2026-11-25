@@ -24,7 +24,7 @@ public sealed class StateRegistry
             ValueDefinition definition = definitions[index];
             Validate(definition);
             if (!_indexByName.TryAdd(definition.Name, index))
-                throw new ArgumentException($"\"{definition.Name}\" já existe.", nameof(definitions));
+                throw new ArgumentException($"\"{definition.Name}\" is already defined.", nameof(definitions));
             _values[index] = definition.Initial;
         }
     }
@@ -71,8 +71,8 @@ public sealed class StateRegistry
     static void Validate(ValueDefinition definition)
     {
         if (double.IsNaN(definition.Minimum) || double.IsNaN(definition.Maximum) || definition.Minimum > definition.Maximum)
-            throw new ArgumentException($"A faixa de \"{definition.Name}\" é inválida.", nameof(definition));
+            throw new ArgumentException($"Range of \"{definition.Name}\" is invalid.", nameof(definition));
         if (!(definition.Initial >= definition.Minimum && definition.Initial <= definition.Maximum))
-            throw new ArgumentException($"O valor inicial de \"{definition.Name}\" fica fora da faixa.", nameof(definition));
+            throw new ArgumentException($"Initial value of \"{definition.Name}\" is out of range.", nameof(definition));
     }
 }

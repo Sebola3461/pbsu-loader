@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PBSLoaderCommonUtils\PBSLoaderCommonUtils.csproj" Private="false" />
+    <ProjectReference Include="..\PBSLoaderCommonInterface\PBSLoaderCommonInterface.csproj" Private="false" />
     <ProjectReference Include="..\PBSLoaderCommonExtra.Core\PBSLoaderCommonExtra.Core.csproj" />
   </ItemGroup>
 

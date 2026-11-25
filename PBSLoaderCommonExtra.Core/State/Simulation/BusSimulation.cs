@@ -48,6 +48,6 @@ public sealed class BusSimulation
     static int Require(StateRegistry registry, string name)
     {
         int index = registry.IndexOf(name);
-        return index >= 0 ? index : throw new ArgumentException($"O registro não tem \"{name}\".", nameof(registry));
+        return index >= 0 ? index : throw new ArgumentException($"Registry has no \"{name}\".", nameof(registry));
     }
 }

@@ -66,16 +66,25 @@ public static class BuiltInValues
     /// <summary>Temperatura do motor.</summary>
     public const string EngineTemperature = "motor.temperatura_c";
 
+    /// <summary>Velocidade lida do jogo.</summary>
+    public const string GameSpeed = "jogo.velocidade_kmh";
+
+    /// <summary>Acelerador lido do jogo, de 0 a 1.</summary>
+    public const string GameThrottle = "jogo.acelerador";
+
+    /// <summary>Motor ligado, lido do jogo.</summary>
+    public const string GameEngine = "jogo.motor";
+
     /// <summary>Valores do jogo, lidos da Utils.</summary>
     public static IReadOnlyList<ValueDefinition> Game { get; } = new[]
     {
-        ValueDefinition.Number("jogo.velocidade_kmh", ValueOrigin.Game, "km/h"),
+        ValueDefinition.Number(GameSpeed, ValueOrigin.Game, "km/h"),
         ValueDefinition.Number("jogo.rpm", ValueOrigin.Game, "rpm"),
         ValueDefinition.Number("jogo.marcha", ValueOrigin.Game, ""),
-        ValueDefinition.Number("jogo.acelerador", ValueOrigin.Game, "", 0, 0, 1),
+        ValueDefinition.Number(GameThrottle, ValueOrigin.Game, "", 0, 0, 1),
         ValueDefinition.Number("jogo.freio", ValueOrigin.Game, "", 0, 0, 1),
         ValueDefinition.Flag("jogo.eletrica", ValueOrigin.Game),
-        ValueDefinition.Flag("jogo.motor", ValueOrigin.Game),
+        ValueDefinition.Flag(GameEngine, ValueOrigin.Game),
         ValueDefinition.Flag("jogo.freio_de_mao", ValueOrigin.Game),
         ValueDefinition.Flag("jogo.portas_abertas", ValueOrigin.Game),
         ValueDefinition.Flag("jogo.farol", ValueOrigin.Game),

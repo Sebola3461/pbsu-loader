@@ -62,6 +62,12 @@ public sealed class StateRegistry
     /// <summary>Muda um estado.</summary>
     public void SetFlag(int index, bool value) => Set(index, value ? 1 : 0);
 
+    /// <summary>Volta todos os valores aos iniciais.</summary>
+    public void Reset()
+    {
+        for (int index = 0; index < _values.Length; index++) _values[index] = _definitions[index].Initial;
+    }
+
     static void Validate(ValueDefinition definition)
     {
         if (double.IsNaN(definition.Minimum) || double.IsNaN(definition.Maximum) || definition.Minimum > definition.Maximum)

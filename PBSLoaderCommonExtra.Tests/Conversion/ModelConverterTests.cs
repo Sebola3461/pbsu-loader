@@ -24,7 +24,8 @@ public class ModelConverterTests
             new WheelsSection(0.52, "Roda.DE", "Roda.DD", "Roda.TE", "Roda.TD"),
             steering ? new SteeringWheelSection("Volante", 2.5) : null,
             doors,
-            seats ? new SeatsSection("Banco") : null);
+            seats ? new SeatsSection("Banco") : null,
+            System.Array.Empty<PBSLoaderCommonExtra.Core.State.ValueDefinition>());
 
     static TestGlb BlenderBus() => SampleBus.Glb();
 

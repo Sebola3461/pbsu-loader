@@ -16,7 +16,7 @@ public class ShellGeneratorTests
             new ChassisSection(ChassisType.Rigid, 11000),
             new WheelsSection(0.5, "a", "b", "c", "d"),
             steering ? new SteeringWheelSection("v", 2.5) : null,
-            Array.Empty<DoorSection>(), null);
+            Array.Empty<DoorSection>(), null, Array.Empty<PBSLoaderCommonExtra.Core.State.ValueDefinition>());
 
     static ModelLayout Layout(bool steering = true, params DoorLayout[] doors) =>
         new(new Vector3(-0.95f, 0.5f, 3.7f), new Vector3(0.95f, 0.5f, 3.7f),

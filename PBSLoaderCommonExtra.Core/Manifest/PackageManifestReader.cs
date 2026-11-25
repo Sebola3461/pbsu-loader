@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using PBSLoaderCommonExtra.Core.Diagnostics;
+using PBSLoaderCommonExtra.Core.State;
 using PBSLoaderCommonExtra.Core.Text;
 using PBSLoaderCommonExtra.Core.Toml;
 
@@ -51,6 +52,10 @@ public static class PackageManifestReader
 
     static readonly string[] TableNames = { "modelo", "chassi", "rodas", "volante", "bancos" };
     const string DoorsArrayName = "portas";
+    const string StateArrayName = "estado";
+    const string ParameterArrayName = "parametro";
+    static readonly string[] ArrayNames = { DoorsArrayName, StateArrayName, ParameterArrayName };
+    static readonly Regex ValueNamePattern = new(@"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$", RegexOptions.CultureInvariant);
 
     /// <summary>Lê o <c>pacote.toml</c> de <paramref name="packageDirectory"/>.</summary>
     public static ManifestReadResult Read(string packageDirectory)
@@ -110,6 +115,7 @@ public static class PackageManifestReader
         SteeringWheelSection? steering = Optional(tables, "volante") is { } s ? ReadSteeringWheel(s, diagnostics) : null;
         SeatsSection? seats = Optional(tables, "bancos") is { } b ? ReadSeats(b, diagnostics) : null;
         List<DoorSection> doors = ReadDoors(document, diagnostics);
+        List<ValueDefinition> values = ValueSectionsReader.Read(document, StateArrayName, ParameterArrayName, ValueNamePattern, diagnostics);
 
         CheckDuplicateNodes(wheels, steering, doors, seats, diagnostics);
 
@@ -117,7 +123,7 @@ public static class PackageManifestReader
         if (hasErrors || model is null || chassis is null || wheels is null)
             return new ManifestReadResult(null, diagnostics);
 
-        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats);
+        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values);
         return new ManifestReadResult(manifest, diagnostics);
     }
 
@@ -142,7 +148,7 @@ public static class PackageManifestReader
         var tables = new Dictionary<string, TomlSection>();
         foreach (TomlSection section in document.Sections)
         {
-            if (section.Name == DoorsArrayName && section.IsArrayItem) continue;
+            if (ArrayNames.Contains(section.Name) && section.IsArrayItem) continue;
             if (CheckSectionName(section, diagnostics)) tables[section.Name] = section;
         }
 
@@ -151,15 +157,15 @@ public static class PackageManifestReader
 
     static bool CheckSectionName(TomlSection section, ICollection<PackageDiagnostic> diagnostics)
     {
-        if (section.Name == DoorsArrayName)
+        if (ArrayNames.Contains(section.Name))
         {
-            diagnostics.Add(SectionError(DiagnosticCodes.WrongType, section, "Portas usam colchetes duplos: [[portas]], uma por porta."));
+            diagnostics.Add(SectionError(DiagnosticCodes.WrongType, section, $"[{section.Name}] usa colchetes duplos: [[{section.Name}]], um por item."));
             return false;
         }
 
         if (!TableNames.Contains(section.Name))
         {
-            string? closest = NameSuggester.FindClosest(section.Name, TableNames.Append(DoorsArrayName));
+            string? closest = NameSuggester.FindClosest(section.Name, TableNames.Concat(ArrayNames));
             diagnostics.Add(SectionError(DiagnosticCodes.UnknownKey, section, $"Seção desconhecida [{section.Name}].") with
             {
                 Suggestion = closest is null ? null : $"Você quis dizer [{closest}]?",

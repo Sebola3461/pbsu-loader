@@ -84,6 +84,14 @@ internal sealed class SectionReader
         return null;
     }
 
+    public bool? Bool(string key, bool required, bool? fallback = null)
+    {
+        TomlEntry? entry = Find(key, required);
+        if (entry is null) return fallback;
+        if (entry.Kind == TomlValueKind.Boolean) return (bool)entry.Value!;
+        return WrongType<bool?>(entry, "true ou false");
+    }
+
     public IReadOnlyList<string>? StringList(string key, bool required, int minCount, int maxCount)
     {
         TomlEntry? entry = Find(key, required);

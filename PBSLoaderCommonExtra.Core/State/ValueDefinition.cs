@@ -1,0 +1,96 @@
+using System.Collections.Generic;
+
+namespace PBSLoaderCommonExtra.Core.State;
+
+/// <summary>Tipo de um valor do ônibus.</summary>
+public enum ValueKind
+{
+    /// <summary>Sim ou não (guardado como 1 ou 0).</summary>
+    Flag,
+
+    /// <summary>Número.</summary>
+    Number,
+}
+
+/// <summary>De onde o valor vem.</summary>
+public enum ValueOrigin
+{
+    /// <summary>Lido do jogo a cada quadro; só leitura.</summary>
+    Game,
+
+    /// <summary>Simulado pelo Extra.</summary>
+    Extra,
+
+    /// <summary>Declarado pelo criador no <c>pacote.toml</c>.</summary>
+    Package,
+}
+
+/// <summary>Um estado ou parâmetro do ônibus.</summary>
+/// <param name="Name">Nome com pontos, como <c>motor.temperatura_c</c>.</param>
+/// <param name="Kind">Tipo.</param>
+/// <param name="Origin">Origem.</param>
+/// <param name="Unit">Unidade para exibição; vazia em estados.</param>
+/// <param name="Initial">Valor inicial (1 ou 0 em estados).</param>
+/// <param name="Minimum">Menor valor aceito.</param>
+/// <param name="Maximum">Maior valor aceito.</param>
+/// <param name="Persist">Sobrevive entre sessões.</param>
+public sealed record ValueDefinition(
+    string Name,
+    ValueKind Kind,
+    ValueOrigin Origin,
+    string Unit,
+    double Initial,
+    double Minimum,
+    double Maximum,
+    bool Persist)
+{
+    /// <summary>Estado sim/não.</summary>
+    public static ValueDefinition Flag(string name, ValueOrigin origin, bool initial = false, bool persist = false) =>
+        new(name, ValueKind.Flag, origin, "", initial ? 1 : 0, 0, 1, persist);
+
+    /// <summary>Parâmetro numérico.</summary>
+    public static ValueDefinition Number(string name, ValueOrigin origin, string unit, double initial = 0,
+        double minimum = double.NegativeInfinity, double maximum = double.PositiveInfinity, bool persist = false) =>
+        new(name, ValueKind.Number, origin, unit, initial, minimum, maximum, persist);
+}
+
+/// <summary>Valores que o Extra fornece em todo ônibus. O criador não pode redeclarar esses nomes.</summary>
+public static class BuiltInValues
+{
+    /// <summary>Prefixo dos valores lidos do jogo.</summary>
+    public const string GamePrefix = "jogo.";
+
+    /// <summary>Quilometragem total do ônibus.</summary>
+    public const string Odometer = "onibus.odometro_km";
+
+    /// <summary>Temperatura do motor.</summary>
+    public const string EngineTemperature = "motor.temperatura_c";
+
+    /// <summary>Valores do jogo, lidos da Utils.</summary>
+    public static IReadOnlyList<ValueDefinition> Game { get; } = new[]
+    {
+        ValueDefinition.Number("jogo.velocidade_kmh", ValueOrigin.Game, "km/h"),
+        ValueDefinition.Number("jogo.rpm", ValueOrigin.Game, "rpm"),
+        ValueDefinition.Number("jogo.marcha", ValueOrigin.Game, ""),
+        ValueDefinition.Number("jogo.acelerador", ValueOrigin.Game, "", 0, 0, 1),
+        ValueDefinition.Number("jogo.freio", ValueOrigin.Game, "", 0, 0, 1),
+        ValueDefinition.Flag("jogo.eletrica", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.motor", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.freio_de_mao", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.portas_abertas", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.farol", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.farol_alto", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.seta_esquerda", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.seta_direita", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.pisca_aceso", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.re", ValueOrigin.Game),
+        ValueDefinition.Flag("jogo.parada_solicitada", ValueOrigin.Game),
+    };
+
+    /// <summary>Valores simulados pelo Extra.</summary>
+    public static IReadOnlyList<ValueDefinition> Extra { get; } = new[]
+    {
+        ValueDefinition.Number(Odometer, ValueOrigin.Extra, "km", 0, 0, double.PositiveInfinity, persist: true),
+        ValueDefinition.Number(EngineTemperature, ValueOrigin.Extra, "°C", 20, -40, 150, persist: true),
+    };
+}

@@ -76,7 +76,10 @@ public sealed record DoorSection(VehicleSide Side, IReadOnlyList<string> Leaves,
 /// <param name="Prefix">Todo nó cujo nome começa com este prefixo vira um banco.</param>
 public sealed record SeatsSection(string Prefix);
 
-/// <summary>O <c>pacote.toml</c> de um ônibus Extra, já validado.</summary>
+/// <summary>
+/// O <c>pacote.toml</c> de um ônibus Extra, já validado. <c>Values</c> são os estados e parâmetros declarados em
+/// <c>[[estado]]</c> e <c>[[parametro]]</c> (lista vazia quando não há).
+/// </summary>
 public sealed record PackageManifest(
     int Format,
     string Id,
@@ -88,4 +91,5 @@ public sealed record PackageManifest(
     WheelsSection Wheels,
     SteeringWheelSection? SteeringWheel,
     IReadOnlyList<DoorSection> Doors,
-    SeatsSection? Seats);
+    SeatsSection? Seats,
+    IReadOnlyList<State.ValueDefinition> Values);

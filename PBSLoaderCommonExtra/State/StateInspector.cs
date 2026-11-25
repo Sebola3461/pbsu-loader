@@ -5,6 +5,7 @@ using System.Linq;
 using MelonLoader;
 using PBSLoaderCommonExtra.Core.State;
 using PBSLoaderCommonInterface;
+using PBSLoaderCommonUtils.Entrada;
 
 namespace PBSLoaderCommonExtra.State;
 
@@ -28,9 +29,14 @@ internal sealed class StateInspector
         _editable = category.CreateEntry("InspetorEditavel", false, "Inspetor editável",
             "Desenvolvimento: permite inverter estados do ônibus pelo inspetor. O valor invertido é salvo.");
 
-        Paineis.Criar(modName, "Estado", "Extra: estado do ônibus", "Ctrl+Alt+E")
+        Painel panel = Paineis.Criar(modName, "Estado", "Extra: estado do ônibus")
             .Texto(Header)
             .Lista(Rows, Name, Toggle, detalhe: Detail, altura: 520f, vazio: "Nenhum ônibus Extra em uso", compacta: true);
+
+        // O atalho que o Paineis.Criar registra usa a chave "Painel.<id>", e o Tomlet do MelonLoader trata o ponto
+        // como tabela aninhada e falha ao gravar o MelonPreferences.cfg; aqui a chave não tem ponto.
+        Atalhos.Registrar(modName, "PainelEstado", "Painel: estado do ônibus", "Ctrl+Alt+E", panel.Alternar,
+            "Abre e fecha o inspetor de estado do ônibus Extra");
     }
 
     string Header() => _state.BusId switch

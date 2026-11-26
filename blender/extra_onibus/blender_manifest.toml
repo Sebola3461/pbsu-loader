@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+
+id = "extra_onibus"
+version = "0.1.0"
+name = "Extra: ônibus"
+tagline = "Monta e exporta ônibus para o PBSLoader Extra"
+maintainer = "nzrn"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["Import-Export"]
+
+[permissions]
+files = "Grava o pacote do ônibus (GLB e TOML) na pasta escolhida"

@@ -1,0 +1,117 @@
+"""Lê os papéis da cena do Blender e monta o pacote.Onibus, com os nomes que os objetos terão no GLB."""
+import bpy
+
+from . import pacote
+
+BANCO_PREFIXO = "ExtraBanco"
+
+
+def prefixo_parte(indice: int) -> str:
+    return f"ExtraParte{indice}."
+
+
+def nomes_de_exportacao(cena) -> dict:
+    """Nome de cada objeto no GLB. Bancos e peças das partes ganham nomes do plugin (o pacote usa prefixos); o resto fica."""
+    extra = cena.extra_onibus
+    nomes = {}
+    bancos = sorted((o for o in cena.objects if o.extra_onibus.papel == "BANCO"), key=lambda o: o.name)
+    for numero, objeto in enumerate(bancos, start=1):
+        nomes[objeto.name] = f"{BANCO_PREFIXO}.{numero:03d}"
+    for indice, parte in enumerate(extra.partes, start=1):
+        if parte.colecao is None:
+            continue
+        for objeto in parte.colecao.all_objects:
+            if objeto.name not in nomes:
+                nomes[objeto.name] = prefixo_parte(indice) + objeto.name
+    return nomes
+
+
+def montar(cena) -> pacote.Onibus:
+    extra = cena.extra_onibus
+    nomes = nomes_de_exportacao(cena)
+
+    def nome(objeto) -> str:
+        return nomes.get(objeto.name, objeto.name)
+
+    onibus = pacote.Onibus(id=extra.id, nome=extra.nome, autor=extra.autor, versao=extra.versao, chassi=extra.chassi,
+                           massa_kg=extra.massa_kg, tracao=extra.tracao, raio_m=extra.raio_m)
+    onibus.partes = [pacote.Parte(i, p.massa_kg, prefixo_parte(i)) for i, p in enumerate(extra.partes, start=1)]
+    for objeto in sorted(cena.objects, key=lambda o: o.name):
+        dados = objeto.extra_onibus
+        papel = dados.papel
+        if papel == "RODA":
+            _roda(onibus, dados, nome(objeto))
+        elif papel == "VOLANTE":
+            onibus.volante = (nome(objeto), dados.voltas)
+        elif papel == "PORTA":
+            onibus.portas.append(pacote.Porta(dados.porta_lado, dados.porta_numero, dados.porta_folha, dados.porta_uso, nome(objeto)))
+        elif papel == "BANCO":
+            onibus.bancos_prefixo = BANCO_PREFIXO
+        elif papel == "JUNTA":
+            parte = _parte(onibus, dados.parte)
+            if parte:
+                parte.junta = nome(objeto)
+        elif papel == "BOTAO":
+            onibus.botoes.append(pacote.Botao(nome(objeto), dados.botao_nome or objeto.name, dados.botao_tipo, dados.botao_estado, dados.botao_acao,
+                                              dados.botao_requer, dados.botao_bloqueado, dados.botao_evento, dados.botao_curso_mm, dados.botao_curso_eixo))
+        elif papel == "ANIMAR":
+            onibus.animacoes.append(pacote.Animacao(nome(objeto), dados.anim_tipo, dados.anim_valor, dados.anim_eixo,
+                                                    tuple(dados.anim_de), tuple(dados.anim_para), dados.anim_suavizar))
+        elif papel == "TELA":
+            onibus.telas.append(pacote.Tela(nome(objeto), dados.tela_largura, dados.tela_altura, dados.tela_script, dados.tela_hz))
+    onibus.valores = [pacote.Valor(v.nome, v.tipo, v.salvar, v.inicial_ligado if v.tipo == "estado" else v.inicial, v.unidade) for v in extra.valores]
+    onibus.clipes = [pacote.Clipe(c.acao.name, c.quando, c.velocidade) for c in extra.clipes if c.acao is not None]
+    return onibus
+
+
+def _roda(onibus, dados, no):
+    if dados.roda_posicao in pacote.WHEEL_POSITIONS:
+        onibus.rodas[dados.roda_posicao] = no
+        return
+    parte = _parte(onibus, dados.parte)
+    if parte is None:
+        return
+    if dados.roda_posicao == "parte_esquerda":
+        parte.roda_esquerda = no
+    else:
+        parte.roda_direita = no
+
+
+def _parte(onibus, indice):
+    return next((p for p in onibus.partes if p.indice == indice), None)
+
+
+def problemas_da_cena(cena) -> list:
+    """Regras do pacote mais as que só a cena vê (duas rodas na mesma posição, peça de parte fora da coleção)."""
+    erros = []
+    posicoes = {}
+    for objeto in cena.objects:
+        dados = objeto.extra_onibus
+        if dados.papel == "RODA" and dados.roda_posicao in pacote.WHEEL_POSITIONS:
+            posicoes.setdefault(dados.roda_posicao, []).append(objeto.name)
+        if objeto.name.startswith(BANCO_PREFIXO) or objeto.name.startswith("ExtraParte"):
+            erros.append(f'Renomeie "{objeto.name}": nomes começando com {BANCO_PREFIXO} ou ExtraParte são do plugin.')
+    for objeto in cena.objects:
+        if objeto.extra_onibus.papel in ("RODA", "VOLANTE") and objeto.type == "MESH" and origem_fora_da_peca(objeto):
+            erros.append(f'A origem de "{objeto.name}" está longe do centro da peça; o jogo gira a peça em torno dela. '
+                         "Use Objeto > Definir origem > Origem para geometria.")
+    for posicao, objetos in posicoes.items():
+        if len(objetos) > 1:
+            erros.append(f'Há {len(objetos)} rodas marcadas como "{posicao.replace("_", " ")}": {", ".join(objetos)}.')
+    for indice, parte in enumerate(cena.extra_onibus.partes, start=1):
+        if parte.colecao is None:
+            erros.append(f"Parte {indice}: escolha a coleção com as peças dela.")
+    return erros + pacote.problemas(montar(cena))
+
+
+def origem_fora_da_peca(objeto) -> bool:
+    """A origem do objeto fica fora da caixa da malha (típico depois de aplicar a posição na malha)."""
+    pontos = [v.co for v in objeto.data.vertices]
+    if not pontos:
+        return False
+    for eixo in range(3):
+        menor, maior = min(p[eixo] for p in pontos), max(p[eixo] for p in pontos)
+        folga = max((maior - menor) * 0.25, 1e-4)
+        if not menor - folga <= 0 <= maior + folga:
+            return True
+    return False

@@ -1,0 +1,69 @@
+# Física de teste da Fase Extra (E3), calibrada pelo Mercedes-Benz O-500U 1726 Euro III:
+# motor OM-906 LA (260 cv, 950 N·m), câmbio automático ZF 6HP 502 Ecomat 2 Plus, eixo HO4/08 5,857.
+formato = 1
+
+[motor]
+marcha_lenta_rpm = 600
+# Corte em carga começa ~2.450 rpm; o regulador zera o torque 100 rpm acima.
+corte_rpm = 2450
+inercia_kgm2 = 2.2
+torque = [[600, 420], [800, 580], [1000, 810], [1200, 950], [1600, 950], [1800, 915], [2000, 875], [2200, 830], [2400, 740], [2500, 650]]
+
+[cambio]
+tipo = "automatico"
+relacoes = [3.43, 2.01, 1.42, 1.00, 0.83, 0.59]
+re = 4.84
+troca_s = 0.4
+# Subida leve perto de 1.400 rpm e a fundo perto de 2.200 rpm, com diferencial 5,857 e pneu 295/80 R22.5.
+sobe_leve_kmh = [13, 22, 32, 45, 55]
+sobe_fundo_kmh = [18, 33, 48, 68, 84]
+histerese = 0.7
+
+[conversor]
+multiplicacao_estol = 2.4
+rpm_estol = 1750
+trava_desde_marcha = 2
+
+[retarder]
+niveis = 4
+torque_max_nm = 2500
+
+[diferencial]
+relacao = 5.857
+
+# Suspensão a ar do O-500U: nivelamento automático, ajoelha a dianteira direita (porta) e eleva.
+[suspensao]
+tipo = "ar"
+frequencia_hz = 1.2
+amortecimento = 0.3
+nivelamento_mm_s = 15
+ajoelhar_mm = 70
+ajoelhar_lado = "direito"
+ajoelhar_eixos = "dianteiro"
+elevar_mm = 60
+
+# Alternativa: OF-1722 original (OM-924 LA 218 cv, câmbio manual MB G 85-6, eixo HL4/060 5,857).
+# O jogador precisa usar o câmbio manual nas opções do jogo. Troque as seções acima por:
+# [motor]
+# marcha_lenta_rpm = 600
+# corte_rpm = 2470
+# inercia_kgm2 = 1.6
+# torque = [[600, 380], [800, 480], [1000, 680], [1200, 810], [1600, 810], [1800, 780], [2000, 740], [2200, 695], [2400, 620], [2500, 560]]
+# [cambio]
+# tipo = "manual"
+# relacoes = [6.70, 3.81, 2.29, 1.48, 1.00, 0.73]
+# re = 6.29
+# [embreagem]
+# torque_max_nm = 1600
+# [diferencial]
+# relacao = 5.857
+
+[arrefecimento]
+radiador_kw_c = 2.8
+
+[eletrico]
+tensao_v = 24
+bateria_ah = 170
+
+[combustivel]
+tanque_l = 275

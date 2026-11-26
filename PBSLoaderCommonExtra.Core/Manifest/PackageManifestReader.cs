@@ -29,7 +29,7 @@ public static class PackageManifestReader
     public const int SupportedFormat = 1;
 
     /// <summary>Tamanho máximo do arquivo, em bytes.</summary>
-    public const int MaxFileBytes = 64 * 1024;
+    public const int MaxFileBytes = TomlFiles.MaxFileBytes;
 
     const int MaxDoorsPerSide = 6;
 
@@ -60,27 +60,12 @@ public static class PackageManifestReader
     /// <summary>Lê o <c>pacote.toml</c> de <paramref name="packageDirectory"/>.</summary>
     public static ManifestReadResult Read(string packageDirectory)
     {
-        string path = Path.Combine(packageDirectory, FileName);
-        if (!File.Exists(path))
+        var diagnostics = new List<PackageDiagnostic>();
+        string? text = TomlFiles.ReadText(Path.Combine(packageDirectory, FileName), FileName, diagnostics, out bool missing);
+        if (missing)
             return Fail(new PackageDiagnostic(DiagnosticCodes.FileNotFound, DiagnosticSeverity.Error, FileName, 0, 0,
                 $"O pacote não tem {FileName}."));
-
-        string text;
-        try
-        {
-            if (new FileInfo(path).Length > MaxFileBytes)
-                return Fail(new PackageDiagnostic(DiagnosticCodes.FileTooLarge, DiagnosticSeverity.Error, FileName, 0, 0,
-                    $"{FileName} passa de {MaxFileBytes / 1024} KB."));
-            text = File.ReadAllText(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            string reason = e is UnauthorizedAccessException ? "sem permissão de leitura" : "o arquivo está em uso ou sumiu";
-            return Fail(new PackageDiagnostic(DiagnosticCodes.FileNotFound, DiagnosticSeverity.Error, FileName, 0, 0,
-                $"Não foi possível ler {FileName}: {reason}."));
-        }
-
-        return Parse(text, packageDirectory);
+        return text is null ? new ManifestReadResult(null, diagnostics) : Parse(text, packageDirectory);
     }
 
     /// <summary>Lê o conteúdo de um <c>pacote.toml</c>; <paramref name="packageDirectory"/> resolve o caminho do modelo.</summary>
@@ -143,51 +128,13 @@ public static class PackageManifestReader
         reader.ReportAt(key, DiagnosticCodes.InvalidValue, $"\"{key}\" precisa ser {rule}.");
     }
 
-    static Dictionary<string, TomlSection> CollectTables(TomlDocument document, ICollection<PackageDiagnostic> diagnostics)
-    {
-        var tables = new Dictionary<string, TomlSection>();
-        foreach (TomlSection section in document.Sections)
-        {
-            if (ArrayNames.Contains(section.Name) && section.IsArrayItem) continue;
-            if (CheckSectionName(section, diagnostics)) tables[section.Name] = section;
-        }
+    static Dictionary<string, TomlSection> CollectTables(TomlDocument document, ICollection<PackageDiagnostic> diagnostics) =>
+        TomlFiles.CollectTables(document, FileName, TableNames, ArrayNames, diagnostics);
 
-        return tables;
-    }
+    static TomlSection? Required(Dictionary<string, TomlSection> tables, string name, ICollection<PackageDiagnostic> diagnostics) =>
+        TomlFiles.Required(tables, name, FileName, diagnostics);
 
-    static bool CheckSectionName(TomlSection section, ICollection<PackageDiagnostic> diagnostics)
-    {
-        if (ArrayNames.Contains(section.Name))
-        {
-            diagnostics.Add(SectionError(DiagnosticCodes.WrongType, section, $"[{section.Name}] usa colchetes duplos: [[{section.Name}]], um por item."));
-            return false;
-        }
-
-        if (!TableNames.Contains(section.Name))
-        {
-            string? closest = NameSuggester.FindClosest(section.Name, TableNames.Concat(ArrayNames));
-            diagnostics.Add(SectionError(DiagnosticCodes.UnknownKey, section, $"Seção desconhecida [{section.Name}].") with
-            {
-                Suggestion = closest is null ? null : $"Você quis dizer [{closest}]?",
-            });
-            return false;
-        }
-
-        if (!section.IsArrayItem) return true;
-        diagnostics.Add(SectionError(DiagnosticCodes.WrongType, section, $"[{section.Name}] usa colchetes simples, não duplos."));
-        return false;
-    }
-
-    static TomlSection? Required(Dictionary<string, TomlSection> tables, string name, ICollection<PackageDiagnostic> diagnostics)
-    {
-        if (tables.TryGetValue(name, out TomlSection? section)) return section;
-        diagnostics.Add(new PackageDiagnostic(DiagnosticCodes.MissingRequired, DiagnosticSeverity.Error, FileName, 0, 0,
-            $"Falta a seção [{name}]."));
-        return null;
-    }
-
-    static TomlSection? Optional(Dictionary<string, TomlSection> tables, string name) =>
-        tables.TryGetValue(name, out TomlSection? section) ? section : null;
+    static TomlSection? Optional(Dictionary<string, TomlSection> tables, string name) => TomlFiles.Optional(tables, name);
 
     static ModelSection? ReadModel(TomlSection? section, string packageDirectory, ICollection<PackageDiagnostic> diagnostics)
     {
@@ -310,7 +257,4 @@ public static class PackageManifestReader
 
     static PackageDiagnostic NodeError(string message) =>
         new(DiagnosticCodes.DuplicateNode, DiagnosticSeverity.Error, FileName, 0, 0, message);
-
-    static PackageDiagnostic SectionError(string code, TomlSection section, string message) =>
-        new(code, DiagnosticSeverity.Error, FileName, section.Line, section.Column, message);
 }

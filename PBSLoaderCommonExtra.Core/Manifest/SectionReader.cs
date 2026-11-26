@@ -105,13 +105,85 @@ internal sealed class SectionReader
             return null;
         }
 
-        if (items.Count >= minCount && items.Count <= maxCount)
-            return items.Select(item => ((string)item.Value!).Trim()).ToList();
-
-        Report(DiagnosticCodes.InvalidValue, entry,
-            $"\"{key}\" {Where} tem {items.Count} item(ns); o aceito é de {minCount} a {maxCount}.");
-        return null;
+        return CheckCount(entry, items.Count, minCount, maxCount) ? items.Select(item => ((string)item.Value!).Trim()).ToList() : null;
     }
+
+    /// <summary>Lista de números, como <c>[3.36, 1.91, 1.0]</c>, com quantidade e faixa de cada item conferidas.</summary>
+    public IReadOnlyList<double>? NumberList(string key, bool required, int minCount, int maxCount, double min, double max)
+    {
+        TomlEntry? entry = Find(key, required);
+        if (entry is null) return null;
+        if (entry.Kind != TomlValueKind.Array) return WrongType<IReadOnlyList<double>>(entry, "uma lista de números, como [1.5, 2]");
+
+        var items = (IReadOnlyList<TomlEntry>)entry.Value!;
+        if (!CheckCount(entry, items.Count, minCount, maxCount)) return null;
+        var numbers = new List<double>(items.Count);
+        foreach (TomlEntry item in items)
+        {
+            if (AsNumber(item) is not { } value)
+            {
+                Report(DiagnosticCodes.WrongType, entry, $"\"{key}\" {Where} só aceita números na lista.");
+                return null;
+            }
+
+            if (!InRange(entry, value, min, max)) return null;
+            numbers.Add(value);
+        }
+
+        return numbers;
+    }
+
+    /// <summary>
+    /// Lista de pares, como <c>[[600, 700], [1000, 1150]]</c>: o primeiro número de cada par fica em
+    /// [<paramref name="minX"/>, <paramref name="maxX"/>] e o segundo em [<paramref name="minY"/>, <paramref name="maxY"/>].
+    /// </summary>
+    public IReadOnlyList<(double X, double Y)>? PairList(string key, bool required, int minCount, int maxCount,
+        double minX, double maxX, double minY, double maxY)
+    {
+        TomlEntry? entry = Find(key, required);
+        if (entry is null) return null;
+        const string expected = "uma lista de pares, como [[600, 700], [1000, 1150]]";
+        if (entry.Kind != TomlValueKind.Array) return WrongType<IReadOnlyList<(double, double)>>(entry, expected);
+
+        var items = (IReadOnlyList<TomlEntry>)entry.Value!;
+        if (!CheckCount(entry, items.Count, minCount, maxCount)) return null;
+        var pairs = new List<(double, double)>(items.Count);
+        foreach (TomlEntry item in items)
+        {
+            var pair = item.Kind == TomlValueKind.Array ? (IReadOnlyList<TomlEntry>)item.Value! : null;
+            if (pair is not { Count: 2 } || AsNumber(pair[0]) is not { } x || AsNumber(pair[1]) is not { } y)
+                return WrongType<IReadOnlyList<(double, double)>>(entry, expected);
+            if (!InRange(entry, x, minX, maxX) || !InRange(entry, y, minY, maxY)) return null;
+            pairs.Add((x, y));
+        }
+
+        return pairs;
+    }
+
+    static double? AsNumber(TomlEntry item) => item.Kind switch
+    {
+        TomlValueKind.Integer => (long)item.Value!,
+        TomlValueKind.Float => (double)item.Value!,
+        _ => null,
+    };
+
+    bool CheckCount(TomlEntry entry, int count, int minCount, int maxCount)
+    {
+        if (count >= minCount && count <= maxCount) return true;
+        Report(DiagnosticCodes.InvalidValue, entry, $"\"{entry.Key}\" {Where} tem {count} item(ns); o aceito é de {minCount} a {maxCount}.");
+        return false;
+    }
+
+    bool InRange(TomlEntry entry, double value, double min, double max)
+    {
+        if (value >= min && value <= max) return true;
+        Report(DiagnosticCodes.InvalidValue, entry,
+            $"\"{entry.Key}\" {Where} tem {Format(value)}, fora da faixa de {Format(min)} a {Format(max)}.");
+        return false;
+    }
+
+    /// <summary>Marca <paramref name="key"/> como conhecida sem ler o valor (já tratada por outro diagnóstico).</summary>
+    public void Ignore(string key) => _knownKeys.Add(key);
 
     public void ReportAt(string key, string code, string message)
     {

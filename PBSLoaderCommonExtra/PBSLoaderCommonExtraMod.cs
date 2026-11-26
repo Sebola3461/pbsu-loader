@@ -39,6 +39,9 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
     ExtraSystemsState? _systemsState;
     Interaction.ExtraInteraction? _interaction;
     Screens.ExtraScreens? _screens;
+#if FMOD
+    Audio.ExtraAudio? _audio;
+#endif
 
     /// <inheritdoc />
     public override void OnInitializeMelon()
@@ -67,6 +70,13 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         Sdk.Quadro += _interaction.Tick;
         Sdk.VeiculoTrocou += _screens.OnVehicleChanged;
         Sdk.Quadro += _screens.Tick;
+#if FMOD
+        _audio = new Audio.ExtraAudio(LoggerInstance, _busState);
+        _audio.Start();
+        Sdk.VeiculoTrocou += _audio.OnVehicleChanged;
+        Sdk.QuadroTardio += _audio.Tick;
+        Ganchos.DepoisDoSomDoMotor += _audio.OnGameEngineSound;
+#endif
     }
 
     /// <inheritdoc />
@@ -82,6 +92,9 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
 
     public override void OnApplicationQuit()
     {
+#if FMOD
+        _audio?.Stop();
+#endif
         _busState?.Save();
         Salvos.GravarAgora();
     }

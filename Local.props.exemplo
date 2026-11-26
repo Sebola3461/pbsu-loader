@@ -2,5 +2,7 @@
   <!-- Copie para Local.props (fica fora do git) e ponha a pasta do seu jogo. -->
   <PropertyGroup>
     <GameDir>D:\Jogos\Proton Bus Simulator</GameDir>
+    <!-- Opcional: FMOD Engine 2.04 (fmod.com, exige conta). Sem ele, o Extra compila sem som. -->
+    <FmodDir>C:\Program Files (x86)\FMOD SoundSystem\FMOD Studio API Windows</FmodDir>
   </PropertyGroup>
 </Project>

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Wrapper C# oficial do FMOD (licença da Firelight): compilado das fontes do FMOD Engine instalado na máquina
+       (FmodDir no Local.props ou FMOD_DIR), sem copiar o código para o repositório. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>PBSLoaderCommonExtra.Fmod</AssemblyName>
+    <RootNamespace>FMOD</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS8981;CS0618;CS1591</NoWarn>
+    <RequiresGame>false</RequiresGame>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TemFmod)' == 'true'">
+    <Compile Include="$(FmodDir)\api\core\inc\fmod.cs" Link="fmod.cs" />
+    <Compile Include="$(FmodDir)\api\core\inc\fmod_dsp.cs" Link="fmod_dsp.cs" />
+    <Compile Include="$(FmodDir)\api\core\inc\fmod_errors.cs" Link="fmod_errors.cs" />
+    <Compile Include="$(FmodDir)\api\studio\inc\fmod_studio.cs" Link="fmod_studio.cs" />
+  </ItemGroup>
+
+  <Target Name="ExigirFmod" BeforeTargets="CoreCompile" Condition="'$(TemFmod)' != 'true'">
+    <Error Text="FMOD Engine não encontrado. Ponha FmodDir no Local.props (pasta com api\studio\inc\fmod_studio.cs) ou defina FMOD_DIR." />
+  </Target>
+
+</Project>

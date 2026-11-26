@@ -19,6 +19,9 @@
           "Tomlyn": "[0.20.0, 0.20.0]"
         }
       },
+      "pbsloadercommonextra.fmod": {
+        "type": "Project"
+      },
       "pbsloadercommoninterface": {
         "type": "Project",
         "dependencies": {

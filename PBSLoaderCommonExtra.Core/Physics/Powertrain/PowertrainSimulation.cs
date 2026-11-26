@@ -32,8 +32,12 @@ public enum GearSelector
 /// <param name="ManualGear">Marcha do manual: −1 ré, 0 neutro, 1.. à frente.</param>
 /// <param name="ClutchPedal">Pedal de embreagem do manual, de 0 (solto) a 1 (no fundo).</param>
 /// <param name="RetarderLevel">Nível pedido do retarder (0 = desligado).</param>
+/// <param name="ShaftInertiaKgm2">
+/// Inércia da transmissão vista na entrada do diferencial; com valor positivo, o torque de saída é amortecido pela
+/// rigidez do acoplamento (ver <see cref="PowertrainSimulation.Step"/>). Zero desliga o amortecimento.
+/// </param>
 public readonly record struct PowertrainInput(double DeltaSeconds, double ShaftRadPerSec, double SpeedKmh, double Throttle,
-    bool EngineRunning, GearSelector Selector, int ManualGear, double ClutchPedal, int RetarderLevel);
+    bool EngineRunning, GearSelector Selector, int ManualGear, double ClutchPedal, int RetarderLevel, double ShaftInertiaKgm2 = 0);
 
 /// <summary>Saída de um passo físico.</summary>
 /// <param name="DriveTorqueNm">Torque na entrada do diferencial.</param>
@@ -43,8 +47,13 @@ public readonly record struct PowertrainInput(double DeltaSeconds, double ShaftR
 /// <param name="ConverterLocked">Conversor travado, ou embreagem fechada no manual.</param>
 /// <param name="Shifting">Trocando de marcha.</param>
 /// <param name="Stalled">O motor morreu e só volta com nova partida (ignição desligada e ligada).</param>
+/// <param name="EngineTorqueNm">Torque líquido do motor no volante (o que o painel mostra como torque do motor).</param>
+/// <param name="MaxShaftRadPerSec">
+/// Rotação máxima da entrada do diferencial que a marcha engatada permite (corte do motor); infinita em neutro. Serve
+/// de teto para o eixo do VPP, que sem o motor dele fica leve e dispara quando a roda patina.
+/// </param>
 public readonly record struct PowertrainOutput(double DriveTorqueNm, double EngineRpm, int Gear, double EngineLoad, bool ConverterLocked,
-    bool Shifting, bool Stalled);
+    bool Shifting, bool Stalled, double MaxShaftRadPerSec = double.PositiveInfinity, double EngineTorqueNm = 0);
 
 /// <summary>
 /// Motor, conversor ou embreagem, câmbio e retarder do ônibus Extra. O motor é integrado em subpassos com a rotação do
@@ -73,6 +82,12 @@ public sealed class PowertrainSimulation
     /// <summary>Fração da marcha lenta abaixo da qual o motor morre.</summary>
     public const double StallFraction = 0.5;
 
+    /// <summary>Margem do teto de rotação do eixo sobre o corte do motor.</summary>
+    public const double ShaftLimitMargin = 1.1;
+
+    /// <summary>Teto da rotação do motor, em múltiplos do corte (nem o ônibus empurrando passa disso).</summary>
+    public const double EngineOverspeedFactor = 2;
+
     readonly PhysicsManifest _physics;
     readonly EngineModel _engine;
     readonly TorqueConverterModel? _converter;
@@ -86,6 +101,7 @@ public sealed class PowertrainSimulation
     double _shiftLeft;
     double _lockProgress;
     bool _locked;
+    double _couplingStiffness;
     bool _stalled;
     bool _ignitionWasOn;
     GearSelector _lastSelector = GearSelector.Neutral;
@@ -129,9 +145,20 @@ public sealed class PowertrainSimulation
         double gearboxInput = _converter is not null ? StepConverter(input, gear, turbineW) : StepClutch(input, gear, turbineW);
 
         if (input.EngineRunning && !_stalled && EngineRpm < _engine.IdleRpm * StallFraction) _stalled = true;
-        double drive = _shiftLeft > 0 ? 0 : gearboxInput * ratio;
+        double drive = _shiftLeft > 0 ? 0 : gearboxInput * ratio * CouplingDamping(input, ratio);
         drive += RetarderTorque(input, gear);
         return Output(input, drive, gear);
+    }
+
+    // O VPP integra a transmissão de forma explícita com o torque deste passo. Como o torque do conversor e da
+    // embreagem cai quando o eixo acelera (rigidez D), um eixo leve com D grande diverge a 50 Hz. Escalar o torque por
+    // I / (I + dt·|D|) dá o mesmo Δω de um passo implícito (Euler semi-implícito), estável para qualquer D.
+    double CouplingDamping(in PowertrainInput input, double ratio)
+    {
+        double inertia = input.ShaftInertiaKgm2;
+        if (!(inertia > 0) || !double.IsFinite(inertia)) return 1;
+        double stiffness = Math.Abs(_couplingStiffness) * ratio * ratio;
+        return inertia / (inertia + input.DeltaSeconds * stiffness);
     }
 
     static PowertrainInput Sanitize(in PowertrainInput input) => input with
@@ -160,7 +187,9 @@ public sealed class PowertrainSimulation
     PowertrainOutput Output(in PowertrainInput input, double drive, int gear)
     {
         double load = _engine.EffectiveThrottle(EngineRpm, input.Throttle, Running(input));
-        return new PowertrainOutput(drive, EngineRpm, gear, load, _locked, _shiftLeft > 0, _stalled);
+        double ratio = Math.Abs(Ratio(gear));
+        double maxShaft = ratio > 0 ? _engine.CutoffRpm * ShaftLimitMargin * TorqueConverterModel.RpmToRadPerSec / ratio : double.PositiveInfinity;
+        return new PowertrainOutput(drive, EngineRpm, gear, load, _locked, _shiftLeft > 0, _stalled, maxShaft, EngineTorqueNow(input));
     }
 
     int CurrentGear(in PowertrainInput input) => _converter is not null ? AutomaticGearFor(input.Selector) : input.ManualGear;
@@ -230,6 +259,7 @@ public sealed class PowertrainSimulation
         _lockProgress = lockWanted ? Math.Min(1, _lockProgress + input.DeltaSeconds / LockRampSeconds) : 0;
         double lockCapacity = _lockProgress * _lockCapacity;
 
+        _couplingStiffness = 0;
         if (_locked && lockWanted && StaysCoupled(input, turbineW, lockCapacity)) return Coupled(input, turbineW);
         _locked = false;
 
@@ -238,15 +268,29 @@ public sealed class PowertrainSimulation
         for (int i = 0; i < Substeps; i++)
         {
             double net = EngineTorqueNow(input);
-            double pump = _converter!.PumpTorque(_engineW, turbineW);
-            double turbine = _converter.TurbineTorque(_engineW, turbineW);
+            double pump = Math.Max(_converter!.PumpTorque(_engineW, turbineW), -_lockCapacity);
+            double turbine = ClampedTurbineTorque(turbineW);
             double lockTorque = ClutchTorque(_engineW - turbineW, lockCapacity, h);
-            _engineW = Math.Max(0, _engineW + (net - pump - lockTorque) / _engine.InertiaKgm2 * h);
+            _engineW = LimitEngine(_engineW + (net - pump - lockTorque) / _engine.InertiaKgm2 * h);
             outputSum += turbine + lockTorque;
         }
 
+        // Derivada numérica do torque da turbina (inclui a queda da multiplicação e zera quando o freio satura), mais a
+        // trava enquanto ela não satura.
+        double eps = Math.Max(0.5, 0.01 * Math.Abs(turbineW));
+        double slope = (ClampedTurbineTorque(turbineW + eps) - ClampedTurbineTorque(turbineW - eps)) / (2 * eps);
+        _couplingStiffness = gear == 0 ? 0 : Math.Max(0, -slope) + ClutchStiffness(_engineW - turbineW, lockCapacity, h);
         TryCouple(turbineW, lockCapacity, EngineTorqueNow(input));
         return gear == 0 ? 0 : outputSum / Substeps;
+    }
+
+    // Com a turbina mais rápida que a bomba o conversor freia, mas satura: limitado à capacidade da trava.
+    double ClampedTurbineTorque(double turbineW) => Math.Max(_converter!.TurbineTorque(_engineW, turbineW), -_lockCapacity);
+
+    double ClutchStiffness(double slipW, double capacity, double h)
+    {
+        double slope = _engine.InertiaKgm2 / (2 * h);
+        return capacity > 0 && Math.Abs(slipW * slope) < capacity ? slope : 0;
     }
 
     bool LockWanted(int gear, double turbineW, double throttle) =>
@@ -256,6 +300,7 @@ public sealed class PowertrainSimulation
     double StepClutch(in PowertrainInput input, int gear, double shaftEngineSideW)
     {
         double capacity = gear == 0 ? 0 : _clutchCapacity * (1 - input.ClutchPedal);
+        _couplingStiffness = 0;
         if (_locked && StaysCoupled(input, shaftEngineSideW, capacity)) return Coupled(input, shaftEngineSideW);
         _locked = false;
 
@@ -264,10 +309,11 @@ public sealed class PowertrainSimulation
         for (int i = 0; i < Substeps; i++)
         {
             double clutch = ClutchTorque(_engineW - shaftEngineSideW, capacity, h);
-            _engineW = Math.Max(0, _engineW + (EngineTorqueNow(input) - clutch) / _engine.InertiaKgm2 * h);
+            _engineW = LimitEngine(_engineW + (EngineTorqueNow(input) - clutch) / _engine.InertiaKgm2 * h);
             clutchSum += clutch;
         }
 
+        _couplingStiffness = ClutchStiffness(_engineW - shaftEngineSideW, capacity, h);
         TryCouple(shaftEngineSideW, capacity, EngineTorqueNow(input));
         return clutchSum / Substeps;
     }
@@ -281,9 +327,12 @@ public sealed class PowertrainSimulation
         return Math.Abs(required) <= capacity;
     }
 
+    double LimitEngine(double engineW) =>
+        Math.Clamp(engineW, 0, _engine.CutoffRpm * EngineOverspeedFactor * TorqueConverterModel.RpmToRadPerSec);
+
     double Coupled(in PowertrainInput input, double shaftW)
     {
-        _engineW = shaftW;
+        _engineW = LimitEngine(shaftW);
         return EngineTorqueNow(input);
     }
 

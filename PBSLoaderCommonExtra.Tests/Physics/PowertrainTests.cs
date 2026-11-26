@@ -246,6 +246,86 @@ public class PowertrainTests
         Assert.False(output.Stalled);
     }
 
+    // Roda patinando: a transmissão é só um eixo leve, integrado de forma explícita a 50 Hz como o VPP faz.
+    static List<double> SpinFreeShaft(double inertiaPassedToModel)
+    {
+        const double shaftInertia = 0.44;
+        var sim = new PowertrainSimulation(Physics());
+        sim.SetEngineRpm(600);
+        double shaftW = 0;
+        var speeds = new List<double>();
+        for (int i = 0; i < 250; i++)
+        {
+            var input = new PowertrainInput(Dt, shaftW, 0, 1, true, GearSelector.Drive, 0, 0, 0, inertiaPassedToModel);
+            shaftW += sim.Step(input).DriveTorqueNm / shaftInertia * Dt;
+            speeds.Add(shaftW);
+        }
+
+        return speeds;
+    }
+
+    [Fact]
+    public void FreeSpinningDrivelineDivergesWithoutDamping()
+    {
+        List<double> speeds = SpinFreeShaft(0);
+
+        Assert.Contains(speeds, w => !double.IsFinite(w) || Math.Abs(w) > 1000);
+    }
+
+    [Fact]
+    public void DampingKeepsAFreeSpinningDrivelineBounded()
+    {
+        List<double> speeds = SpinFreeShaft(0.44);
+
+        Assert.All(speeds, w => Assert.True(double.IsFinite(w) && w >= -1 && w < 120, $"eixo em {w:0.0} rad/s"));
+        Assert.True(speeds[^1] > 30);
+    }
+
+    [Fact]
+    public void ShaftLimitFollowsTheEngagedGear()
+    {
+        PhysicsManifest physics = Physics();
+        var sim = new PowertrainSimulation(physics);
+        sim.SetEngineRpm(700);
+        var bus = new TestBus(4.8);
+
+        PowertrainOutput first = sim.Step(Input(bus, 0.2));
+        PowertrainOutput neutral = sim.Step(Input(bus, 0.2, GearSelector.Neutral));
+
+        double expected = physics.Engine.CutoffRpm * PowertrainSimulation.ShaftLimitMargin * TorqueConverterModel.RpmToRadPerSec / 3.36;
+        Assert.Equal(expected, first.MaxShaftRadPerSec, 6);
+        Assert.Equal(double.PositiveInfinity, neutral.MaxShaftRadPerSec);
+    }
+
+    [Fact]
+    public void OverrunningTurbineBrakesWithinTheLockCapacity()
+    {
+        PhysicsManifest physics = Physics();
+        var sim = new PowertrainSimulation(physics);
+        sim.SetEngineRpm(700);
+        double lockCapacity = 1150 * PowertrainSimulation.LockCapacityFactor;
+
+        PowertrainOutput output = sim.Step(new PowertrainInput(Dt, 3000, 5, 0, true, GearSelector.Drive, 0, 0, 0));
+
+        Assert.True(output.DriveTorqueNm >= -lockCapacity * 3.36 - 1e-6, $"{output.DriveTorqueNm}");
+        Assert.True(output.EngineRpm <= physics.Engine.CutoffRpm * PowertrainSimulation.EngineOverspeedFactor + 1e-6);
+    }
+
+    [Fact]
+    public void OutputReportsEngineTorqueNotDriveTorque()
+    {
+        PhysicsManifest physics = Physics();
+        var sim = new PowertrainSimulation(physics);
+        sim.SetEngineRpm(650);
+        var bus = new TestBus(4.8);
+
+        List<PowertrainOutput> outputs = Drive(sim, bus, 3, _ => Input(bus, 1));
+
+        PowertrainOutput last = outputs[^1];
+        Assert.InRange(last.EngineTorqueNm, 0, physics.Engine.Torque.Max(p => p.Nm));
+        Assert.True(last.DriveTorqueNm > last.EngineTorqueNm * 2);
+    }
+
     [Fact]
     public void NonFiniteInputsAreTreatedAsZero()
     {

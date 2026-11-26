@@ -1,0 +1,222 @@
+using System;
+using System.IO;
+using HarmonyLib;
+using Il2CppVehiclePhysics;
+using MelonLoader;
+using PBSLoaderCommonExtra.Core.Diagnostics;
+using PBSLoaderCommonExtra.Core.Physics;
+using PBSLoaderCommonExtra.Core.Physics.Powertrain;
+using PBSLoaderCommonExtra.Core.Rendering;
+using PBSLoaderCommonUtils;
+using PBSLoaderCommonUtils.Veiculos;
+using UnityEngine;
+using VPVehicleController = Il2Cpp.VPVehicleController;
+
+namespace PBSLoaderCommonExtra.Physics;
+
+/// <summary>
+/// Trem de força do Extra num ônibus Extra com <c>fisica.toml</c>: troca motor, câmbio e retarder do VPP por um
+/// <see cref="DirectDrive"/> ligado no diferencial e o alimenta a cada passo físico com o torque da
+/// <see cref="PowertrainSimulation"/>. Os ônibus do jogo e os pacotes sem <c>fisica.toml</c> não passam por aqui.
+/// </summary>
+internal sealed class ExtraPowertrain
+{
+    static ExtraPowertrain? _active;
+    static bool _publishFailed;
+
+    readonly MelonLogger.Instance _log;
+    PowertrainSimulation? _simulation;
+    PhysicsManifest? _physics;
+    VPVehicleController? _vpp;
+    DirectDrive? _drive;
+    Block? _differential;
+    int _differentialSlot;
+    string? _busId;
+    int _rewires;
+    bool _wireFailed;
+    double _vppFinalDrive;
+    PowertrainOutput _last;
+    bool _engineOn;
+
+    public ExtraPowertrain(MelonLogger.Instance log)
+    {
+        _log = log;
+        _active = this;
+        Ganchos.DepoisDaFisica += OnPhysicsStep;
+    }
+
+    /// <summary>Saída do último passo, para o inspetor e o som (E8).</summary>
+    public PowertrainOutput Last => _last;
+
+    /// <summary>O ônibus atual usa o trem de força do Extra.</summary>
+    public bool Active => _drive is not null;
+
+    public void OnVehicleChanged()
+    {
+        Release();
+        _simulation = null;
+        _physics = null;
+        _vpp = null;
+        _busId = null;
+        _rewires = 0;
+        _wireFailed = false;
+        _engineOn = false;
+        _last = default;
+        if (!Veiculo.Existe || ExtraShaders.ExtraBusId(Veiculo.Pasta) is not { } busId) return;
+
+        string packageDirectory = Path.GetDirectoryName(Veiculo.Pasta.TrimEnd('/', '\\'))!;
+        PhysicsReadResult read = PhysicsManifestReader.Read(packageDirectory);
+        foreach (PackageDiagnostic diagnostic in read.Diagnostics) _log.Error($"{busId}: {diagnostic}");
+        if (read.Missing || read.Manifest is null) return;
+
+        _physics = read.Manifest;
+        _busId = busId;
+        _simulation = new PowertrainSimulation(read.Manifest);
+        _engineOn = Veiculo.Motor.Ligado;
+        if (_engineOn) _simulation.SetEngineRpm(read.Manifest.Engine.IdleRpm);
+        _log.Msg($"{busId}: trem de força do Extra ({read.Manifest.Gearbox.Type}, {read.Manifest.Gearbox.Ratios.Count} marchas)");
+    }
+
+    // O VPP do ônibus pode montar (ou remontar) o grafo de blocos depois da troca de veículo; a religação feita antes
+    // disso some e o motor do VPP volta a tracionar. Por isso a ligação é conferida a cada quadro e a cada passo físico.
+    public void Tick() => EnsureWired();
+
+    bool EnsureWired()
+    {
+        if (_physics is null || _busId is null || Avancado.Vpp is not { } vpp) return false;
+        if (_vpp?.Pointer != vpp.Pointer)
+        {
+            Release();
+            _vpp = vpp;
+            _wireFailed = false;
+            _vppFinalDrive = vpp.differential.gearRatio > 0 ? vpp.differential.gearRatio : _physics.FinalDriveRatio;
+            ApplyBrakes(vpp, _physics.Brakes);
+        }
+
+        if (IsWired(vpp)) return true;
+        if (!_wireFailed) Rewire(vpp, _busId);
+        return _drive is not null;
+    }
+
+    bool IsWired(VPVehicleController vpp) =>
+        _drive is not null && _differential is not null && vpp.m_retarder?.outputs?[0]?.input is null
+        && _differential.inputs[_differentialSlot]?.output?.Pointer == _drive.Pointer;
+
+    void Rewire(VPVehicleController vpp, string busId)
+    {
+        _drive = null;
+        var link = vpp.m_retarder?.outputs?[0];
+        Block? differential = link?.input;
+        if (differential is null) return;
+
+        var drive = new DirectDrive { maxMotorTorque = 1f, maxRpm = (float)VppBridge.UnlimitedRpm, damping = 0f, motorInput = 0f };
+        int slot = link!.inputSlot;
+        bool ok = Block.Connect(differential, slot, drive, 0) && drive.CheckConnections() && vpp.m_solver.Initialize(vpp.m_wheels, true);
+        if (!ok)
+        {
+            _wireFailed = true;
+            Block.Connect(differential, slot, vpp.m_retarder, 0);
+            vpp.m_solver.Initialize(vpp.m_wheels, true);
+            _log.Error($"{busId}: o VPP não aceitou o trem de força do Extra; o ônibus fica com o motor da casca");
+            return;
+        }
+
+        _drive = drive;
+        _differential = differential;
+        _differentialSlot = slot;
+        _rewires++;
+        _log.Msg($"{busId}: VPP ligado ao trem de força do Extra (ligação {_rewires})");
+    }
+
+    // Devolve ao VPP o grafo original (retarder no diferencial), para nenhum DirectDrive ficar ligado com torque velho.
+    void Release()
+    {
+        if (_drive is not null && _differential is not null && _vpp is { WasCollected: false } vpp && vpp.m_retarder is { } retarder)
+        {
+            _drive.motorInput = 0f;
+            Block.Connect(_differential, _differentialSlot, retarder, 0);
+            vpp.m_solver.Initialize(vpp.m_wheels, true);
+        }
+
+        _drive = null;
+        _differential = null;
+    }
+
+    static void ApplyBrakes(VPVehicleController vpp, BrakesSection? brakes)
+    {
+        if (brakes is null || vpp.brakes is null) return;
+        if (brakes.MaxTorqueNm is { } service) vpp.brakes.maxBrakeTorque = (float)service;
+        if (brakes.ParkingTorqueNm is { } parking) vpp.brakes.handbrakeTorque = (float)parking;
+    }
+
+    // Raio da roda do último eixo, o de tração nos ônibus rígidos; a roda 0 costuma ser a dianteira.
+    static double DrivenWheelRadius(VPVehicleController vpp)
+    {
+        var axles = vpp.axles;
+        if (axles is { Length: > 0 } && axles[axles.Length - 1]?.leftWheel is { } wheel) return wheel.radius;
+        return vpp.GetWheelRadius(0);
+    }
+
+    void OnPhysicsStep(VPVehicleController vpp)
+    {
+        if (_simulation is null || _physics is null || vpp.Pointer != Avancado.Vpp?.Pointer || !EnsureWired()) return;
+        var input = vpp.data.Get(Channel.Input);
+        var output = _drive!.outputs[0];
+        double vppShaft = output is { I: > 0f } ? output.L / output.I : 0;
+        double speedMs = Veiculo.VelocidadeSinalKmh / 3.6;
+
+        _engineOn = VppBridge.EngineOn(_engineOn, input[InputData.Key], _last.Stalled);
+        double inertia = VppBridge.EffectiveVppInertia(output?.I ?? 0, Veiculo.Massa, DrivenWheelRadius(vpp), _vppFinalDrive, vppShaft, speedMs);
+        var step = new PowertrainInput(
+            Time.fixedDeltaTime,
+            VppBridge.ModelShaft(vppShaft, _physics.FinalDriveRatio, _vppFinalDrive),
+            Veiculo.VelocidadeSinalKmh,
+            VppBridge.Pedal(input[InputData.Throttle]),
+            _engineOn,
+            VppBridge.SelectorFromVpp(input[InputData.AutomaticGear]),
+            input[InputData.ManualGear],
+            VppBridge.Pedal(input[InputData.Clutch]),
+            input[InputData.Retarder],
+            VppBridge.ModelInertia(inertia, _physics.FinalDriveRatio, _vppFinalDrive));
+        _last = _simulation.Step(step);
+        _drive.motorInput = (float)VppBridge.VppTorque(_last.DriveTorqueNm, _physics.FinalDriveRatio, _vppFinalDrive);
+        _drive.maxRpm = (float)VppBridge.VppMaxRpm(_last.MaxShaftRadPerSec, _physics.FinalDriveRatio, _vppFinalDrive);
+    }
+
+    // O jogo deriva "motor ligado" (HUD, som, painel) do EngineWorking do canal do veículo, que antes vinha do motor do
+    // VPP; agora é o motor do Extra que diz se está funcionando.
+    void Publish(VPVehicleController vpp)
+    {
+        if (_drive is null || vpp.Pointer != _vpp?.Pointer) return;
+        var vehicle = vpp.data.Get(Channel.Vehicle);
+        bool working = _engineOn && !_last.Stalled;
+        vehicle[VehicleData.EngineRpm] = VppBridge.ToDataBus(_last.EngineRpm);
+        vehicle[VehicleData.EngineLoad] = VppBridge.ToDataBus(_last.EngineLoad);
+        vehicle[VehicleData.EngineTorque] = VppBridge.ToDataBus(_last.EngineTorqueNm);
+        vehicle[VehicleData.EngineWorking] = working ? 1 : 0;
+        vehicle[VehicleData.EngineStalled] = _last.Stalled ? 1 : 0;
+        vehicle[VehicleData.GearboxGear] = _last.Gear;
+        vehicle[VehicleData.GearboxShifting] = _last.Shifting ? 1 : 0;
+        vehicle[VehicleData.ClutchLock] = _last.ConverterLocked ? 1000 : 0;
+    }
+
+    // O VPP reescreve o canal do veículo com o motor dele (já desligado do grafo) a cada passo; a publicação do Extra
+    // precisa vir depois, para o HUD, o som do jogo e a Utils lerem os valores do trem de força do Extra.
+    [HarmonyPatch(typeof(VPVehicleController), "DoUpdateData")]
+    static class PatchPublish
+    {
+        static void Postfix(VPVehicleController __instance)
+        {
+            if (_publishFailed) return;
+            try
+            {
+                _active?.Publish(__instance);
+            }
+            catch (Exception e)
+            {
+                _publishFailed = true;
+                MelonLogger.Error("[PBSLoaderCommonExtra] publicação do trem de força desligada após erro: " + e);
+            }
+        }
+    }
+}

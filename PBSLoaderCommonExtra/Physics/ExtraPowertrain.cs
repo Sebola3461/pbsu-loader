@@ -89,7 +89,7 @@ internal sealed class ExtraPowertrain
 
     bool EnsureWired()
     {
-        if (_physics is null || _busId is null || Avancado.Vpp is not { } vpp) return false;
+        if (_physics is null || _busId is null || DriveVpp() is not { } vpp) return false;
         if (_vpp?.Pointer != vpp.Pointer)
         {
             Release();
@@ -102,6 +102,16 @@ internal sealed class ExtraPowertrain
         if (IsWired(vpp)) return true;
         if (!_wireFailed) Rewire(vpp, _busId);
         return _drive is not null;
+    }
+
+    // Num articulado empurrador o motor fica no VPP do reboque, não no principal: o trem de força vai no VPP que tem
+    // motor.
+    VPVehicleController? DriveVpp()
+    {
+        if (_vpp is { WasCollected: false } current && Avancado.DoJogador(current)) return current;
+        foreach (VPVehicleController candidate in Avancado.TodosVpp)
+            if (Avancado.DoJogador(candidate) && candidate.m_engine != null) return candidate;
+        return Avancado.Vpp;
     }
 
     bool IsWired(VPVehicleController vpp) =>
@@ -165,7 +175,7 @@ internal sealed class ExtraPowertrain
 
     void OnPhysicsStep(VPVehicleController vpp)
     {
-        if (_simulation is null || _physics is null || vpp.Pointer != Avancado.Vpp?.Pointer || !EnsureWired()) return;
+        if (_simulation is null || _physics is null || !EnsureWired() || vpp.Pointer != _vpp?.Pointer) return;
         var input = vpp.data.Get(Channel.Input);
         var output = _drive!.outputs[0];
         double vppShaft = output is { I: > 0f } ? output.L / output.I : 0;
@@ -190,10 +200,11 @@ internal sealed class ExtraPowertrain
     }
 
     // O jogo deriva "motor ligado" (HUD, som, painel) do EngineWorking do canal do veículo, que antes vinha do motor do
-    // VPP; agora é o motor do Extra que diz se está funcionando.
+    // VPP; agora é o motor do Extra que diz se está funcionando. Vai em todas as partes do articulado, porque o jogo e a
+    // Utils leem o canal do VPP principal, que no empurrador não é o do motor.
     void Publish(VPVehicleController vpp)
     {
-        if (_drive is null || vpp.Pointer != _vpp?.Pointer) return;
+        if (_drive is null || !Avancado.DoJogador(vpp)) return;
         var vehicle = vpp.data.Get(Channel.Vehicle);
         bool working = _engineOn && !_last.Stalled;
         vehicle[VehicleData.EngineRpm] = VppBridge.ToDataBus(_last.EngineRpm);

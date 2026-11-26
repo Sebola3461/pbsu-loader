@@ -35,6 +35,7 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
     ExtraBusRenderer? _busRenderer;
     ExtraBusState? _busState;
     ExtraPowertrain? _powertrain;
+    ExtraSuspension? _suspension;
 
     /// <inheritdoc />
     public override void OnInitializeMelon()
@@ -44,12 +45,15 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         _busRenderer = new ExtraBusRenderer(new ShaderLibrary(LoggerInstance), LoggerInstance);
         _busState = new ExtraBusState(ModName, LoggerInstance);
         _powertrain = new ExtraPowertrain(LoggerInstance);
+        _suspension = new ExtraSuspension(ModName, LoggerInstance, _powertrain);
         Sdk.VeiculoTrocou += _busRenderer.OnVehicleChanged;
         Sdk.VeiculoTrocou += _busState.OnVehicleChanged;
         Sdk.VeiculoTrocou += _powertrain.OnVehicleChanged;
+        Sdk.VeiculoTrocou += _suspension.OnVehicleChanged;
         Sdk.QuadroTardio += _busRenderer.Tick;
         Sdk.QuadroTardio += _busState.Tick;
         Sdk.Quadro += _powertrain.Tick;
+        Sdk.Quadro += _suspension.Tick;
     }
 
     /// <inheritdoc />

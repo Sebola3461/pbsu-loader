@@ -72,5 +72,8 @@ public sealed record BrakesSection(double? MaxTorqueNm, double? ParkingTorqueNm)
 /// <param name="Retarder">Retarder, se houver.</param>
 /// <param name="FinalDriveRatio">Relação do diferencial.</param>
 /// <param name="Brakes">Ajustes de freio, se houver.</param>
+/// <param name="Suspension">Suspensão, se houver; sem ela fica a do jogo.</param>
+/// <param name="Articulation">Ajustes das juntas do articulado, se houver.</param>
 public sealed record PhysicsManifest(int Format, EngineSection Engine, GearboxSection Gearbox, ConverterSection? Converter,
-    ClutchSection? Clutch, RetarderSection? Retarder, double FinalDriveRatio, BrakesSection? Brakes);
+    ClutchSection? Clutch, RetarderSection? Retarder, double FinalDriveRatio, BrakesSection? Brakes,
+    Suspension.SuspensionSection? Suspension = null, Suspension.ArticulationSection? Articulation = null);

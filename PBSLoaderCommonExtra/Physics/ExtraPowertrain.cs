@@ -51,6 +51,12 @@ internal sealed class ExtraPowertrain
     /// <summary>O ônibus atual usa o trem de força do Extra.</summary>
     public bool Active => _drive is not null;
 
+    /// <summary>O <c>fisica.toml</c> do ônibus atual, ou null (ônibus do jogo, sem arquivo ou com erro).</summary>
+    public PhysicsManifest? Physics => _physics;
+
+    /// <summary>Id do pacote do ônibus atual quando ele tem <c>fisica.toml</c> válido.</summary>
+    public string? BusId => _busId;
+
     public void OnVehicleChanged()
     {
         Release();

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using PBSLoaderCommonExtra.Core.Diagnostics;
 using PBSLoaderCommonExtra.Core.Manifest;
+using PBSLoaderCommonExtra.Core.Physics.Suspension;
 using PBSLoaderCommonExtra.Core.Toml;
 
 namespace PBSLoaderCommonExtra.Core.Physics;
@@ -29,7 +30,7 @@ public static class PhysicsManifestReader
 
     const double MaxRpm = 8000;
 
-    static readonly string[] TableNames = { "motor", "cambio", "conversor", "embreagem", "retarder", "diferencial", "freios" };
+    static readonly string[] TableNames = { "motor", "cambio", "conversor", "embreagem", "retarder", "diferencial", "freios", "suspensao", "articulacao" };
     static readonly Dictionary<string, GearboxType> GearboxTypes = new()
     {
         ["manual"] = GearboxType.Manual, ["automatico"] = GearboxType.Automatic,
@@ -70,11 +71,15 @@ public static class PhysicsManifestReader
         RetarderSection? retarder = TomlFiles.Optional(tables, "retarder") is { } r ? ReadRetarder(r, diagnostics) : null;
         double? finalDrive = ReadFinalDrive(TomlFiles.Required(tables, "diferencial", FileName, diagnostics), diagnostics);
         BrakesSection? brakes = TomlFiles.Optional(tables, "freios") is { } b ? ReadBrakes(b, diagnostics) : null;
+        SuspensionSection? suspension = TomlFiles.Optional(tables, "suspensao") is { } s
+            ? SuspensionSectionsReader.ReadSuspension(s, FileName, diagnostics) : null;
+        ArticulationSection? articulation = TomlFiles.Optional(tables, "articulacao") is { } a
+            ? SuspensionSectionsReader.ReadArticulation(a, FileName, diagnostics) : null;
 
         bool hasErrors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         if (hasErrors || format is null || engine is null || gearbox is null || finalDrive is null)
             return new PhysicsReadResult(null, diagnostics, false);
-        var manifest = new PhysicsManifest(format.Value, engine, gearbox, converter, clutch, retarder, finalDrive.Value, brakes);
+        var manifest = new PhysicsManifest(format.Value, engine, gearbox, converter, clutch, retarder, finalDrive.Value, brakes, suspension, articulation);
         return new PhysicsReadResult(manifest, diagnostics, false);
     }
 

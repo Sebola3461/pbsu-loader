@@ -50,6 +50,7 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         _suspension = new ExtraSuspension(ModName, LoggerInstance, _powertrain);
         _systemsState = new ExtraSystemsState(_busState, _powertrain);
         _interaction = new Interaction.ExtraInteraction(LoggerInstance, _busState);
+        _powertrain.StartLock = _interaction.StartLockReason;
         Sdk.VeiculoTrocou += _busRenderer.OnVehicleChanged;
         Sdk.VeiculoTrocou += _busState.OnVehicleChanged;
         Sdk.VeiculoTrocou += _powertrain.OnVehicleChanged;

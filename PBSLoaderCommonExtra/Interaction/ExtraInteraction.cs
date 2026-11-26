@@ -68,6 +68,19 @@ internal sealed class ExtraInteraction
         _state = state;
     }
 
+    /// <summary>Motivo pelo qual a partida está travada pelo painel, ou null (sem botão de partida, ou liberada).</summary>
+    public string? StartLockReason()
+    {
+        foreach (Button button in _buttons)
+        {
+            if (button.Logic.Section.Action != GameAction.Start) continue;
+            ButtonCheck check = button.Logic.Check();
+            if (!check.Allowed) return check.Reason;
+        }
+
+        return null;
+    }
+
     public void OnVehicleChanged()
     {
         Clear();

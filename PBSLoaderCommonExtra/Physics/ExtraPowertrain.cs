@@ -39,6 +39,7 @@ internal sealed class ExtraPowertrain
     PowertrainOutput _last;
     bool _engineOn;
     EngineBlock _lastBlock;
+    string? _lastLock;
 
     public ExtraPowertrain(MelonLogger.Instance log)
     {
@@ -55,6 +56,12 @@ internal sealed class ExtraPowertrain
 
     /// <summary>O <c>fisica.toml</c> do ônibus atual, ou null (ônibus do jogo, sem arquivo ou com erro).</summary>
     public PhysicsManifest? Physics => _physics;
+
+    /// <summary>
+    /// Trava da partida vinda do painel (o motivo, ou null se pode). Vale para qualquer partida, inclusive a tecla do
+    /// jogo, não só para o botão 3D.
+    /// </summary>
+    public Func<string?>? StartLock { get; set; }
 
     /// <summary>Arrefecimento, bateria e combustível do ônibus Extra atual, ou null fora dele.</summary>
     public SystemsSimulation? Systems { get; private set; }
@@ -216,6 +223,14 @@ internal sealed class ExtraPowertrain
     // funcionamento (tanque vazio, corte de temperatura). Desligado por eles, o motor só volta com nova partida.
     bool AllowedBySystems(bool wanted)
     {
+        if (wanted && !_engineOn && StartLock?.Invoke() is { } reason)
+        {
+            if (_lastLock != reason) _log.Msg($"{_busId}: partida travada pelo painel: {reason}");
+            _lastLock = reason;
+            return false;
+        }
+
+        _lastLock = null;
         if (!wanted || Systems is null) return wanted;
         EngineBlock block = _engineOn ? Systems.RunBlock : Systems.StartBlock;
         if (block != _lastBlock && block != EngineBlock.None)

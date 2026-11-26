@@ -262,9 +262,9 @@ internal sealed class ExtraInteraction
     void UpdatePointer()
     {
         Button? hover = null;
-        if (ClicksAllowed() && Camera.main is { } camera
-            && UnityEngine.Physics.Raycast(camera.ScreenPointToRay(Input.mousePosition), out RaycastHit hit, RayLengthM, 1 << ButtonLayer, QueryTriggerInteraction.Collide)
-            && hit.collider != null)
+        if (Camera.main is { } camera
+            && UnityEngine.Physics.Raycast(camera.ScreenPointToRay(PointerPosition()), out RaycastHit hit, RayLengthM, 1 << ButtonLayer, QueryTriggerInteraction.Collide)
+            && hit.collider != null && !Blocked(camera, hit))
             _byCollider.TryGetValue(hit.collider.Pointer, out hover);
 
         if (_held is not null && !Input.GetMouseButton(0))
@@ -288,7 +288,24 @@ internal sealed class ExtraInteraction
         if (hover is not null) Glow(hover, hover.Logic.Check().Allowed ? HoverGlow : BlockedGlow);
     }
 
-    static bool ClicksAllowed() => Avancado.Controles is { } controls && controls.allowMouseClicks;
+    // O jogo só aceita clique na câmera dos botões do painel; o Extra aceita em qualquer câmera. Com o cursor solto o
+    // alvo é o cursor; nas câmeras que olham pelo mouse (cursor preso e escondido) é o centro da tela, com mira.
+    static bool CursorFree => Cursor.visible && Cursor.lockState == CursorLockMode.None;
+
+    // Ponto de tela posto pelas sondas de teste no lugar do mouse (que elas não movem); null no jogo normal.
+    internal static Vector3? PointerOverride { get; set; }
+
+    static Vector3 PointerPosition() => PointerOverride ?? (CursorFree ? Input.mousePosition : new Vector3(Screen.width / 2f, Screen.height / 2f, 0));
+
+    // Algo sólido entre a câmera e o botão (a caixa de colisão do ônibus, vista de fora) impede o clique: não se aperta
+    // o painel através da lataria. De dentro, o raio nasce dentro da caixa e não a atinge.
+    static bool Blocked(Camera camera, RaycastHit button)
+    {
+        Vector3 origin = camera.transform.position;
+        Vector3 direction = button.point - origin;
+        return UnityEngine.Physics.Raycast(origin, direction.normalized, out RaycastHit solid, direction.magnitude, ~(1 << ButtonLayer), QueryTriggerInteraction.Ignore)
+            && solid.distance < button.distance - 0.01f;
+    }
 
     static void Run(ButtonEffect? effect)
     {
@@ -345,7 +362,17 @@ internal sealed class ExtraInteraction
     /// <summary>Dica perto do cursor: nome do botão e, se a trava não deixa, o motivo.</summary>
     public void OnGUI()
     {
-        if (_hover is null || !ClicksAllowed()) return;
+        // Mira no centro quando o mouse olha em volta: só dentro do ônibus e se ele tem botões.
+        if (!CursorFree && _buttons.Count > 0 && PBSLoaderCommonUtils.Partida.Vista.Interna)
+        {
+            float size = _hover is null ? 4 : 8;
+            GUI.color = _hover is null ? new Color(1f, 1f, 1f, 0.55f) : new Color(1f, 0.8f, 0.3f, 0.95f);
+            GUI.DrawTexture(new Rect(Screen.width / 2f - size / 2, Screen.height / 2f - size / 2, size, size), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        if (_hover is null) return;
+        Vector3 pointer = PointerPosition();
         _titleStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = false };
         _detailStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
         _titleStyle.normal.textColor = Color.white;
@@ -358,7 +385,7 @@ internal sealed class ExtraInteraction
 
         float width = Mathf.Max(_titleStyle.CalcSize(new GUIContent(title)).x, detail is null ? 0 : Mathf.Min(320, _detailStyle.CalcSize(new GUIContent(detail)).x)) + 20;
         float detailHeight = detail is null ? 0 : _detailStyle.CalcHeight(new GUIContent(detail), width - 20) + 4;
-        var rect = new Rect(Input.mousePosition.x + 18, Screen.height - Input.mousePosition.y + 18, width, 30 + detailHeight);
+        var rect = new Rect(pointer.x + 18, Screen.height - pointer.y + 18, width, 30 + detailHeight);
         if (rect.xMax > Screen.width) rect.x = Screen.width - rect.width - 4;
         if (rect.yMax > Screen.height) rect.y = Screen.height - rect.height - 4;
 

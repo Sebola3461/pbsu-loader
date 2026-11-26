@@ -16,6 +16,9 @@ namespace PBSLoaderCommonExtra.Interaction;
 /// </summary>
 internal sealed class ExtraInteraction
 {
+    /// <summary>O ônibus atual tem botões no painel: o botão esquerdo é do clique, e a câmera interna gira com o direito.</summary>
+    internal static bool PanelOwnsLeftButton { get; private set; }
+
     // Camada "Ignore Raycast": o raycast dos botões do jogo usa máscara própria e não a vê, e os colisores são
     // gatilhos, então a física do ônibus também não.
     const int ButtonLayer = 2;
@@ -204,6 +207,7 @@ internal sealed class ExtraInteraction
 
         BindClips();
         _bound = true;
+        PanelOwnsLeftButton = _buttons.Count > 0;
         _log.Msg($"painel: {_buttons.Count} botão(ões), {_animations.Count} animação(ões), {_clips.Count} clipe(s)");
         return true;
     }
@@ -409,7 +413,38 @@ internal sealed class ExtraInteraction
         _byCollider.Clear();
         _created.Clear();
         (_hover, _held, _manifest, _bound) = (null, null, null, false);
+        PanelOwnsLeftButton = false;
     }
 
     static Vector3 ToUnity(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+}
+
+/// <summary>
+/// Nas câmeras do motorista e do salão o jogo gira pelo arrasto (o botão esquerdo segurado, no PC), o que brigaria com
+/// o clique nos botões do painel. Com botões do Extra no ônibus, o giro passa para o botão direito segurado e o arrasto
+/// do esquerdo é desfeito. Com a opção do jogo de girar só pelo mouse (sem botão), nada muda.
+/// </summary>
+[HarmonyLib.HarmonyPatch(typeof(Il2Cpp.MouseOrbitCSHARP), "ProcessaGiroCameraIntMobile")]
+internal static class InteriorCameraButtonPatch
+{
+    static void Prefix(Il2Cpp.MouseOrbitCSHARP __instance, ref bool pegarDoMouse, out (float X, float Y, bool Restore) __state)
+    {
+        __state = default;
+        if (!ExtraInteraction.PanelOwnsLeftButton || pegarDoMouse) return;
+        if (Input.GetMouseButton(1))
+        {
+            pegarDoMouse = true;
+            return;
+        }
+
+        __state = (__instance.xAxisInt, __instance.yAxisInt, true);
+    }
+
+    static void Postfix(Il2Cpp.MouseOrbitCSHARP __instance, (float X, float Y, bool Restore) __state)
+    {
+        if (!__state.Restore) return;
+        __instance.xAxisInt = __state.X;
+        __instance.yAxisInt = __state.Y;
+        __instance.transform.localEulerAngles = new Vector3(__state.Y, __state.X, 0);
+    }
 }

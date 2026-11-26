@@ -66,6 +66,33 @@ public static class BuiltInValues
     /// <summary>Temperatura do motor.</summary>
     public const string EngineTemperature = "motor.temperatura_c";
 
+    /// <summary>Ventoinha do radiador ligada.</summary>
+    public const string Fan = "motor.ventoinha";
+
+    /// <summary>Motor acima da temperatura de alarme.</summary>
+    public const string Overheated = "motor.superaquecido";
+
+    /// <summary>Tensão da bateria, em V.</summary>
+    public const string BatteryVoltage = "eletrica.tensao_v";
+
+    /// <summary>Carga da bateria, de 0 a 1.</summary>
+    public const string BatteryCharge = "eletrica.carga";
+
+    /// <summary>Alternador carregando a bateria.</summary>
+    public const string Charging = "eletrica.carregando";
+
+    /// <summary>Nível do tanque, de 0 a 1.</summary>
+    public const string FuelLevel = "combustivel.nivel";
+
+    /// <summary>Combustível no tanque, em litros.</summary>
+    public const string FuelLiters = "combustivel.litros";
+
+    /// <summary>Consumo instantâneo, em L/h.</summary>
+    public const string FuelConsumption = "combustivel.consumo_l_h";
+
+    /// <summary>Tanque na reserva.</summary>
+    public const string FuelReserve = "combustivel.reserva";
+
     /// <summary>Velocidade lida do jogo.</summary>
     public const string GameSpeed = "jogo.velocidade_kmh";
 
@@ -101,5 +128,14 @@ public static class BuiltInValues
     {
         ValueDefinition.Number(Odometer, ValueOrigin.Extra, "km", 0, 0, double.PositiveInfinity, persist: true),
         ValueDefinition.Number(EngineTemperature, ValueOrigin.Extra, "°C", 20, -40, 150, persist: true),
+        ValueDefinition.Flag(Fan, ValueOrigin.Extra),
+        ValueDefinition.Flag(Overheated, ValueOrigin.Extra),
+        ValueDefinition.Number(BatteryVoltage, ValueOrigin.Extra, "V", 0, 0, 40),
+        ValueDefinition.Number(BatteryCharge, ValueOrigin.Extra, "", 1, 0, 1, persist: true),
+        ValueDefinition.Flag(Charging, ValueOrigin.Extra),
+        ValueDefinition.Number(FuelLevel, ValueOrigin.Extra, "", 1, 0, 1, persist: true),
+        ValueDefinition.Number(FuelLiters, ValueOrigin.Extra, "L", 0, 0, double.PositiveInfinity),
+        ValueDefinition.Number(FuelConsumption, ValueOrigin.Extra, "L/h", 0, 0, double.PositiveInfinity),
+        ValueDefinition.Flag(FuelReserve, ValueOrigin.Extra),
     };
 }

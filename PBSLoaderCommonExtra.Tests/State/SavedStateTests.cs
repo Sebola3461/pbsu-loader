@@ -37,7 +37,7 @@ public class SavedStateTests
 
         Assert.Equal(SavedState.CurrentFormat, saved.Format);
         Assert.Equal(Now.ToUnixTimeSeconds(), saved.SavedAtUnixSeconds);
-        Assert.Equal(new[] { "combustivel", "luz.salao", "motor.temperatura_c" }, new SortedSet<string>(saved.Values.Keys));
+        Assert.Equal(new[] { "combustivel", "combustivel.nivel", "eletrica.carga", "luz.salao", "motor.temperatura_c" }, new SortedSet<string>(saved.Values.Keys));
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class SavedStateTests
         Assert.True(stored.TryGetProperty("gravado_em", out _));
         Assert.Equal(RestoreStatus.Restored, result.Status);
         Assert.True(result.CanSave);
-        Assert.Equal(4, result.Restored);
+        Assert.Equal(6, result.Restored);
         Assert.Equal(7200, result.OfflineSeconds);
         Assert.Empty(result.IgnoredNames);
         Assert.Empty(result.InvalidNames);

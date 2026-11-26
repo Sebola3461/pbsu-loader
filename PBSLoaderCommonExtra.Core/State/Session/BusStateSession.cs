@@ -30,6 +30,9 @@ public sealed class BusStateSession
     /// <summary>Valores do ônibus.</summary>
     public StateRegistry Registry { get; }
 
+    /// <summary>Simulação dos valores do Extra que não dependem do <c>fisica.toml</c>.</summary>
+    public BusSimulation Simulation => _simulation;
+
     /// <summary>Como o salvo foi lido.</summary>
     public RestoreResult Restore { get; }
 

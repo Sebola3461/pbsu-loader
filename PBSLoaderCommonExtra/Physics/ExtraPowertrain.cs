@@ -6,6 +6,7 @@ using MelonLoader;
 using PBSLoaderCommonExtra.Core.Diagnostics;
 using PBSLoaderCommonExtra.Core.Physics;
 using PBSLoaderCommonExtra.Core.Physics.Powertrain;
+using PBSLoaderCommonExtra.Core.Physics.Systems;
 using PBSLoaderCommonExtra.Core.Rendering;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Veiculos;
@@ -37,6 +38,7 @@ internal sealed class ExtraPowertrain
     double _vppFinalDrive;
     PowertrainOutput _last;
     bool _engineOn;
+    EngineBlock _lastBlock;
 
     public ExtraPowertrain(MelonLogger.Instance log)
     {
@@ -54,6 +56,9 @@ internal sealed class ExtraPowertrain
     /// <summary>O <c>fisica.toml</c> do ônibus atual, ou null (ônibus do jogo, sem arquivo ou com erro).</summary>
     public PhysicsManifest? Physics => _physics;
 
+    /// <summary>Arrefecimento, bateria e combustível do ônibus Extra atual, ou null fora dele.</summary>
+    public SystemsSimulation? Systems { get; private set; }
+
     /// <summary>Id do pacote do ônibus atual quando ele tem <c>fisica.toml</c> válido.</summary>
     public string? BusId => _busId;
 
@@ -68,6 +73,8 @@ internal sealed class ExtraPowertrain
         _wireFailed = false;
         _engineOn = false;
         _last = default;
+        _lastBlock = EngineBlock.None;
+        Systems = null;
         if (!Veiculo.Existe || ExtraShaders.ExtraBusId(Veiculo.Pasta) is not { } busId) return;
 
         string packageDirectory = Path.GetDirectoryName(Veiculo.Pasta.TrimEnd('/', '\\'))!;
@@ -78,6 +85,7 @@ internal sealed class ExtraPowertrain
         _physics = read.Manifest;
         _busId = busId;
         _simulation = new PowertrainSimulation(read.Manifest);
+        Systems = new SystemsSimulation(read.Manifest.Cooling, read.Manifest.Electrical, read.Manifest.Fuel, read.Manifest.Engine.IdleRpm);
         _engineOn = Veiculo.Motor.Ligado;
         if (_engineOn) _simulation.SetEngineRpm(read.Manifest.Engine.IdleRpm);
         _log.Msg($"{busId}: trem de força do Extra ({read.Manifest.Gearbox.Type}, {read.Manifest.Gearbox.Ratios.Count} marchas)");
@@ -181,13 +189,15 @@ internal sealed class ExtraPowertrain
         double vppShaft = output is { I: > 0f } ? output.L / output.I : 0;
         double speedMs = Veiculo.VelocidadeSinalKmh / 3.6;
 
-        _engineOn = VppBridge.EngineOn(_engineOn, input[InputData.Key], _last.Stalled);
+        int key = input[InputData.Key];
+        _engineOn = AllowedBySystems(VppBridge.EngineOn(_engineOn, key, _last.Stalled));
+        double throttle = VppBridge.Pedal(input[InputData.Throttle]) * (Systems?.ThrottleFactor ?? 1);
         double inertia = VppBridge.EffectiveVppInertia(output?.I ?? 0, Veiculo.Massa, DrivenWheelRadius(vpp), _vppFinalDrive, vppShaft, speedMs);
         var step = new PowertrainInput(
             Time.fixedDeltaTime,
             VppBridge.ModelShaft(vppShaft, _physics.FinalDriveRatio, _vppFinalDrive),
             Veiculo.VelocidadeSinalKmh,
-            VppBridge.Pedal(input[InputData.Throttle]),
+            throttle,
             _engineOn,
             VppBridge.SelectorFromVpp(input[InputData.AutomaticGear]),
             input[InputData.ManualGear],
@@ -197,7 +207,28 @@ internal sealed class ExtraPowertrain
         _last = _simulation.Step(step);
         _drive.motorInput = (float)VppBridge.VppTorque(_last.DriveTorqueNm, _physics.FinalDriveRatio, _vppFinalDrive);
         _drive.maxRpm = (float)VppBridge.VppMaxRpm(_last.MaxShaftRadPerSec, _physics.FinalDriveRatio, _vppFinalDrive);
+        Systems?.Step(new SystemsInput(Time.fixedDeltaTime, _engineOn && !_last.Stalled, _last.EngineRpm, _last.EngineTorqueNm,
+            _last.EngineLoad, throttle, Veiculo.VelocidadeKmh, key >= 0, key > 0 && !_engineOn));
     }
+
+    // Os sistemas não ligam o motor, só impedem: a partida (sem combustível, quente demais, bateria fraca) e o
+    // funcionamento (tanque vazio, corte de temperatura). Desligado por eles, o motor só volta com nova partida.
+    bool AllowedBySystems(bool wanted)
+    {
+        if (!wanted || Systems is null) return wanted;
+        EngineBlock block = _engineOn ? Systems.RunBlock : Systems.StartBlock;
+        if (block != _lastBlock && block != EngineBlock.None)
+            _log.Msg($"{_busId}: {(_engineOn ? "o motor parou" : "o motor não pegou")}: {BlockText(block)}");
+        _lastBlock = block;
+        return block == EngineBlock.None;
+    }
+
+    static string BlockText(EngineBlock block) => block switch
+    {
+        EngineBlock.NoFuel => "sem combustível",
+        EngineBlock.Overheated => "temperatura no corte",
+        _ => "bateria sem carga para a partida",
+    };
 
     // O jogo deriva "motor ligado" (HUD, som, painel) do EngineWorking do canal do veículo, que antes vinha do motor do
     // VPP; agora é o motor do Extra que diz se está funcionando. Vai em todas as partes do articulado, porque o jogo e a

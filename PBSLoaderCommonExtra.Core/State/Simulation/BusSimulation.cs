@@ -32,11 +32,17 @@ public sealed class BusSimulation
         _engineTemperature = Require(registry, BuiltInValues.EngineTemperature);
     }
 
+    /// <summary>
+    /// A temperatura do motor sai deste modelo simples; desligado quando o arrefecimento do <c>fisica.toml</c> assume.
+    /// </summary>
+    public bool SimulatesEngineTemperature { get; set; } = true;
+
     /// <summary>Passo de jogo: chamar a cada quadro com o tempo do quadro, depois de copiar os valores do jogo.</summary>
     public void Step(double deltaSeconds)
     {
         double step = Math.Min(deltaSeconds, MaxStepSeconds);
         _registry.Set(_odometer, OdometerModel.Advance(_registry.Get(_odometer), _registry.Get(_speed), step));
+        if (!SimulatesEngineTemperature) return;
         _registry.Set(_engineTemperature, _temperature.Advance(_registry.Get(_engineTemperature), _registry.GetFlag(_engine),
             _registry.Get(_throttle), step));
     }

@@ -74,6 +74,10 @@ public sealed record BrakesSection(double? MaxTorqueNm, double? ParkingTorqueNm)
 /// <param name="Brakes">Ajustes de freio, se houver.</param>
 /// <param name="Suspension">Suspensão, se houver; sem ela fica a do jogo.</param>
 /// <param name="Articulation">Ajustes das juntas do articulado, se houver.</param>
+/// <param name="Cooling">Arrefecimento, se houver; sem ele a temperatura segue o modelo simples do estado.</param>
+/// <param name="Electrical">Bateria e alternador, se houver.</param>
+/// <param name="Fuel">Tanque e consumo, se houver.</param>
 public sealed record PhysicsManifest(int Format, EngineSection Engine, GearboxSection Gearbox, ConverterSection? Converter,
     ClutchSection? Clutch, RetarderSection? Retarder, double FinalDriveRatio, BrakesSection? Brakes,
-    Suspension.SuspensionSection? Suspension = null, Suspension.ArticulationSection? Articulation = null);
+    Suspension.SuspensionSection? Suspension = null, Suspension.ArticulationSection? Articulation = null,
+    Systems.CoolingSection? Cooling = null, Systems.ElectricalSection? Electrical = null, Systems.FuelSection? Fuel = null);

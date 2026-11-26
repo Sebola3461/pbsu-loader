@@ -190,7 +190,8 @@ internal sealed class ExtraPowertrain
         double speedMs = Veiculo.VelocidadeSinalKmh / 3.6;
 
         int key = input[InputData.Key];
-        _engineOn = AllowedBySystems(VppBridge.EngineOn(_engineOn, key, _last.Stalled));
+        // Sem elétrica a válvula de combustível do diesel fecha; o jogo não leva a chave a desligado nesse caso.
+        _engineOn = AllowedBySystems(VppBridge.EngineOn(_engineOn, key, _last.Stalled)) && Veiculo.EletricaLigada;
         double throttle = VppBridge.Pedal(input[InputData.Throttle]) * (Systems?.ThrottleFactor ?? 1);
         double inertia = VppBridge.EffectiveVppInertia(output?.I ?? 0, Veiculo.Massa, DrivenWheelRadius(vpp), _vppFinalDrive, vppShaft, speedMs);
         var step = new PowertrainInput(

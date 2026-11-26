@@ -88,6 +88,11 @@ public static class ModelConverter
         if (manifest.Seats is { } seats)
             renames.AddRange(FindSeats(document, seats.Prefix, renames, manifest.Model.File, diagnostics));
 
+        // Botões e animações ficam com o nome do criador (o mod os acha por ele); só precisam existir e ser únicos.
+        foreach (string node in (manifest.Buttons ?? Array.Empty<Interaction.ButtonSection>()).Select(b => b.Node)
+                     .Concat((manifest.Animations ?? Array.Empty<Interaction.AnimationSection>()).Select(a => a.Node)))
+            FindSingle(document, node, manifest.Model.File, diagnostics);
+
         CheckStrayMarkers(document, renames, manifest.Model.File, diagnostics);
         return renames;
     }

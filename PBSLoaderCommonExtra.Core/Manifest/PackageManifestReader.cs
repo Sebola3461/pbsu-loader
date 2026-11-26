@@ -56,7 +56,11 @@ public static class PackageManifestReader
     const string StateArrayName = "estado";
     const string ParameterArrayName = "parametro";
     const string PartsArrayName = "parte";
-    static readonly string[] ArrayNames = { DoorsArrayName, StateArrayName, ParameterArrayName, PartsArrayName };
+    static readonly string[] ArrayNames =
+    {
+        DoorsArrayName, StateArrayName, ParameterArrayName, PartsArrayName,
+        Interaction.InteractionSectionsReader.ButtonArrayName, Interaction.InteractionSectionsReader.AnimationArrayName,
+    };
     static readonly Regex ValueNamePattern = new(@"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$", RegexOptions.CultureInvariant);
 
     /// <summary>Lê o <c>pacote.toml</c> de <paramref name="packageDirectory"/>.</summary>
@@ -105,13 +109,18 @@ public static class PackageManifestReader
         List<PartSection> parts = ReadParts(document, chassis, diagnostics);
         List<ValueDefinition> values = ValueSectionsReader.Read(document, StateArrayName, ParameterArrayName, ValueNamePattern, diagnostics);
 
+        var (buttons, animations) = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)
+            ? (new List<Interaction.ButtonSection>(), new List<Interaction.AnimationSection>())
+            : Interaction.InteractionSectionsReader.Read(document, values, FileName, diagnostics);
+
         CheckDuplicateNodes(wheels, steering, doors, seats, parts, diagnostics);
+        CheckInteractionNodes(buttons, animations, wheels, steering, doors, seats, parts, diagnostics);
 
         bool hasErrors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         if (hasErrors || model is null || chassis is null || wheels is null)
             return new ManifestReadResult(null, diagnostics);
 
-        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values, parts);
+        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values, parts, buttons, animations);
         return new ManifestReadResult(manifest, diagnostics);
     }
 
@@ -269,6 +278,29 @@ public static class PackageManifestReader
                 sections.FirstOrDefault()?.Line ?? 0, sections.FirstOrDefault()?.Column ?? 0,
                 $"O chassi \"{ChassisTypes.First(t => t.Value == chassis.Type).Key}\" precisa de {expected} [[parte]] (uma por parte depois da frente); há {sections.Count}."));
         return parts;
+    }
+
+    // Um nó só pode ser um botão ou uma animação, e nunca uma peça que o jogo já move (roda, volante, porta, junta).
+    static void CheckInteractionNodes(List<Interaction.ButtonSection> buttons, List<Interaction.AnimationSection> animations,
+        WheelsSection? wheels, SteeringWheelSection? steering, List<DoorSection> doors, SeatsSection? seats, List<PartSection> parts,
+        ICollection<PackageDiagnostic> diagnostics)
+    {
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        if (wheels is not null) taken.UnionWith(new[] { wheels.FrontLeft, wheels.FrontRight, wheels.RearLeft, wheels.RearRight });
+        if (steering is not null) taken.Add(steering.Node);
+        taken.UnionWith(doors.SelectMany(d => d.Leaves));
+        taken.UnionWith(parts.SelectMany(p => new[] { p.LeftWheel, p.RightWheel, p.Joint }));
+
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string node in buttons.Select(b => b.Node).Concat(animations.Select(a => a.Node)))
+        {
+            if (taken.Contains(node))
+                diagnostics.Add(NodeError($"O nó \"{node}\" já é uma peça do ônibus (roda, volante, porta ou junta); botão e animação precisam de nó próprio."));
+            else if (!used.Add(node))
+                diagnostics.Add(NodeError($"O nó \"{node}\" aparece em mais de um [[botao]]/[[animar]]."));
+            else if (seats is not null && node.StartsWith(seats.Prefix, StringComparison.Ordinal))
+                diagnostics.Add(NodeError($"O nó \"{node}\" começa com o prefixo dos bancos (\"{seats.Prefix}\") e viraria banco também."));
+        }
     }
 
     static void CheckDuplicateNodes(WheelsSection? wheels, SteeringWheelSection? steering, List<DoorSection> doors,

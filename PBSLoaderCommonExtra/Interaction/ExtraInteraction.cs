@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using MelonLoader;
+using PBSLoaderCommonExtra.Core.Interaction;
+using PBSLoaderCommonExtra.Core.Manifest;
+using PBSLoaderCommonExtra.State;
+using PBSLoaderCommonUtils;
+using PBSLoaderCommonUtils.Veiculos;
+using UnityEngine;
+
+namespace PBSLoaderCommonExtra.Interaction;
+
+/// <summary>
+/// Botões e animações do painel de um ônibus Extra: clique com a mesma regra do jogo (<c>allowMouseClicks</c> e
+/// botão esquerdo), destaque, dica com a trava, botão que afunda e nós que seguem o estado.
+/// </summary>
+internal sealed class ExtraInteraction
+{
+    // Camada "Ignore Raycast": o raycast dos botões do jogo usa máscara própria e não a vê, e os colisores são
+    // gatilhos, então a física do ônibus também não.
+    const int ButtonLayer = 2;
+    const float RayLengthM = 8f;
+    const float RetrySeconds = 1f;
+    const float GiveUpSeconds = 20f;
+    static readonly int EmissiveId = Shader.PropertyToID("_emissiveFactor");
+    static readonly Color HoverGlow = new(0.16f, 0.3f, 0.55f, 1f);
+    static readonly Color BlockedGlow = new(0.55f, 0.14f, 0.08f, 1f);
+
+    sealed class Button
+    {
+        public ButtonLogic Logic = null!;
+        public Transform Node = null!;
+        public Vector3 BasePosition;
+        public Vector3 Travel;
+        public Renderer[] Renderers = Array.Empty<Renderer>();
+    }
+
+    sealed class Animated
+    {
+        public AnimationLogic Logic = null!;
+        public Transform Node = null!;
+        public Vector3 BasePosition;
+        public Quaternion BaseRotation;
+        public Vector3 Axis;
+        public Renderer[] Renderers = Array.Empty<Renderer>();
+    }
+
+    readonly MelonLogger.Instance _log;
+    readonly ExtraBusState _state;
+    readonly List<Button> _buttons = new();
+    readonly List<Animated> _animations = new();
+    readonly Dictionary<IntPtr, Button> _byCollider = new();
+    readonly List<GameObject> _created = new();
+    MaterialPropertyBlock? _block;
+    PackageManifest? _manifest;
+    bool _bound;
+    float _since, _nextTry;
+    Button? _hover, _held;
+    bool _blockedFlash;
+    float _blockedUntil;
+    GUIStyle? _titleStyle, _detailStyle;
+
+    public ExtraInteraction(MelonLogger.Instance log, ExtraBusState state)
+    {
+        _log = log;
+        _state = state;
+    }
+
+    public void OnVehicleChanged()
+    {
+        Clear();
+        _since = Time.unscaledTime;
+        _nextTry = 0;
+    }
+
+    public void Tick()
+    {
+        if (_state.Session is null || _state.Manifest is not { } manifest)
+        {
+            if (_bound || _manifest is not null) Clear();
+            return;
+        }
+
+        if (!ReferenceEquals(manifest, _manifest)) { Clear(); _manifest = manifest; _since = Time.unscaledTime; }
+        if (!_bound && !TryBind()) return;
+
+        float dt = Time.deltaTime;
+        UpdatePointer();
+        foreach (Button button in _buttons)
+            if (button.Node != null) button.Node.localPosition = button.BasePosition + button.Travel * (float)button.Logic.Step(dt);
+        foreach (Animated animated in _animations) Apply(animated, animated.Logic.Step(dt));
+    }
+
+    // Os nós do modelo só existem depois que o jogo carrega o GLB; tenta a cada segundo até desistir.
+    bool TryBind()
+    {
+        if (_manifest is null || Time.unscaledTime < _nextTry || Time.unscaledTime - _since > GiveUpSeconds || Veiculo.Raiz == null) return false;
+        _nextTry = Time.unscaledTime + RetrySeconds;
+        int expected = (_manifest.Buttons?.Count ?? 0) + (_manifest.Animations?.Count ?? 0);
+        if (expected == 0) { _bound = true; return true; }
+
+        Dictionary<string, Transform> nodes = IndexNodes(Veiculo.Raiz);
+        int found = 0;
+        foreach (ButtonSection section in _manifest.Buttons ?? Array.Empty<ButtonSection>())
+            if (nodes.ContainsKey(Key(section.Node))) found++;
+        foreach (AnimationSection section in _manifest.Animations ?? Array.Empty<AnimationSection>())
+            if (nodes.ContainsKey(Key(section.Node))) found++;
+        if (found < expected && Time.unscaledTime - _since < GiveUpSeconds - RetrySeconds) return false;
+
+        var registry = _state.Session!.Registry;
+        foreach (ButtonSection section in _manifest.Buttons ?? Array.Empty<ButtonSection>())
+        {
+            if (!nodes.TryGetValue(Key(section.Node), out Transform? node)) { _log.Warning($"botão \"{section.Node}\": nó não está no modelo"); continue; }
+            var button = new Button
+            {
+                Logic = new ButtonLogic(section, registry),
+                Node = node!,
+                BasePosition = node.localPosition,
+                Travel = ToUnity(BlenderAxes.ToUnity(section.TravelAxis)) * (float)(section.TravelMm / 1000),
+                Renderers = node.GetComponentsInChildren<Renderer>(true),
+            };
+            _buttons.Add(button);
+            AddCollider(button);
+        }
+
+        foreach (AnimationSection section in _manifest.Animations ?? Array.Empty<AnimationSection>())
+        {
+            if (!nodes.TryGetValue(Key(section.Node), out Transform? node)) { _log.Warning($"animação \"{section.Node}\": nó não está no modelo"); continue; }
+            _animations.Add(new Animated
+            {
+                Logic = new AnimationLogic(section, registry),
+                Node = node!,
+                BasePosition = node.localPosition,
+                BaseRotation = node.localRotation,
+                Axis = ToUnity(BlenderAxes.ToUnity(section.Axis)),
+                Renderers = node.GetComponentsInChildren<Renderer>(true),
+            });
+        }
+
+        _bound = true;
+        _log.Msg($"painel: {_buttons.Count} botão(ões), {_animations.Count} animação(ões)");
+        return true;
+    }
+
+    // O carregador do jogo troca "." por "_" nos nomes dos nós, e o conversor acrescenta "_tN_" aos nós das partes do
+    // articulado. A busca compara o nome do criador com essas duas trocas desfeitas.
+    static string Key(string name) => name.Replace('.', '_');
+
+    static Dictionary<string, Transform> IndexNodes(Transform root)
+    {
+        var nodes = new Dictionary<string, Transform>(StringComparer.Ordinal);
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            string name = t.name;
+            int part = name.LastIndexOf("_t", StringComparison.Ordinal);
+            if (part > 0 && name.EndsWith("_", StringComparison.Ordinal) && name.Length - part <= 5) name = name.Substring(0, part);
+            nodes.TryAdd(Key(name), t);
+        }
+
+        return nodes;
+    }
+
+    void AddCollider(Button button)
+    {
+        var holder = new GameObject("ExtraBotao") { layer = ButtonLayer };
+        holder.transform.SetParent(button.Node, false);
+        var box = holder.AddComponent<BoxCollider>();
+        box.isTrigger = true;
+        Bounds bounds = LocalBounds(button.Node);
+        box.center = bounds.center;
+        box.size = Vector3.Max(bounds.size, Vector3.one * 0.01f);
+        _created.Add(holder);
+        _byCollider[box.Pointer] = button;
+    }
+
+    static Bounds LocalBounds(Transform node)
+    {
+        bool any = false;
+        var bounds = new Bounds();
+        foreach (MeshFilter filter in node.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (filter.sharedMesh == null) continue;
+            Bounds mesh = filter.sharedMesh.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = mesh.center + Vector3.Scale(mesh.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                Vector3 local = node.InverseTransformPoint(filter.transform.TransformPoint(corner));
+                if (!any) { bounds = new Bounds(local, Vector3.zero); any = true; }
+                else bounds.Encapsulate(local);
+            }
+        }
+
+        return bounds;
+    }
+
+    void UpdatePointer()
+    {
+        Button? hover = null;
+        if (ClicksAllowed() && Camera.main is { } camera
+            && UnityEngine.Physics.Raycast(camera.ScreenPointToRay(Input.mousePosition), out RaycastHit hit, RayLengthM, 1 << ButtonLayer, QueryTriggerInteraction.Collide)
+            && hit.collider != null)
+            _byCollider.TryGetValue(hit.collider.Pointer, out hover);
+
+        if (_held is not null && !Input.GetMouseButton(0))
+        {
+            Run(_held.Logic.Release());
+            _held = null;
+        }
+
+        if (hover is not null && Input.GetMouseButtonDown(0))
+        {
+            ButtonEffect? effect = hover.Logic.Press();
+            if (!hover.Logic.Check().Allowed) { _blockedFlash = true; _blockedUntil = Time.unscaledTime + 1.5f; }
+            if (hover.Logic.Held) _held = hover;
+            Run(effect);
+        }
+
+        if (!ReferenceEquals(hover, _hover)) { Glow(_hover, null); _blockedFlash = false; }
+        _hover = hover;
+        if (hover is not null) Glow(hover, hover.Logic.Check().Allowed ? HoverGlow : BlockedGlow);
+    }
+
+    static bool ClicksAllowed() => Avancado.Controles is { } controls && controls.allowMouseClicks;
+
+    static void Run(ButtonEffect? effect)
+    {
+        if (effect is not { } e) return;
+        switch (e.Action)
+        {
+            case GameAction.Start:
+                Il2Cpp.BotaoLigaMotor.botaoLigaMotorTahApertado = e.Active;
+                break;
+            case GameAction.Electrics:
+                Comandos.Eletrica(!Veiculo.EletricaLigada);
+                break;
+            case GameAction.ParkingBrake:
+                Comandos.FreioDeMao();
+                break;
+        }
+    }
+
+    void Glow(Button? button, Color? color)
+    {
+        if (button is null) return;
+        _block ??= new MaterialPropertyBlock();
+        foreach (Renderer renderer in button.Renderers)
+        {
+            if (renderer == null) continue;
+            if (color is { } c)
+            {
+                renderer.GetPropertyBlock(_block);
+                _block.SetColor(EmissiveId, c);
+                renderer.SetPropertyBlock(_block);
+            }
+            else renderer.SetPropertyBlock(null);
+        }
+    }
+
+    static void Apply(Animated animated, double output)
+    {
+        if (animated.Node == null) return;
+        switch (animated.Logic.Section.Kind)
+        {
+            case AnimationKind.Rotate:
+                animated.Node.localRotation = animated.BaseRotation * Quaternion.AngleAxis((float)(output * BlenderAxes.RotationSign), animated.Axis);
+                break;
+            case AnimationKind.Move:
+                animated.Node.localPosition = animated.BasePosition + animated.Axis * (float)(output / 1000);
+                break;
+            default:
+                foreach (Renderer renderer in animated.Renderers)
+                    if (renderer != null) renderer.enabled = output != 0;
+                break;
+        }
+    }
+
+    /// <summary>Dica perto do cursor: nome do botão e, se a trava não deixa, o motivo.</summary>
+    public void OnGUI()
+    {
+        if (_hover is null || !ClicksAllowed()) return;
+        _titleStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = false };
+        _detailStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
+        _titleStyle.normal.textColor = Color.white;
+
+        ButtonCheck check = _hover.Logic.Check();
+        bool flash = _blockedFlash && Time.unscaledTime < _blockedUntil;
+        string title = _hover.Logic.Section.Title + (_hover.Logic.Section.State is null ? "" : _hover.Logic.On ? "  (ligado)" : "  (desligado)");
+        string? detail = check.Allowed ? null : check.Reason;
+        _detailStyle.normal.textColor = flash ? new Color(1f, 0.55f, 0.45f) : new Color(1f, 0.8f, 0.55f);
+
+        float width = Mathf.Max(_titleStyle.CalcSize(new GUIContent(title)).x, detail is null ? 0 : Mathf.Min(320, _detailStyle.CalcSize(new GUIContent(detail)).x)) + 20;
+        float detailHeight = detail is null ? 0 : _detailStyle.CalcHeight(new GUIContent(detail), width - 20) + 4;
+        var rect = new Rect(Input.mousePosition.x + 18, Screen.height - Input.mousePosition.y + 18, width, 30 + detailHeight);
+        if (rect.xMax > Screen.width) rect.x = Screen.width - rect.width - 4;
+        if (rect.yMax > Screen.height) rect.y = Screen.height - rect.height - 4;
+
+        GUI.color = new Color(0.07f, 0.08f, 0.1f, 0.92f);
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        GUI.Label(new Rect(rect.x + 10, rect.y + 6, rect.width - 20, 22), title, _titleStyle);
+        if (detail is not null) GUI.Label(new Rect(rect.x + 10, rect.y + 28, rect.width - 20, detailHeight), detail, _detailStyle);
+    }
+
+    void Clear()
+    {
+        Glow(_hover, null);
+        if (_held is not null) Run(_held.Logic.Release());
+        foreach (Button button in _buttons) if (button.Node != null) button.Node.localPosition = button.BasePosition;
+        foreach (GameObject created in _created) if (created != null) UnityEngine.Object.Destroy(created);
+        _buttons.Clear();
+        _animations.Clear();
+        _byCollider.Clear();
+        _created.Clear();
+        (_hover, _held, _manifest, _bound) = (null, null, null, false);
+    }
+
+    static Vector3 ToUnity(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+}

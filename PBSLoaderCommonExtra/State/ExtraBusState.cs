@@ -44,12 +44,16 @@ internal sealed class ExtraBusState
     /// <summary>Sessão do ônibus atual, ou null.</summary>
     public BusStateSession? Session => _session;
 
+    /// <summary>O <c>pacote.toml</c> do ônibus Extra atual, enquanto há sessão de estado.</summary>
+    public PackageManifest? Manifest { get; private set; }
+
     Gaveta Store => Salvos.Global(_modName);
 
     public void OnVehicleChanged()
     {
         Save();
         _session = null;
+        Manifest = null;
         _gameValues = null;
         _saveKey = null;
         BusId = Veiculo.Existe ? ExtraShaders.ExtraBusId(Veiculo.Pasta) : null;
@@ -82,6 +86,7 @@ internal sealed class ExtraBusState
             BusStateSession session = BusStateSession.Start(manifest.Manifest!.Values, Store.Ler<JsonElement>(saveKey), DateTimeOffset.UtcNow);
             var gameValues = new GameValueBinding(session.Registry, GameReaders());
             (_session, _gameValues, _saveKey) = (session, gameValues, saveKey);
+            Manifest = manifest.Manifest;
         }
         catch (ArgumentException e)
         {

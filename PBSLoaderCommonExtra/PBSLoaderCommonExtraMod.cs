@@ -37,6 +37,7 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
     ExtraPowertrain? _powertrain;
     ExtraSuspension? _suspension;
     ExtraSystemsState? _systemsState;
+    Interaction.ExtraInteraction? _interaction;
 
     /// <inheritdoc />
     public override void OnInitializeMelon()
@@ -48,6 +49,7 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         _powertrain = new ExtraPowertrain(LoggerInstance);
         _suspension = new ExtraSuspension(ModName, LoggerInstance, _powertrain);
         _systemsState = new ExtraSystemsState(_busState, _powertrain);
+        _interaction = new Interaction.ExtraInteraction(LoggerInstance, _busState);
         Sdk.VeiculoTrocou += _busRenderer.OnVehicleChanged;
         Sdk.VeiculoTrocou += _busState.OnVehicleChanged;
         Sdk.VeiculoTrocou += _powertrain.OnVehicleChanged;
@@ -57,6 +59,8 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         Sdk.Quadro += _powertrain.Tick;
         Sdk.Quadro += _suspension.Tick;
         Sdk.Quadro += _systemsState.Tick;
+        Sdk.VeiculoTrocou += _interaction.OnVehicleChanged;
+        Sdk.Quadro += _interaction.Tick;
     }
 
     /// <inheritdoc />
@@ -68,6 +72,8 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
     // A Utils escreve as gavetas pendentes ao fechar, mas só o que já foi gravado nelas; o estado desde a última
     // gravação periódica entra aqui.
     /// <inheritdoc />
+    public override void OnGUI() => _interaction?.OnGUI();
+
     public override void OnApplicationQuit()
     {
         _busState?.Save();

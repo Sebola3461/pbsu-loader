@@ -198,36 +198,43 @@ public sealed class WheelSuspension
 /// </summary>
 public static class SuspensionValves
 {
+    /// <summary>Grupo das rodas que têm válvula própria.</summary>
+    public const int OwnValve = -1;
+
     /// <summary>Erro de cada roda, na ordem da entrada.</summary>
-    /// <param name="wheels">Preparo, deslocamento pedido, se está na válvula compartilhada, fixação atual e curso.</param>
-    public static double[] Errors(IReadOnlyList<(WheelPrepared Prepared, double OffsetM, bool SharedValve, double Anchor, double TravelM)> wheels)
+    /// <param name="wheels">
+    /// Preparo, deslocamento pedido, grupo da válvula (<see cref="OwnValve"/> para válvula própria; rodas com o mesmo
+    /// grupo dividem uma válvula), fixação atual e curso.
+    /// </param>
+    public static double[] Errors(IReadOnlyList<(WheelPrepared Prepared, double OffsetM, int ValveGroup, double Anchor, double TravelM)> wheels)
     {
-        double deficitSum = 0, anchorSum = 0;
-        int count = 0;
+        var groups = new Dictionary<int, (double Deficit, double Anchor, int Count)>();
         foreach (var wheel in wheels)
         {
-            if (!InShared(wheel.Prepared, wheel.OffsetM, wheel.SharedValve)) continue;
-            deficitSum += wheel.Prepared.DeficitM;
-            anchorSum += wheel.Anchor;
-            count++;
+            if (!InShared(wheel.Prepared, wheel.OffsetM, wheel.ValveGroup)) continue;
+            groups.TryGetValue(wheel.ValveGroup, out var sum);
+            groups[wheel.ValveGroup] = (sum.Deficit + wheel.Prepared.DeficitM, sum.Anchor + wheel.Anchor, sum.Count + 1);
         }
 
-        double common = count > 0 ? deficitSum / count : 0;
-        double meanAnchor = count > 0 ? anchorSum / count : 0;
         var errors = new double[wheels.Count];
         for (int i = 0; i < wheels.Count; i++)
         {
             var wheel = wheels[i];
-            errors[i] = InShared(wheel.Prepared, wheel.OffsetM, wheel.SharedValve)
-                ? common + (meanAnchor - wheel.Anchor) * wheel.TravelM
-                : wheel.Prepared.DeficitM + wheel.OffsetM;
+            if (!InShared(wheel.Prepared, wheel.OffsetM, wheel.ValveGroup))
+            {
+                errors[i] = wheel.Prepared.DeficitM + wheel.OffsetM;
+                continue;
+            }
+
+            var (deficit, anchor, count) = groups[wheel.ValveGroup];
+            errors[i] = deficit / count + (anchor / count - wheel.Anchor) * wheel.TravelM;
         }
 
         return errors;
     }
 
-    static bool InShared(in WheelPrepared prepared, double offset, bool shared) =>
-        shared && prepared.Active && offset == 0 && !prepared.Transitioning;
+    static bool InShared(in WheelPrepared prepared, double offset, int group) =>
+        group != OwnValve && prepared.Active && offset == 0 && !prepared.Transitioning;
 }
 
 /// <summary>Pedidos do motorista para a suspensão a ar, com as travas por velocidade.</summary>

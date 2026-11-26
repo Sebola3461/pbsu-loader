@@ -42,7 +42,7 @@ internal sealed class ExtraSuspension
     readonly ExtraPowertrain _powertrain;
     readonly Dictionary<IntPtr, Wheel> _wheels = new();
     readonly List<Wheel> _stepWheels = new();
-    readonly List<(WheelPrepared, double, bool, double, double)> _valves = new();
+    readonly List<(WheelPrepared, double, int, double, double)> _valves = new();
     readonly Dictionary<int, (double Sum, int Count)> _axleLoads = new();
     SuspensionControl _control = new(null);
     SuspensionSection? _section;
@@ -147,7 +147,7 @@ internal sealed class ExtraSuspension
         foreach (Wheel wheel in _stepWheels)
         {
             if (_axleLoads.TryGetValue(wheel.Axle, out var load)) wheel.Input = wheel.Input with { LoadN = load.Sum / load.Count };
-            _valves.Add((wheel.Model.Prepare(dt, wheel.Input), _control.OffsetFor(wheel.Model), main && wheel.Axle == 0, wheel.Input.Anchor, wheel.Input.TravelM));
+            _valves.Add((wheel.Model.Prepare(dt, wheel.Input), _control.OffsetFor(wheel.Model), ValveGroup(wheel, main), wheel.Input.Anchor, wheel.Input.TravelM));
         }
 
         double[] errors = SuspensionValves.Errors(_valves);
@@ -165,6 +165,12 @@ internal sealed class ExtraSuspension
 
         if (air > 0 && Ar.Simulando) Ar.Gastar(AirSource, (float)air);
     }
+
+    // Nivelamento em três pontos na frente (válvula central no eixo dianteiro, uma por lado atrás) e uma válvula central
+    // por eixo nas partes de trás: a rolagem delas já vem da junta, e válvulas por lado ali brigam com a frente,
+    // torcem o ônibus e tiram carga da roda de tração interna na curva.
+    static int ValveGroup(Wheel wheel, bool main) =>
+        !main ? wheel.Axle : wheel.Axle == 0 ? 0 : SuspensionValves.OwnValve;
 
     Wheel WheelFor(VPVehicleController vpp, VPWheelCollider collider, bool main)
     {

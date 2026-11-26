@@ -31,6 +31,22 @@ public static class GameNodeNames
     public static string DoorLeaf(VehicleSide side, int door, int leaf) =>
         string.Create(CultureInfo.InvariantCulture, $"_{(side == VehicleSide.Right ? 'r' : 'l')}door_{door}x{leaf}_");
 
+    static readonly Regex ExtraWheelPattern = new(@"^_wheel_r[lr]\d_$", RegexOptions.CultureInvariant);
+    static readonly Regex PartSuffixPattern = new(@"_t\d_", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Roda de um eixo além dos dois da frente: o jogo liga <c>_wheel_rlN_</c> à roda N+1 do <c>rodas.txt</c>
+    /// (<c>MEPControlesBus</c>), então o eixo da parte 1 do articulado, roda 3, é <c>_wheel_rl2_</c>.
+    /// </summary>
+    public static string ExtraWheel(VehicleSide side, int wheelNumber) =>
+        string.Create(CultureInfo.InvariantCulture, $"_wheel_r{(side == VehicleSide.Right ? 'r' : 'l')}{wheelNumber - 1}_");
+
+    /// <summary>
+    /// Marca de parte do articulado: o jogo move todo nó cujo nome contém <c>_t1_</c> para a segunda parte e
+    /// <c>_t2_</c> para a terceira (<c>MEPControlesBus.ConfiguraBusaoTemp</c>).
+    /// </summary>
+    public static string PartSuffix(int part) => string.Create(CultureInfo.InvariantCulture, $"_t{part}_");
+
     /// <summary>Banco número <paramref name="index"/> (a partir de 1).</summary>
     public static string Seat(int index) => string.Create(CultureInfo.InvariantCulture, $"{SeatPrefix}.{index:000}");
 
@@ -38,10 +54,10 @@ public static class GameNodeNames
     public static bool IsSeat(string name) => name.StartsWith(SeatPrefix, StringComparison.Ordinal);
 
     /// <summary>
-    /// O nome é uma marca que o Extra gera (roda, volante, porta ou banco). Num nó que o <c>pacote.toml</c> não
+    /// O nome é uma marca que o Extra gera (roda, volante, porta, banco ou parte). Num nó que o <c>pacote.toml</c> não
     /// cita, ela faria o jogo ligar uma peça que o Extra não conhece.
     /// </summary>
     public static bool IsGeneratedMarker(string name) =>
         name is WheelFrontLeft or WheelFrontRight or WheelRearLeft or WheelRearRight or SteeringWheel
-        || IsSeat(name) || DoorLeafPattern.IsMatch(name);
+        || IsSeat(name) || DoorLeafPattern.IsMatch(name) || ExtraWheelPattern.IsMatch(name) || PartSuffixPattern.IsMatch(name);
 }

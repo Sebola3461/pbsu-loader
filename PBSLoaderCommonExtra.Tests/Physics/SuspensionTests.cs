@@ -24,7 +24,7 @@ public class SuspensionTests
         Assert.Empty(result.Diagnostics);
         AirSuspension air = result.Manifest!.Suspension!.Air!;
         Assert.Equal(new AirSuspension(1.2, 0.3, 15, 70, true, KneelAxles.Front, 60, 0), air);
-        Assert.Equal(new ArticulationSection(150000, 45), result.Manifest.Articulation);
+        Assert.Equal(new ArticulationSection(40000, 45), result.Manifest.Articulation);
     }
 
     [Fact]
@@ -101,11 +101,11 @@ public class SuspensionTests
         var active = new WheelPrepared(true, 1, 1, 0.02, false);
         var errors = SuspensionValves.Errors(new[]
         {
-            (active with { DeficitM = 0.03 }, 0.0, true, 0.6, 0.4),
-            (active with { DeficitM = 0.01 }, 0.0, true, 0.4, 0.4),
-            (active with { DeficitM = 0.05 }, 0.0, false, 0.5, 0.4),
-            (active with { DeficitM = 0.0 }, -0.07, true, 0.5, 0.4),
-            (active with { DeficitM = 0.01, Transitioning = true }, 0.0, true, 0.5, 0.4),
+            (active with { DeficitM = 0.03 }, 0.0, 0, 0.6, 0.4),
+            (active with { DeficitM = 0.01 }, 0.0, 0, 0.4, 0.4),
+            (active with { DeficitM = 0.05 }, 0.0, SuspensionValves.OwnValve, 0.5, 0.4),
+            (active with { DeficitM = 0.0 }, -0.07, 0, 0.5, 0.4),
+            (active with { DeficitM = 0.01, Transitioning = true }, 0.0, 0, 0.5, 0.4),
         });
 
         Assert.Equal(0.02 + (0.5 - 0.6) * 0.4, errors[0], 9);
@@ -113,7 +113,7 @@ public class SuspensionTests
         Assert.Equal(0.05, errors[2], 9);
         Assert.Equal(-0.07, errors[3], 9);
         Assert.Equal(0.01, errors[4], 9);
-        Assert.Equal(new double[] { 0.04 }, SuspensionValves.Errors(new[] { (active with { DeficitM = 0.04 }, 0.0, false, 0.5, 0.4) }));
+        Assert.Equal(new double[] { 0.04 }, SuspensionValves.Errors(new[] { (active with { DeficitM = 0.04 }, 0.0, SuspensionValves.OwnValve, 0.5, 0.4) }));
     }
 
     // Roda simulada: compressão = carga ÷ (rigidez × curso), a altura segue curso × (anchor − compressão).

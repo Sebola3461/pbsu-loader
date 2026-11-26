@@ -311,14 +311,6 @@ public class PackageManifestReaderTests
         Assert.Contains("Roda.DE", diagnostic.Message);
     }
 
-    [Theory]
-    [InlineData("articulado")]
-    [InlineData("biarticulado")]
-    public void ArticulatedChassisIsNotSupportedYet(string type)
-    {
-        Single(ReadValidWith("tipo = \"rigido\"", $"tipo = \"{type}\""), DiagnosticCodes.NotSupported);
-    }
-
     [Fact]
     public void DottedKeyIsNotSupported()
     {

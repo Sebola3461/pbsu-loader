@@ -68,8 +68,8 @@ internal static class SuspensionSectionsReader
     public static ArticulationSection? ReadArticulation(TomlSection section, string fileName, ICollection<PackageDiagnostic> diagnostics)
     {
         var reader = new SectionReader(section, fileName, diagnostics);
-        double? damping = reader.Number("amortecimento_knms_rad", required: false, 0, 5000, 150);
-        double? limit = reader.Number("limite_graus", required: false, 5, 70, 45);
+        double? damping = reader.Number("amortecimento_knms_rad", required: false, 0, 300, 40);
+        double? limit = reader.Number("limite_graus", required: false, 5, Shell.ShellGenerator.MaxArticulationDegrees, 45);
         reader.ReportUnknownKeys();
         if (damping is null || limit is null) return null;
         return new ArticulationSection(damping.Value * 1000, limit.Value);

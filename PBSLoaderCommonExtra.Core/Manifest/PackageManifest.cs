@@ -25,6 +25,16 @@ public enum ChassisType
     BiArticulated,
 }
 
+/// <summary>Qual parte do articulado traciona.</summary>
+public enum Traction
+{
+    /// <summary>Motor e eixo de tração na parte de trás (empurrador).</summary>
+    Pusher,
+
+    /// <summary>Motor e eixo de tração na parte da frente (puxador).</summary>
+    Puller,
+}
+
 /// <summary>Lado do ônibus, do ponto de vista do motorista.</summary>
 public enum VehicleSide
 {
@@ -55,8 +65,17 @@ public sealed record ModelSection(string File, ModelFront Front);
 
 /// <summary>Seção <c>[chassi]</c>.</summary>
 /// <param name="Type">Tipo de chassi.</param>
-/// <param name="MassKg">Massa em kg.</param>
-public sealed record ChassisSection(ChassisType Type, double MassKg);
+/// <param name="MassKg">Massa em kg (no articulado, só a parte da frente).</param>
+/// <param name="Traction">Qual parte traciona, no articulado.</param>
+public sealed record ChassisSection(ChassisType Type, double MassKg, Traction Traction = Traction.Pusher);
+
+/// <summary>Um item de <c>[[parte]]</c>: cada parte do articulado depois da frente, na ordem.</summary>
+/// <param name="MassKg">Massa da parte, em kg.</param>
+/// <param name="NodePrefix">Os nós do GLB cujo nome começa com este prefixo (e os filhos deles) são desta parte.</param>
+/// <param name="LeftWheel">Nó da roda esquerda do eixo desta parte.</param>
+/// <param name="RightWheel">Nó da roda direita.</param>
+/// <param name="Joint">Nó no pivô da articulação entre esta parte e a anterior.</param>
+public sealed record PartSection(double MassKg, string NodePrefix, string LeftWheel, string RightWheel, string Joint);
 
 /// <summary>Seção <c>[rodas]</c>: raio e o nó de cada roda no GLB.</summary>
 public sealed record WheelsSection(double RadiusM, string FrontLeft, string FrontRight, string RearLeft, string RearRight);
@@ -78,7 +97,8 @@ public sealed record SeatsSection(string Prefix);
 
 /// <summary>
 /// O <c>pacote.toml</c> de um ônibus Extra, já validado. <c>Values</c> são os estados e parâmetros declarados em
-/// <c>[[estado]]</c> e <c>[[parametro]]</c> (lista vazia quando não há).
+/// <c>[[estado]]</c> e <c>[[parametro]]</c> (lista vazia quando não há); <c>Parts</c>, as partes do articulado depois
+/// da frente (vazia no rígido).
 /// </summary>
 public sealed record PackageManifest(
     int Format,
@@ -92,4 +112,5 @@ public sealed record PackageManifest(
     SteeringWheelSection? SteeringWheel,
     IReadOnlyList<DoorSection> Doors,
     SeatsSection? Seats,
-    IReadOnlyList<State.ValueDefinition> Values);
+    IReadOnlyList<State.ValueDefinition> Values,
+    IReadOnlyList<PartSection>? Parts = null);

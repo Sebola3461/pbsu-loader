@@ -37,6 +37,8 @@ public static class ModelConverter
 
     sealed record Rename(int Node, string GameName, string SourceName);
 
+    sealed record PartNodes(int Joint, string JointName, HashSet<int> Nodes);
+
     /// <summary>Converte <paramref name="glb"/> segundo <paramref name="manifest"/>.</summary>
     public static ConversionResult Convert(PackageManifest manifest, byte[] glb)
     {
@@ -50,15 +52,17 @@ public static class ModelConverter
         if (document is null || error is not null) return Fail(diagnostics, InvalidModel(file, error!));
 
         List<Rename> renames = ResolveRenames(manifest, document, diagnostics);
+        List<PartNodes> parts = ResolveParts(manifest, document, renames, diagnostics);
         if (diagnostics.Any(IsError)) return Fail(diagnostics);
 
         if (manifest.Model.Front == ModelFront.PositiveZ && TurnHalfAroundY(document) is { } animationError)
             return Fail(diagnostics, InvalidModel(file, animationError));
 
-        ModelLayout? layout = MeasureLayout(manifest, document, renames, diagnostics);
+        ModelLayout? layout = MeasureLayout(manifest, document, renames, parts, diagnostics);
         if (layout is null) return Fail(diagnostics);
 
         foreach (Rename rename in renames) document.RenameNode(rename.Node, rename.GameName);
+        MarkParts(document, manifest, renames);
         return new ConversionResult(container.Write(), layout, diagnostics, MaterialPlanner.Plan(container.Json));
     }
 
@@ -96,6 +100,12 @@ public static class ModelConverter
         yield return (w.RearLeft, GameNodeNames.WheelRearLeft);
         yield return (w.RearRight, GameNodeNames.WheelRearRight);
         if (manifest.SteeringWheel is { } steering) yield return (steering.Node, GameNodeNames.SteeringWheel);
+        IReadOnlyList<PartSection> parts = manifest.Parts ?? Array.Empty<PartSection>();
+        for (int i = 0; i < parts.Count; i++)
+        {
+            yield return (parts[i].LeftWheel, GameNodeNames.ExtraWheel(VehicleSide.Left, i + 3));
+            yield return (parts[i].RightWheel, GameNodeNames.ExtraWheel(VehicleSide.Right, i + 3));
+        }
 
         foreach ((DoorSection door, int number) in NumberDoors(manifest.Doors))
             for (int leaf = 0; leaf < door.Leaves.Count; leaf++)
@@ -128,6 +138,68 @@ public static class ModelConverter
         diagnostics.Add(Error(DiagnosticCodes.NodeNotFound, file, $"O nó \"{name}\" do pacote.toml não existe no modelo.")
             with { Suggestion = closest is null ? null : $"Você quis dizer \"{closest}\"?" });
         return null;
+    }
+
+    // Os nós de cada parte são os que começam com o prefixo dela e tudo que estiver abaixo deles na hierarquia.
+    static List<PartNodes> ResolveParts(PackageManifest manifest, GltfDocument document, List<Rename> renames,
+        ICollection<PackageDiagnostic> diagnostics)
+    {
+        var result = new List<PartNodes>();
+        IReadOnlyList<PartSection> parts = manifest.Parts ?? Array.Empty<PartSection>();
+        if (parts.Count == 0) return result;
+
+        string file = manifest.Model.File;
+        HashSet<int> renamed = renames.Select(r => r.Node).ToHashSet();
+        var owner = new Dictionary<int, int>();
+        for (int i = 0; i < parts.Count; i++)
+        {
+            List<int> roots = PartRoots(document, parts[i].NodePrefix, renamed).ToList();
+            if (roots.Count == 0)
+                diagnostics.Add(Error(DiagnosticCodes.NodeNotFound, file, $"Nenhum nó começa com \"{parts[i].NodePrefix}\", o prefixo da parte {i + 1}."));
+            var nodes = new HashSet<int>();
+            foreach (int root in roots) CollectSubtree(document, root, nodes);
+            // As rodas da parte podem estar fora dos nós com prefixo; a caixa da frente não pode alcançá-las.
+            foreach (Rename wheel in renames.Where(r => r.SourceName == parts[i].LeftWheel || r.SourceName == parts[i].RightWheel))
+                CollectSubtree(document, wheel.Node, nodes);
+            foreach (int node in nodes)
+            {
+                if (owner.TryGetValue(node, out int other) && other != i)
+                    diagnostics.Add(Error(DiagnosticCodes.AmbiguousNode, file,
+                        $"O nó \"{document.NodeName(node)}\" está nas partes {other + 1} e {i + 1}; os prefixos não podem se sobrepor."));
+                owner[node] = i;
+            }
+
+            if (FindSingle(document, parts[i].Joint, file, diagnostics) is int joint)
+                result.Add(new PartNodes(joint, parts[i].Joint, nodes));
+        }
+
+        return result;
+    }
+
+    static IEnumerable<int> PartRoots(GltfDocument document, string prefix, HashSet<int> renamed) =>
+        Enumerable.Range(0, document.NodeCount)
+            .Where(n => !renamed.Contains(n) && document.NodeName(n).StartsWith(prefix, StringComparison.Ordinal));
+
+    static void CollectSubtree(GltfDocument document, int root, HashSet<int> nodes)
+    {
+        var pending = new Stack<int>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            int node = pending.Pop();
+            if (!nodes.Add(node)) continue;
+            foreach (int child in document.Children(node)) pending.Push(child);
+        }
+    }
+
+    // Só os nós com o prefixo recebem a marca: o jogo muda o pai deles para a parte e os filhos vão junto.
+    static void MarkParts(GltfDocument document, PackageManifest manifest, List<Rename> renames)
+    {
+        IReadOnlyList<PartSection> parts = manifest.Parts ?? Array.Empty<PartSection>();
+        HashSet<int> renamed = renames.Select(r => r.Node).ToHashSet();
+        for (int i = 0; i < parts.Count; i++)
+            foreach (int node in PartRoots(document, parts[i].NodePrefix, renamed).ToList())
+                document.RenameNode(node, document.NodeName(node) + GameNodeNames.PartSuffix(i + 1));
     }
 
     static IEnumerable<Rename> FindSeats(GltfDocument document, string prefix, List<Rename> taken, string file,
@@ -218,7 +290,7 @@ public static class ModelConverter
     }
 
     static ModelLayout? MeasureLayout(PackageManifest manifest, GltfDocument document, List<Rename> renames,
-        ICollection<PackageDiagnostic> diagnostics)
+        List<PartNodes> parts, ICollection<PackageDiagnostic> diagnostics)
     {
         IReadOnlyDictionary<int, Matrix4x4> world = document.WorldMatrices();
         string file = manifest.Model.File;
@@ -240,8 +312,10 @@ public static class ModelConverter
                 $"Não deu para medir a inclinação do volante \"{rename.SourceName}\" (escala zero em algum eixo?); ele fica reto. Aplique a escala no Blender."));
         }
 
-        (Vector3 Min, Vector3 Max)? bounds = MeasureBounds(document, world);
+        var partNodes = new HashSet<int>(parts.SelectMany(p => p.Nodes));
+        (Vector3 Min, Vector3 Max)? bounds = MeasureBounds(document, world, n => !partNodes.Contains(n));
         if (bounds is null) diagnostics.Add(InvalidModel(file, "a cena não tem nenhuma malha."));
+        List<PartLayout> partLayouts = MeasureParts(manifest, document, world, parts, positions, diagnostics);
         if (diagnostics.Any(IsError)) return null;
 
         List<DoorLayout> doors = NumberDoors(manifest.Doors)
@@ -255,18 +329,47 @@ public static class ModelConverter
             positions.TryGetValue(GameNodeNames.SteeringWheel, out Vector3 steering) ? steering : null,
             steeringRotation,
             doors, renames.Count(r => GameNodeNames.IsSeat(r.GameName)),
-            bounds!.Value.Min, bounds.Value.Max);
+            bounds!.Value.Min, bounds.Value.Max, partLayouts.Count > 0 ? partLayouts : null);
+    }
+
+    static List<PartLayout> MeasureParts(PackageManifest manifest, GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world,
+        List<PartNodes> parts, Dictionary<string, Vector3> positions, ICollection<PackageDiagnostic> diagnostics)
+    {
+        var layouts = new List<PartLayout>();
+        string file = manifest.Model.File;
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (!world.TryGetValue(parts[i].Joint, out Matrix4x4 joint))
+            {
+                diagnostics.Add(Error(DiagnosticCodes.NodeNotFound, file, $"O nó \"{parts[i].JointName}\" existe, mas não está na cena exportada."));
+                continue;
+            }
+
+            HashSet<int> nodes = parts[i].Nodes;
+            (Vector3 Min, Vector3 Max)? bounds = MeasureBounds(document, world, nodes.Contains);
+            if (bounds is null)
+            {
+                diagnostics.Add(InvalidModel(file, $"a parte {i + 1} não tem nenhuma malha."));
+                continue;
+            }
+
+            layouts.Add(new PartLayout(
+                positions[GameNodeNames.ExtraWheel(VehicleSide.Left, i + 3)], positions[GameNodeNames.ExtraWheel(VehicleSide.Right, i + 3)],
+                ToGame(joint.Translation), bounds.Value.Min, bounds.Value.Max));
+        }
+
+        return layouts;
     }
 
     static bool HasZeroAxis(Vector3 scale) => MathF.Abs(scale.X) < 1e-6f || MathF.Abs(scale.Y) < 1e-6f || MathF.Abs(scale.Z) < 1e-6f;
 
-    static (Vector3 Min, Vector3 Max)? MeasureBounds(GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world)
+    static (Vector3 Min, Vector3 Max)? MeasureBounds(GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world, Func<int, bool> include)
     {
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         bool any = false;
         foreach ((int node, Matrix4x4 matrix) in world)
         {
-            if (document.MeshOf(node) is not int mesh) continue;
+            if (!include(node) || document.MeshOf(node) is not int mesh) continue;
             foreach ((Vector3 boxMin, Vector3 boxMax) in document.MeshPositionBounds(mesh))
                 foreach (Vector3 corner in Corners(boxMin, boxMax))
                 {

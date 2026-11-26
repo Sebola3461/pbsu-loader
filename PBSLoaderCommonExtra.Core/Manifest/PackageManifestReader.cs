@@ -44,6 +44,7 @@ public static class PackageManifestReader
     {
         ["rigido"] = ChassisType.Rigid, ["articulado"] = ChassisType.Articulated, ["biarticulado"] = ChassisType.BiArticulated,
     };
+    static readonly Dictionary<string, Traction> Tractions = new() { ["empurrador"] = Traction.Pusher, ["puxador"] = Traction.Puller };
     static readonly Dictionary<string, VehicleSide> Sides = new() { ["direito"] = VehicleSide.Right, ["esquerdo"] = VehicleSide.Left };
     static readonly Dictionary<string, DoorUse> DoorUses = new()
     {
@@ -54,7 +55,8 @@ public static class PackageManifestReader
     const string DoorsArrayName = "portas";
     const string StateArrayName = "estado";
     const string ParameterArrayName = "parametro";
-    static readonly string[] ArrayNames = { DoorsArrayName, StateArrayName, ParameterArrayName };
+    const string PartsArrayName = "parte";
+    static readonly string[] ArrayNames = { DoorsArrayName, StateArrayName, ParameterArrayName, PartsArrayName };
     static readonly Regex ValueNamePattern = new(@"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$", RegexOptions.CultureInvariant);
 
     /// <summary>Lê o <c>pacote.toml</c> de <paramref name="packageDirectory"/>.</summary>
@@ -100,15 +102,16 @@ public static class PackageManifestReader
         SteeringWheelSection? steering = Optional(tables, "volante") is { } s ? ReadSteeringWheel(s, diagnostics) : null;
         SeatsSection? seats = Optional(tables, "bancos") is { } b ? ReadSeats(b, diagnostics) : null;
         List<DoorSection> doors = ReadDoors(document, diagnostics);
+        List<PartSection> parts = ReadParts(document, chassis, diagnostics);
         List<ValueDefinition> values = ValueSectionsReader.Read(document, StateArrayName, ParameterArrayName, ValueNamePattern, diagnostics);
 
-        CheckDuplicateNodes(wheels, steering, doors, seats, diagnostics);
+        CheckDuplicateNodes(wheels, steering, doors, seats, parts, diagnostics);
 
         bool hasErrors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         if (hasErrors || model is null || chassis is null || wheels is null)
             return new ManifestReadResult(null, diagnostics);
 
-        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values);
+        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values, parts);
         return new ManifestReadResult(manifest, diagnostics);
     }
 
@@ -181,10 +184,14 @@ public static class PackageManifestReader
         var reader = new SectionReader(section, FileName, diagnostics);
         ChassisType? type = reader.Choice<ChassisType>("tipo", required: true, ChassisTypes);
         double? mass = reader.Number("massa_kg", required: true, min: 1000, max: 60000);
+        Traction? traction = reader.Choice<Traction>("tracao", required: false, Tractions, Traction.Pusher);
         reader.ReportUnknownKeys();
-        if (type is not null and not ChassisType.Rigid)
-            reader.ReportAt("tipo", DiagnosticCodes.NotSupported, "Esta versão do Extra só monta chassi \"rigido\".");
-        return type is null || mass is null ? null : new ChassisSection(type.Value, mass.Value);
+        if (type == ChassisType.Rigid && section.Entries.Any(e => e.Key == "tracao"))
+            reader.ReportAt("tracao", DiagnosticCodes.InvalidValue, "\"tracao\" só vale no chassi articulado ou biarticulado.");
+        if (type == ChassisType.BiArticulated && traction == Traction.Pusher && section.Entries.Any(e => e.Key == "tracao"))
+            reader.ReportAt("tracao", DiagnosticCodes.NotSupported, "O biarticulado do jogo é puxador; tire \"tracao\" ou use \"puxador\".");
+        if (type is null || mass is null || traction is null) return null;
+        return new ChassisSection(type.Value, mass.Value, type == ChassisType.BiArticulated ? Traction.Puller : traction.Value);
     }
 
     static WheelsSection? ReadWheels(TomlSection? section, ICollection<PackageDiagnostic> diagnostics)
@@ -239,10 +246,36 @@ public static class PackageManifestReader
         return doors;
     }
 
+    static List<PartSection> ReadParts(TomlDocument document, ChassisSection? chassis, ICollection<PackageDiagnostic> diagnostics)
+    {
+        var parts = new List<PartSection>();
+        List<TomlSection> sections = document.Sections.Where(s => s.Name == PartsArrayName && s.IsArrayItem).ToList();
+        foreach (TomlSection section in sections)
+        {
+            var reader = new SectionReader(section, FileName, diagnostics);
+            double? mass = reader.Number("massa_kg", required: true, min: 500, max: 40000);
+            string? prefix = reader.String("prefixo", required: true);
+            string? left = reader.String("roda_esquerda", required: true);
+            string? right = reader.String("roda_direita", required: true);
+            string? joint = reader.String("junta", required: true);
+            reader.ReportUnknownKeys();
+            if (mass is not null && prefix is not null && left is not null && right is not null && joint is not null)
+                parts.Add(new PartSection(mass.Value, prefix, left, right, joint));
+        }
+
+        int expected = chassis?.Type switch { ChassisType.Articulated => 1, ChassisType.BiArticulated => 2, _ => 0 };
+        if (chassis is not null && sections.Count != expected)
+            diagnostics.Add(new PackageDiagnostic(DiagnosticCodes.InvalidValue, DiagnosticSeverity.Error, FileName,
+                sections.FirstOrDefault()?.Line ?? 0, sections.FirstOrDefault()?.Column ?? 0,
+                $"O chassi \"{ChassisTypes.First(t => t.Value == chassis.Type).Key}\" precisa de {expected} [[parte]] (uma por parte depois da frente); há {sections.Count}."));
+        return parts;
+    }
+
     static void CheckDuplicateNodes(WheelsSection? wheels, SteeringWheelSection? steering, List<DoorSection> doors,
-        SeatsSection? seats, ICollection<PackageDiagnostic> diagnostics)
+        SeatsSection? seats, List<PartSection> parts, ICollection<PackageDiagnostic> diagnostics)
     {
         var nodes = new List<string>();
+        foreach (PartSection part in parts) nodes.AddRange(new[] { part.LeftWheel, part.RightWheel, part.Joint });
         if (wheels is not null) nodes.AddRange(new[] { wheels.FrontLeft, wheels.FrontRight, wheels.RearLeft, wheels.RearRight });
         if (steering is not null) nodes.Add(steering.Node);
         nodes.AddRange(doors.SelectMany(d => d.Leaves));

@@ -169,4 +169,31 @@ public sealed class SoundConventionTests : IDisposable
         Assert.Null(result.Manifest);
         Assert.Contains(result.Diagnostics, d => d.Message.Contains("Nenhum banco"));
     }
+
+    [Fact]
+    public void RolesTableNamesEventsOutsideTheConvention()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "som"));
+        File.WriteAllText(Path.Combine(_folder, "som", "Master.bank"), "x");
+        File.WriteAllText(Path.Combine(_folder, SoundManifestReader.FileName),
+            "formato = 1\n[papeis]\nmotor = \"event:/Vehicles/Car Engine\"\n\"Porta Abrir\" = \"event:/x/abre\"\n");
+
+        SoundReadResult result = SoundManifestReader.Read(_folder, Array.Empty<ValueDefinition>());
+
+        Assert.Equal("event:/Vehicles/Car Engine", result.Manifest!.Roles![SoundRole.Engine]);
+        Assert.Equal("event:/x/abre", result.Manifest.Roles[SoundRole.DoorOpen]);
+    }
+
+    [Theory]
+    [InlineData("buzina = \"event:/a\"", "não é um papel")]
+    [InlineData("motor = \"Car Engine\"", "event:/")]
+    public void BadRolesAreReported(string line, string fragment)
+    {
+        File.WriteAllText(Path.Combine(_folder, SoundManifestReader.FileName), "formato = 1\nbancos = [\"a.bank\"]\n[papeis]\n" + line + "\n");
+
+        SoundReadResult result = SoundManifestReader.Read(_folder, Array.Empty<ValueDefinition>());
+
+        Assert.Null(result.Manifest);
+        Assert.Contains(result.Diagnostics, d => d.Message.Contains(fragment));
+    }
 }

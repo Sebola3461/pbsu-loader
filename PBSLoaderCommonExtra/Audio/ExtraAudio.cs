@@ -58,8 +58,11 @@ internal sealed class ExtraAudio
         _powertrain = powertrain;
     }
 
-    /// <summary>O ônibus atual tem som do Extra e pediu para calar o motor da casca.</summary>
-    public bool MutesGameEngine => _sound is { MuteGameEngine: true };
+    /// <summary>
+    /// O ônibus atual tem som de motor do Extra (evento de papel motor ou declarado no som.toml) e pediu para calar o
+    /// motor da casca. Sem som de motor próprio, a casca segue tocando.
+    /// </summary>
+    public bool MutesGameEngine { get; private set; }
 
     /// <summary>Liga o FMOD; sem as DLLs nativas o Extra segue sem som próprio.</summary>
     public void Start()
@@ -146,10 +149,23 @@ internal sealed class ExtraAudio
             _sounds.Add(Describe(new Sound { Path = section.Path, Manual = new SoundEventLogic(section, _state.Session!.Registry), Description = description, Node = node }));
         }
 
+        AddRoleEvents(sound);
         if (sound.Automatic) AddConventionEvents();
         _sound = sound;
+        MutesGameEngine = sound.MuteGameEngine && _sounds.Any(s => s.Manual is not null || s.Auto?.Role == SoundRole.Engine);
         _log.Msg($"{manifest.Id}: som do Extra com {_banks.Count} banco(s) e {_sounds.Count} evento(s): " +
-                 string.Join(", ", _sounds.Select(s => s.Auto is { } auto ? $"{s.Path} ({auto.Role})" : s.Path)));
+                 string.Join(", ", _sounds.Select(s => s.Auto is { } auto ? $"{s.Path} ({auto.Role})" : s.Path)) +
+                 (MutesGameEngine ? "; motor do jogo calado" : "; sem som de motor próprio, o motor do jogo continua"));
+    }
+
+    // Eventos com papel dado no [papeis] do som.toml (bancos com nomes fora da convenção).
+    void AddRoleEvents(SoundManifest sound)
+    {
+        foreach ((SoundRole role, string path) in sound.Roles ?? new Dictionary<SoundRole, string>())
+        {
+            if (_sounds.Any(s => s.Path == path) || !Check(_studio.getEvent(path, out Studio.EventDescription description), $"achar {path}")) continue;
+            _sounds.Add(Describe(new Sound { Path = path, Auto = new AutoSoundLogic(role), Description = description }));
+        }
     }
 
     // Eventos dos bancos cujo nome é um papel da convenção (event:/Onibus/Motor...), fora os que o som.toml já declarou.
@@ -298,6 +314,7 @@ internal sealed class ExtraAudio
         _banks.Clear();
         _master = default;
         (_manifest, _sound) = (null, null);
+        MutesGameEngine = false;
     }
 
     public void Stop()

@@ -31,8 +31,9 @@ public sealed record SoundEventSection(string Path, string? While, string? Trigg
 /// <param name="Events">Eventos ligados ao estado.</param>
 /// <param name="MuteGameEngine">Silenciar o som de motor da casca do jogo (motor, retarder, câmbio).</param>
 /// <param name="Automatic">Ligar sozinho os eventos e parâmetros com nomes da convenção (<see cref="SoundConventions"/>).</param>
+/// <param name="Roles">Eventos com papel dado na tabela <c>[papeis]</c>, para bancos com nomes fora da convenção.</param>
 public sealed record SoundManifest(IReadOnlyList<string> Banks, IReadOnlyList<SoundEventSection> Events, bool MuteGameEngine = true,
-    bool Automatic = true);
+    bool Automatic = true, IReadOnlyDictionary<SoundRole, string>? Roles = null);
 
 /// <summary>Resultado da leitura do <c>som.toml</c>.</summary>
 /// <param name="Manifest">O som, ou null se faltou ou deu erro.</param>
@@ -53,6 +54,7 @@ public static class SoundManifestReader
     public const long MaxBankBytes = 256L * 1024 * 1024;
 
     const string EventArrayName = "evento";
+    const string RolesTableName = "papeis";
 
     /// <summary>Pasta do pacote de onde os bancos vêm quando o som.toml não os lista.</summary>
     public const string BankFolder = "som";
@@ -100,8 +102,8 @@ public static class SoundManifestReader
         root.ReportUnknownKeys();
         if (format is not null && format != SupportedFormat)
             root.ReportAt("formato", DiagnosticCodes.UnsupportedFormat, $"Formato {format} não é suportado (esta versão lê o formato {SupportedFormat}).");
-        foreach (TomlSection section in document.Sections.Where(s => !(s.Name == EventArrayName && s.IsArrayItem)))
-            diagnostics.Add(TomlFiles.SectionError(DiagnosticCodes.UnknownKey, section, FileName, $"Seção desconhecida [{section.Name}]; o som.toml só tem [[evento]]."));
+        foreach (TomlSection section in document.Sections.Where(s => !(s.Name == EventArrayName && s.IsArrayItem) && !(s.Name == RolesTableName && !s.IsArrayItem)))
+            diagnostics.Add(TomlFiles.SectionError(DiagnosticCodes.UnknownKey, section, FileName, $"Seção desconhecida [{section.Name}]; o som.toml só tem [papeis] e [[evento]]."));
 
         if (banks.Count == 0)
             root.ReportAtSection(DiagnosticCodes.MissingRequired, $"Nenhum banco: liste em \"bancos\" ou ponha os .bank na pasta {BankFolder}/ do pacote.");
@@ -111,8 +113,32 @@ public static class SoundManifestReader
         foreach (TomlSection section in document.Sections.Where(s => s.Name == EventArrayName && s.IsArrayItem))
             if (ReadEvent(new SectionReader(section, FileName, diagnostics), registry) is { } e) events.Add(e);
 
+        var roles = new Dictionary<SoundRole, string>();
+        foreach (TomlSection section in document.Sections.Where(s => s.Name == RolesTableName && !s.IsArrayItem))
+            ReadRoles(new SectionReader(section, FileName, diagnostics), section, roles);
+
         bool failed = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
-        return new SoundReadResult(failed ? null : new SoundManifest(banks, events, mute ?? true, automatic ?? true), diagnostics, false);
+        return new SoundReadResult(failed ? null : new SoundManifest(banks, events, mute ?? true, automatic ?? true, roles), diagnostics, false);
+    }
+
+    // [papeis]: cada chave é um papel da convenção (motor, partida, porta_abrir...) e o valor, o caminho do evento.
+    static void ReadRoles(SectionReader reader, TomlSection section, Dictionary<SoundRole, string> roles)
+    {
+        foreach (TomlEntry entry in section.Entries)
+        {
+            string? path = reader.String(entry.Key, required: false);
+            if (SoundConventions.RoleOf(entry.Key) is not { } role)
+            {
+                reader.ReportAt(entry.Key, DiagnosticCodes.UnknownKey, $"\"{entry.Key}\" não é um papel de som (motor, partida, desligar, retarder, porta_abrir, porta_fechar...).");
+                continue;
+            }
+
+            if (path is null) continue;
+            if (!path.StartsWith("event:/", StringComparison.Ordinal))
+                reader.ReportAt(entry.Key, DiagnosticCodes.InvalidValue, $"\"{entry.Key}\" precisa do caminho do evento, começando com \"event:/\".");
+            else
+                roles[role] = path;
+        }
     }
 
     static void CheckBanks(SectionReader reader, IReadOnlyList<string> banks, string packageDirectory)

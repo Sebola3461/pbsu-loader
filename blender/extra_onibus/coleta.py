@@ -1,7 +1,9 @@
 """Lê os papéis da cena do Blender e monta o pacote.Onibus, com os nomes que os objetos terão no GLB."""
+import dataclasses
+
 import bpy
 
-from . import pacote
+from . import fisica, pacote
 
 BANCO_PREFIXO = "ExtraBanco"
 
@@ -81,6 +83,16 @@ def _parte(onibus, indice):
     return next((p for p in onibus.partes if p.indice == indice), None)
 
 
+def fisica_da_cena(cena) -> fisica.Fisica:
+    """Formulário da cena como fisica.Fisica (os campos têm os mesmos nomes)."""
+    origem = cena.extra_onibus.fisica
+    valores = {}
+    for campo in dataclasses.fields(fisica.Fisica):
+        valor = getattr(origem, campo.name)
+        valores[campo.name] = int(valor) if campo.name == "tensao_v" else valor
+    return fisica.Fisica(**valores)
+
+
 def problemas_da_cena(cena) -> list:
     """Regras do pacote mais as que só a cena vê (duas rodas na mesma posição, peça de parte fora da coleção)."""
     erros = []
@@ -101,6 +113,8 @@ def problemas_da_cena(cena) -> list:
     for indice, parte in enumerate(cena.extra_onibus.partes, start=1):
         if parte.colecao is None:
             erros.append(f"Parte {indice}: escolha a coleção com as peças dela.")
+    if cena.extra_onibus.gerar_fisica:
+        erros += fisica.problemas(fisica_da_cena(cena), cena.extra_onibus.chassi)
     return erros + pacote.problemas(montar(cena))
 
 

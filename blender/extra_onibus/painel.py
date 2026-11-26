@@ -68,6 +68,7 @@ class EXTRA_PT_pacote(bpy.types.Panel):
             layout.prop(extra, "tracao")
         layout.prop(extra, "raio_m")
         layout.prop(extra, "pasta")
+        layout.prop(extra, "pasta_som")
         linha = layout.row()
         linha.operator("extra_onibus.verificar", icon="CHECKMARK")
         linha.operator("extra_onibus.exportar", icon="EXPORT")
@@ -98,6 +99,8 @@ class EXTRA_PT_objeto(bpy.types.Panel):
         dados = context.object.extra_onibus
         layout = self.layout
         layout.prop(dados, "papel")
+        if dados.papel == "TELA":
+            layout.operator("extra_onibus.previa_tela", icon="IMAGE_DATA")
         for campo in self.CAMPOS.get(dados.papel, ()):
             if campo == "parte" and dados.papel == "RODA" and not dados.roda_posicao.startswith("parte"):
                 continue
@@ -126,4 +129,60 @@ class EXTRA_PT_estado(bpy.types.Panel):
         _lista(layout, cena, "clipes", "EXTRA_UL_clipes", "clipes", "clipe_ativo", lambda c: ("acao", "quando", "velocidade"))
 
 
-CLASSES = (EXTRA_UL_valores, EXTRA_UL_partes, EXTRA_UL_clipes, EXTRA_OT_lista, EXTRA_PT_pacote, EXTRA_PT_objeto, EXTRA_PT_estado)
+class EXTRA_PT_material(bpy.types.Panel):
+    bl_label = "Material"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Extra"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    @classmethod
+    def poll(cls, context):
+        return context.object is not None and context.object.active_material is not None
+
+    def draw(self, context):
+        from . import materiais
+        material = context.object.active_material
+        layout = self.layout
+        layout.label(text=f"{material.name}: {materiais.NOMES[materiais.detectar(material)]}")
+        linha = layout.row(align=True)
+        for tipo in materiais.TIPOS:
+            linha.operator("extra_onibus.material", text=materiais.NOMES[tipo]).tipo = tipo
+
+
+class EXTRA_PT_fisica(bpy.types.Panel):
+    bl_label = "Física"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Extra"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        extra = context.scene.extra_onibus
+        f = extra.fisica
+        layout = self.layout
+        layout.prop(extra, "gerar_fisica")
+        if not extra.gerar_fisica:
+            return
+        grupos = [("Motor", ("marcha_lenta_rpm", "corte_rpm", "inercia_kgm2", "torque")),
+                  ("Câmbio", ("cambio", "relacoes", "re") + (("troca_s", "sobe_leve_kmh", "sobe_fundo_kmh", "histerese", "kickdown",
+                                                               "multiplicacao_estol", "rpm_estol", "acoplamento", "trava_desde_marcha")
+                                                              if f.cambio == "automatico" else ("embreagem_torque_nm",))),
+                  ("Retarder e freios", ("retarder",) + (("retarder_niveis", "retarder_torque_nm") if f.retarder else ())
+                   + ("diferencial", "freio_torque_nm", "freio_de_mao_nm")),
+                  ("Suspensão", ("suspensao",) + {"mola": ("mola_rigidez_kn_m", "mola_amortecedor_kns_m"),
+                                                  "ar": ("ar_frequencia_hz", "ar_amortecimento", "ar_nivelamento_mm_s", "ajoelhar_mm",
+                                                         "ajoelhar_lado", "ajoelhar_eixos", "elevar_mm")}.get(f.suspensao, ()))]
+        if extra.chassi != "rigido":
+            grupos.append(("Articulação", ("articulacao_amortecimento_knms_rad", "articulacao_limite_graus")))
+        grupos += [("Sistemas", ("arrefecimento",) + (("radiador_kw_c", "ambiente_c") if f.arrefecimento else ())
+                    + ("eletrico",) + (("tensao_v", "bateria_ah", "alternador_a") if f.eletrico else ())
+                    + ("combustivel",) + (("tanque_l", "consumo_g_kwh") if f.combustivel else ()))]
+        for titulo, campos in grupos:
+            caixa = layout.box()
+            caixa.label(text=titulo)
+            for campo in campos:
+                caixa.prop(f, campo)
+
+
+CLASSES = (EXTRA_UL_valores, EXTRA_UL_partes, EXTRA_UL_clipes, EXTRA_OT_lista, EXTRA_PT_pacote, EXTRA_PT_objeto, EXTRA_PT_estado, EXTRA_PT_material, EXTRA_PT_fisica)

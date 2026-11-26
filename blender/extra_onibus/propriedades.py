@@ -72,6 +72,56 @@ class ExtraClipe(bpy.types.PropertyGroup):
     velocidade: FloatProperty(name="Velocidade", min=0.05, max=20, default=1)
 
 
+class ExtraFisica(bpy.types.PropertyGroup):
+    """Espelha fisica.Fisica (mesmos nomes); os padrões são os do O-500U de teste."""
+    marcha_lenta_rpm: FloatProperty(name="Marcha lenta (rpm)", min=300, max=1500, default=600)
+    corte_rpm: FloatProperty(name="Corte (rpm)", min=800, max=8000, default=2450)
+    inercia_kgm2: FloatProperty(name="Inércia (kg·m²)", min=0.1, max=50, default=2.2)
+    torque: StringProperty(name="Curva de torque", description='Pares "rpm:N·m" separados por espaço',
+                           default="600:420 800:580 1000:810 1200:950 1600:950 1800:915 2000:875 2200:830 2400:740 2500:650")
+    cambio: EnumProperty(name="Câmbio", items=[("automatico", "Automático", ""), ("manual", "Manual", "")])
+    relacoes: StringProperty(name="Relações", description="Da 1ª à última, separadas por espaço", default="3.43 2.01 1.42 1.00 0.83 0.59")
+    re: FloatProperty(name="Ré", min=0.1, max=20, default=4.84)
+    troca_s: FloatProperty(name="Tempo de troca (s)", min=0, max=3, default=0.4)
+    sobe_leve_kmh: StringProperty(name="Sobe com pé leve (km/h)", description="Uma velocidade por troca", default="13 22 32 45 55")
+    sobe_fundo_kmh: StringProperty(name="Sobe com pé no fundo (km/h)", description="Uma velocidade por troca", default="18 33 48 68 84")
+    histerese: FloatProperty(name="Histerese", min=0.3, max=0.95, default=0.7)
+    kickdown: BoolProperty(name="Kickdown", default=True)
+    multiplicacao_estol: FloatProperty(name="Multiplicação no estol", min=1, max=4, default=2.4)
+    rpm_estol: FloatProperty(name="Rotação de estol", min=500, max=8000, default=1750)
+    acoplamento: FloatProperty(name="Acoplamento", min=0.5, max=0.98, default=0.85)
+    trava_desde_marcha: IntProperty(name="Trava do conversor desde a marcha", min=1, max=16, default=2)
+    embreagem_torque_nm: FloatProperty(name="Embreagem (N·m)", min=100, max=20000, default=1400)
+    retarder: BoolProperty(name="Retarder", default=True)
+    retarder_niveis: IntProperty(name="Níveis", min=1, max=8, default=4)
+    retarder_torque_nm: FloatProperty(name="Torque máximo (N·m)", min=100, max=20000, default=2500)
+    diferencial: FloatProperty(name="Diferencial", min=1, max=20, default=5.857)
+    freio_torque_nm: FloatProperty(name="Freio por roda (N·m, 0 = do jogo)", min=0, max=200000, default=0)
+    freio_de_mao_nm: FloatProperty(name="Freio de mão (N·m, 0 = do jogo)", min=0, max=200000, default=0)
+    suspensao: EnumProperty(name="Suspensão", items=[("ar", "A ar", ""), ("mola", "Mola", ""), ("jogo", "A do jogo", "")])
+    mola_rigidez_kn_m: FloatProperty(name="Rigidez (kN/m)", min=10, max=2000, default=250)
+    mola_amortecedor_kns_m: FloatProperty(name="Amortecedor (kN·s/m)", min=0.5, max=500, default=25)
+    ar_frequencia_hz: FloatProperty(name="Frequência (Hz)", min=0.6, max=3, default=1.2)
+    ar_amortecimento: FloatProperty(name="Amortecimento", min=0.05, max=1, default=0.3)
+    ar_nivelamento_mm_s: FloatProperty(name="Nivelamento (mm/s)", min=1, max=200, default=15)
+    ajoelhar_mm: FloatProperty(name="Ajoelhar (mm)", min=0, max=200, default=70)
+    ajoelhar_lado: EnumProperty(name="Lado que ajoelha", items=[("direito", "Direito", ""), ("esquerdo", "Esquerdo", "")])
+    ajoelhar_eixos: EnumProperty(name="Eixos que ajoelham", items=[("dianteiro", "Dianteiro", ""), ("todos", "Todos", "")])
+    elevar_mm: FloatProperty(name="Elevar (mm)", min=0, max=200, default=60)
+    articulacao_amortecimento_knms_rad: FloatProperty(name="Amortecimento da junta", min=0, max=300, default=40)
+    articulacao_limite_graus: FloatProperty(name="Limite da junta (°)", min=5, max=55, default=45)
+    arrefecimento: BoolProperty(name="Arrefecimento", default=True)
+    radiador_kw_c: FloatProperty(name="Radiador (kW/°C)", min=0.1, max=20, default=2.8)
+    ambiente_c: FloatProperty(name="Ambiente (°C)", min=-30, max=50, default=25)
+    eletrico: BoolProperty(name="Elétrico", default=True)
+    tensao_v: EnumProperty(name="Tensão", items=[("24", "24 V", ""), ("12", "12 V", "")])
+    bateria_ah: FloatProperty(name="Bateria (Ah)", min=20, max=1000, default=170)
+    alternador_a: FloatProperty(name="Alternador (A)", min=20, max=1000, default=150)
+    combustivel: BoolProperty(name="Combustível", default=True)
+    tanque_l: FloatProperty(name="Tanque (L)", min=20, max=2000, default=275)
+    consumo_g_kwh: FloatProperty(name="Consumo específico (g/kWh)", min=150, max=400, default=205)
+
+
 class ExtraCena(bpy.types.PropertyGroup):
     id: StringProperty(name="Id", default="meu-onibus")
     nome: StringProperty(name="Nome", default="Meu ônibus")
@@ -82,6 +132,11 @@ class ExtraCena(bpy.types.PropertyGroup):
     tracao: EnumProperty(name="Tração", items=[("empurrador", "Empurrador", ""), ("puxador", "Puxador", "")])
     raio_m: FloatProperty(name="Raio das rodas (m)", min=0.2, max=1.5, default=0.5)
     pasta: StringProperty(name="Pasta do pacote", subtype="DIR_PATH", description="Pasta do ônibus em mods/buses")
+    gerar_fisica: BoolProperty(name="Gerar o fisica.toml pelo plugin", default=True,
+                               description="Desligado, o plugin não mexe no fisica.toml que estiver na pasta")
+    fisica: PointerProperty(type=ExtraFisica)
+    pasta_som: StringProperty(name="Bancos do FMOD", subtype="DIR_PATH",
+                              description="Pasta de build do FMOD Studio (Build/Desktop); os .bank são copiados para som/ do pacote")
     valores: CollectionProperty(type=ExtraValor)
     valor_ativo: IntProperty()
     partes: CollectionProperty(type=ExtraParte)
@@ -90,7 +145,7 @@ class ExtraCena(bpy.types.PropertyGroup):
     clipe_ativo: IntProperty()
 
 
-CLASSES = (ExtraObjeto, ExtraValor, ExtraParte, ExtraClipe, ExtraCena)
+CLASSES = (ExtraObjeto, ExtraValor, ExtraParte, ExtraClipe, ExtraFisica, ExtraCena)
 
 
 def registrar():

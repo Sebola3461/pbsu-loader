@@ -48,7 +48,7 @@ class ExtraObjeto(bpy.types.PropertyGroup):
     anim_suavizar: FloatProperty(name="Suavizar (s)", min=0, max=10, default=0.2)
     tela_largura: IntProperty(name="Largura (px)", min=16, max=1024, default=256)
     tela_altura: IntProperty(name="Altura (px)", min=16, max=1024, default=128)
-    tela_script: StringProperty(name="Script", description="Caminho do .lua dentro da pasta do pacote", default="scripts/tela.lua")
+    tela_script: StringProperty(name="Script", subtype="FILE_PATH", description="Arquivo .lua da tela; a exportação o copia para scripts/ do pacote")
     tela_hz: FloatProperty(name="Atualizações por segundo", min=1, max=30, default=10)
 
 

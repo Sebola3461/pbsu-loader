@@ -59,6 +59,12 @@ class EXTRA_OT_exportar(bpy.types.Operator):
         elif not os.path.exists(caminho_fisica):
             shutil.copyfile(FISICA_MODELO, caminho_fisica)
             self.report({"INFO"}, "Criado um fisica.toml de exemplo; ajuste motor e câmbio do seu ônibus.")
+        destino_scripts = os.path.join(pasta, "scripts")
+        for nome_script, origem in coleta.scripts_da_cena(cena)[0].items():
+            os.makedirs(destino_scripts, exist_ok=True)
+            destino = os.path.join(destino_scripts, nome_script)
+            if os.path.normcase(os.path.abspath(origem)) != os.path.normcase(os.path.abspath(destino)):
+                shutil.copyfile(origem, destino)
         copiados = copiar_bancos(bpy.path.abspath(cena.extra_onibus.pasta_som), pasta)
         if copiados:
             self.report({"INFO"}, f"{copiados} banco(s) do FMOD copiados para som/.")

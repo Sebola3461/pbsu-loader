@@ -1,5 +1,6 @@
 """Lê os papéis da cena do Blender e monta o pacote.Onibus, com os nomes que os objetos terão no GLB."""
 import dataclasses
+import os
 
 import bpy
 
@@ -60,7 +61,8 @@ def montar(cena) -> pacote.Onibus:
             onibus.animacoes.append(pacote.Animacao(nome(objeto), dados.anim_tipo, dados.anim_valor, dados.anim_eixo,
                                                     tuple(dados.anim_de), tuple(dados.anim_para), dados.anim_suavizar))
         elif papel == "TELA":
-            onibus.telas.append(pacote.Tela(nome(objeto), dados.tela_largura, dados.tela_altura, dados.tela_script, dados.tela_hz))
+            script = "scripts/" + os.path.basename(bpy.path.abspath(dados.tela_script)) if dados.tela_script else ""
+            onibus.telas.append(pacote.Tela(nome(objeto), dados.tela_largura, dados.tela_altura, script, dados.tela_hz))
     onibus.valores = [pacote.Valor(v.nome, v.tipo, v.salvar, v.inicial_ligado if v.tipo == "estado" else v.inicial, v.unidade) for v in extra.valores]
     onibus.clipes = [pacote.Clipe(c.acao.name, c.quando, c.velocidade) for c in extra.clipes if c.acao is not None]
     return onibus
@@ -93,6 +95,27 @@ def fisica_da_cena(cena) -> fisica.Fisica:
     return fisica.Fisica(**valores)
 
 
+def scripts_da_cena(cena) -> tuple[dict, list]:
+    """Arquivos .lua das telas por nome em scripts/, e os erros (arquivo que não existe, dois arquivos com o mesmo nome)."""
+    arquivos, erros = {}, []
+    pasta = bpy.path.abspath(cena.extra_onibus.pasta)
+    for objeto in cena.objects:
+        dados = objeto.extra_onibus
+        if dados.papel != "TELA" or not dados.tela_script:
+            continue
+        caminho = bpy.path.abspath(dados.tela_script)
+        if not os.path.isfile(caminho) and pasta and os.path.isfile(os.path.join(pasta, dados.tela_script)):
+            caminho = os.path.join(pasta, dados.tela_script)
+        if not os.path.isfile(caminho):
+            erros.append(f'Tela "{objeto.name}": o script "{dados.tela_script}" não foi encontrado.')
+            continue
+        nome = os.path.basename(caminho)
+        if nome in arquivos and os.path.normcase(os.path.abspath(arquivos[nome])) != os.path.normcase(os.path.abspath(caminho)):
+            erros.append(f'Duas telas usam scripts diferentes com o mesmo nome "{nome}"; renomeie um deles.')
+        arquivos[nome] = caminho
+    return arquivos, erros
+
+
 def problemas_da_cena(cena) -> list:
     """Regras do pacote mais as que só a cena vê (duas rodas na mesma posição, peça de parte fora da coleção)."""
     erros = []
@@ -113,6 +136,7 @@ def problemas_da_cena(cena) -> list:
     for indice, parte in enumerate(cena.extra_onibus.partes, start=1):
         if parte.colecao is None:
             erros.append(f"Parte {indice}: escolha a coleção com as peças dela.")
+    erros += scripts_da_cena(cena)[1]
     if cena.extra_onibus.gerar_fisica:
         erros += fisica.problemas(fisica_da_cena(cena), cena.extra_onibus.chassi)
     return erros + pacote.problemas(montar(cena))

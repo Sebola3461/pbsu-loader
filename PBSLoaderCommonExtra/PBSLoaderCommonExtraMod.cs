@@ -71,7 +71,7 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         Sdk.VeiculoTrocou += _screens.OnVehicleChanged;
         Sdk.Quadro += _screens.Tick;
 #if FMOD
-        _audio = new Audio.ExtraAudio(LoggerInstance, _busState);
+        _audio = new Audio.ExtraAudio(LoggerInstance, _busState, _powertrain);
         _audio.Start();
         Sdk.VeiculoTrocou += _audio.OnVehicleChanged;
         Sdk.QuadroTardio += _audio.Tick;

@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using MelonLoader;
@@ -26,16 +27,22 @@ internal sealed class ExtraAudio
 {
     const int MaxChannels = 128;
 
+    // Um evento tocado pelo Extra: declarado no som.toml (Manual) ou reconhecido pelo nome (Auto). Os parâmetros com
+    // nome da convenção que o som.toml não fixou vão em AutoParameters.
     sealed class Sound
     {
-        public SoundEventLogic Logic = null!;
+        public string Path = "";
+        public SoundEventLogic? Manual;
+        public AutoSoundLogic? Auto;
         public Studio.EventDescription Description;
         public Studio.EventInstance? Instance;
         public Transform? Node;
+        public readonly List<(string Name, SoundSignal Signal, float Min, float Max)> AutoParameters = new();
     }
 
     readonly MelonLogger.Instance _log;
     readonly ExtraBusState _state;
+    readonly Physics.ExtraPowertrain _powertrain;
     readonly List<Studio.Bank> _banks = new();
     readonly List<Sound> _sounds = new();
     Studio.System _studio;
@@ -44,10 +51,11 @@ internal sealed class ExtraAudio
     PackageManifest? _manifest;
     SoundManifest? _sound;
 
-    public ExtraAudio(MelonLogger.Instance log, ExtraBusState state)
+    public ExtraAudio(MelonLogger.Instance log, ExtraBusState state, Physics.ExtraPowertrain powertrain)
     {
         _log = log;
         _state = state;
+        _powertrain = powertrain;
     }
 
     /// <summary>O ônibus atual tem som do Extra e pediu para calar o motor da casca.</summary>
@@ -101,7 +109,12 @@ internal sealed class ExtraAudio
 
         UpdateMixer();
         UpdateListener();
-        foreach (Sound sound in _sounds) UpdateSound(sound);
+        if (_sounds.Count > 0)
+        {
+            SoundSignals signals = ReadSignals();
+            foreach (Sound sound in _sounds) UpdateSound(sound, signals);
+        }
+
         _studio.update();
     }
 
@@ -130,11 +143,59 @@ internal sealed class ExtraAudio
             Transform? node = null;
             if (section.Node is { } name && !nodes.TryGetValue(name.Replace('.', '_'), out node))
                 _log.Warning($"som \"{section.Path}\": nó \"{name}\" não está no modelo; o som fica no centro do ônibus");
-            _sounds.Add(new Sound { Logic = new SoundEventLogic(section, _state.Session!.Registry), Description = description, Node = node });
+            _sounds.Add(Describe(new Sound { Path = section.Path, Manual = new SoundEventLogic(section, _state.Session!.Registry), Description = description, Node = node }));
         }
 
+        if (sound.Automatic) AddConventionEvents();
         _sound = sound;
-        _log.Msg($"{manifest.Id}: som do Extra com {_banks.Count} banco(s) e {_sounds.Count} evento(s)");
+        _log.Msg($"{manifest.Id}: som do Extra com {_banks.Count} banco(s) e {_sounds.Count} evento(s): " +
+                 string.Join(", ", _sounds.Select(s => s.Auto is { } auto ? $"{s.Path} ({auto.Role})" : s.Path)));
+    }
+
+    // Eventos dos bancos cujo nome é um papel da convenção (event:/Onibus/Motor...), fora os que o som.toml já declarou.
+    void AddConventionEvents()
+    {
+        var declared = new HashSet<string>(_sounds.Select(s => s.Path), StringComparer.Ordinal);
+        foreach (Studio.Bank bank in _banks)
+        {
+            if (bank.getEventList(out Studio.EventDescription[] events) != FMOD.RESULT.OK) continue;
+            foreach (Studio.EventDescription description in events)
+            {
+                if (description.getPath(out string path) != FMOD.RESULT.OK || declared.Contains(path)) continue;
+                if (SoundConventions.RoleOf(path) is not { } role) continue;
+                _sounds.Add(Describe(new Sound { Path = path, Auto = new AutoSoundLogic(role), Description = description }));
+                declared.Add(path);
+            }
+        }
+    }
+
+    // Parâmetros do evento com nome da convenção, controlados pelo jogo e não fixados no som.toml.
+    static Sound Describe(Sound sound)
+    {
+        var fixedNames = new HashSet<string>(sound.Manual?.Section.Parameters.Select(p => p.Name) ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        sound.Description.getParameterDescriptionCount(out int count);
+        for (int i = 0; i < count; i++)
+        {
+            if (sound.Description.getParameterDescriptionByIndex(i, out Studio.PARAMETER_DESCRIPTION parameter) != FMOD.RESULT.OK) continue;
+            string name = parameter.name;
+            if (parameter.type != Studio.PARAMETER_TYPE.GAME_CONTROLLED || fixedNames.Contains(name)) continue;
+            if (SoundConventions.SignalOf(name) is { } signal) sound.AutoParameters.Add((name, signal, parameter.minimum, parameter.maximum));
+        }
+
+        return sound;
+    }
+
+    SoundSignals ReadSignals()
+    {
+        var registry = _state.Session!.Registry;
+        bool Flag(string name) => registry.IndexOf(name) is int i and >= 0 && registry.GetFlag(i);
+        PBSLoaderCommonExtra.Core.Physics.PhysicsManifest? physics = _powertrain.Physics;
+        return new SoundSignals(Veiculo.Motor.Ligado, Veiculo.Motor.Rpm, Veiculo.Motor.Carga, Veiculo.Pedais.Acelerador, Veiculo.Pedais.Freio,
+            _powertrain.RetarderFraction, Veiculo.VelocidadeKmh, Veiculo.Cambio.Marcha,
+            PBSLoaderCommonUtils.Simulacao.Ar.PressaoCorte > 0 ? PBSLoaderCommonUtils.Simulacao.Ar.Pressao / PBSLoaderCommonUtils.Simulacao.Ar.PressaoCorte : 0,
+            Vista.Interna, _powertrain.TransmissionRpm, Flag("jogo.portas_abertas"), Flag("jogo.pisca_aceso"), Veiculo.Pedais.FreioDeMaoPuxado,
+            Flag(PBSLoaderCommonExtra.Core.State.BuiltInValues.Fan), PBSLoaderCommonUtils.Simulacao.Ar.CompressorCarregando,
+            physics?.Engine.IdleRpm ?? 600, physics?.Engine.CutoffRpm ?? 2400);
     }
 
     static Dictionary<string, Transform> IndexNodes()
@@ -161,13 +222,13 @@ internal sealed class ExtraAudio
         _studio.setListenerAttributes(0, Attributes(t.position, Vector3.zero, t.forward, t.up));
     }
 
-    void UpdateSound(Sound sound)
+    void UpdateSound(Sound sound, in SoundSignals signals)
     {
-        SoundCommand command = sound.Logic.Update();
+        SoundCommand command = sound.Manual?.Update() ?? sound.Auto!.Update(signals);
         if (command.Start && sound.Instance is null && Check(sound.Description.createInstance(out Studio.EventInstance created), "criar instância"))
         {
             sound.Instance = created;
-            Place(sound, created);
+            Place(sound, created, signals);
             created.start();
         }
 
@@ -180,15 +241,15 @@ internal sealed class ExtraAudio
 
         if (command.Fire && Check(sound.Description.createInstance(out Studio.EventInstance once), "criar instância"))
         {
-            Place(sound, once);
+            Place(sound, once, signals);
             once.start();
             once.release();
         }
 
-        if (sound.Instance is { } live) Place(sound, live);
+        if (sound.Instance is { } live) Place(sound, live, signals);
     }
 
-    void Place(Sound sound, Studio.EventInstance instance)
+    void Place(Sound sound, Studio.EventInstance instance, in SoundSignals signals)
     {
         Transform? anchor = sound.Node != null ? sound.Node : Veiculo.Raiz;
         if (anchor != null)
@@ -197,10 +258,16 @@ internal sealed class ExtraAudio
             instance.set3DAttributes(Attributes(anchor.position, velocity, anchor.forward, anchor.up));
         }
 
-        SoundEventSection section = sound.Logic.Section;
-        instance.setVolume((float)(Vista.Interna ? section.InsideVolume : section.OutsideVolume));
-        for (int i = 0; i < section.Parameters.Count; i++)
-            instance.setParameterByName(section.Parameters[i].Name, (float)sound.Logic.ParameterValues[i]);
+        if (sound.Manual is { } manual)
+        {
+            SoundEventSection section = manual.Section;
+            instance.setVolume((float)(Vista.Interna ? section.InsideVolume : section.OutsideVolume));
+            for (int i = 0; i < section.Parameters.Count; i++)
+                instance.setParameterByName(section.Parameters[i].Name, (float)manual.ParameterValues[i]);
+        }
+
+        foreach ((string name, SoundSignal signal, float min, float max) in sound.AutoParameters)
+            instance.setParameterByName(name, (float)SoundConventions.ToParameter(signal, signals, min, max));
     }
 
     static FMOD.ATTRIBUTES_3D Attributes(Vector3 position, Vector3 velocity, Vector3 forward, Vector3 up) => new()

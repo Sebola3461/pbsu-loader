@@ -30,7 +30,9 @@ public sealed record SoundEventSection(string Path, string? While, string? Trigg
 /// <param name="Banks">Bancos, na ordem de carga (o Master primeiro).</param>
 /// <param name="Events">Eventos ligados ao estado.</param>
 /// <param name="MuteGameEngine">Silenciar o som de motor da casca do jogo (motor, retarder, câmbio).</param>
-public sealed record SoundManifest(IReadOnlyList<string> Banks, IReadOnlyList<SoundEventSection> Events, bool MuteGameEngine = true);
+/// <param name="Automatic">Ligar sozinho os eventos e parâmetros com nomes da convenção (<see cref="SoundConventions"/>).</param>
+public sealed record SoundManifest(IReadOnlyList<string> Banks, IReadOnlyList<SoundEventSection> Events, bool MuteGameEngine = true,
+    bool Automatic = true);
 
 /// <summary>Resultado da leitura do <c>som.toml</c>.</summary>
 /// <param name="Manifest">O som, ou null se faltou ou deu erro.</param>
@@ -52,12 +54,39 @@ public static class SoundManifestReader
 
     const string EventArrayName = "evento";
 
+    /// <summary>Pasta do pacote de onde os bancos vêm quando o som.toml não os lista.</summary>
+    public const string BankFolder = "som";
+
+    /// <summary>
+    /// Bancos de <see cref="BankFolder"/>, caminhos relativos ao pacote: o Master e o Master.strings primeiro (os outros
+    /// dependem deles), depois os demais em ordem alfabética.
+    /// </summary>
+    public static IReadOnlyList<string> DiscoverBanks(string packageDirectory)
+    {
+        string folder = Path.Combine(packageDirectory, BankFolder);
+        if (!Directory.Exists(folder)) return Array.Empty<string>();
+        return Directory.GetFiles(folder, "*.bank")
+            .Select(Path.GetFileName)
+            .OrderBy(name => name!.Equals("Master.bank", StringComparison.OrdinalIgnoreCase) ? 0
+                : name!.Equals("Master.strings.bank", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+            .ThenBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .Select(name => BankFolder + "/" + name)
+            .ToList();
+    }
+
     /// <summary>Lê o <c>som.toml</c> de <paramref name="packageDirectory"/>; <paramref name="values"/> são os do pacote.</summary>
     public static SoundReadResult Read(string packageDirectory, IReadOnlyList<ValueDefinition> values)
     {
         var diagnostics = new List<PackageDiagnostic>();
         string? text = TomlFiles.ReadText(Path.Combine(packageDirectory, FileName), FileName, diagnostics, out bool missing);
-        if (missing) return new SoundReadResult(null, diagnostics, true);
+        if (missing)
+        {
+            // Sem som.toml: o som é todo automático com os bancos de som/, se houver.
+            IReadOnlyList<string> found = DiscoverBanks(packageDirectory);
+            return found.Count == 0
+                ? new SoundReadResult(null, diagnostics, true)
+                : new SoundReadResult(new SoundManifest(found, Array.Empty<SoundEventSection>()), diagnostics, false);
+        }
         if (text is null) return new SoundReadResult(null, diagnostics, false);
 
         TomlDocument? document = TomlDocumentParser.Parse(text, FileName, diagnostics);
@@ -65,7 +94,8 @@ public static class SoundManifestReader
 
         var root = new SectionReader(document.Root, FileName, diagnostics);
         int? format = root.Integer("formato", required: true);
-        IReadOnlyList<string>? banks = root.StringList("bancos", required: true, minCount: 1, maxCount: 32);
+        IReadOnlyList<string>? banks = root.StringList("bancos", required: false, minCount: 1, maxCount: 32) ?? DiscoverBanks(packageDirectory);
+        bool? automatic = root.Bool("automatico", required: false, fallback: true);
         bool? mute = root.Bool("silenciar_motor_do_jogo", required: false, fallback: true);
         root.ReportUnknownKeys();
         if (format is not null && format != SupportedFormat)
@@ -73,14 +103,16 @@ public static class SoundManifestReader
         foreach (TomlSection section in document.Sections.Where(s => !(s.Name == EventArrayName && s.IsArrayItem)))
             diagnostics.Add(TomlFiles.SectionError(DiagnosticCodes.UnknownKey, section, FileName, $"Seção desconhecida [{section.Name}]; o som.toml só tem [[evento]]."));
 
-        if (banks is not null) CheckBanks(root, banks, packageDirectory);
+        if (banks.Count == 0)
+            root.ReportAtSection(DiagnosticCodes.MissingRequired, $"Nenhum banco: liste em \"bancos\" ou ponha os .bank na pasta {BankFolder}/ do pacote.");
+        CheckBanks(root, banks, packageDirectory);
         StateRegistry registry = StateRegistry.Create(values);
         var events = new List<SoundEventSection>();
         foreach (TomlSection section in document.Sections.Where(s => s.Name == EventArrayName && s.IsArrayItem))
             if (ReadEvent(new SectionReader(section, FileName, diagnostics), registry) is { } e) events.Add(e);
 
-        bool failed = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) || banks is null;
-        return new SoundReadResult(failed ? null : new SoundManifest(banks!, events, mute ?? true), diagnostics, false);
+        bool failed = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
+        return new SoundReadResult(failed ? null : new SoundManifest(banks, events, mute ?? true, automatic ?? true), diagnostics, false);
     }
 
     static void CheckBanks(SectionReader reader, IReadOnlyList<string> banks, string packageDirectory)

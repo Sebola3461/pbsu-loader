@@ -420,29 +420,53 @@ internal sealed class ExtraInteraction
 }
 
 /// <summary>
-/// Nas câmeras do motorista e do salão o jogo gira pelo arrasto (o botão esquerdo segurado, no PC), o que brigaria com
-/// o clique nos botões do painel. Com botões do Extra no ônibus, o giro passa para o botão direito segurado e o arrasto
-/// do esquerdo é desfeito. Com a opção do jogo de girar só pelo mouse (sem botão), nada muda.
+/// Câmeras do motorista e do salão num ônibus Extra com botões no painel. O jogo gira pelo arrasto do controle mobile
+/// (botão esquerdo segurado, no PC), o que brigaria com o clique nos botões. Aqui: botão direito segurado gira e, ao
+/// soltar, o jogo volta a vista ao centro; botão do meio segurado gira e a vista fica onde parou; o arrasto do esquerdo
+/// é desfeito. Com a opção do jogo de girar só pelo mouse (sem botão), nada muda.
 /// </summary>
 [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.MouseOrbitCSHARP), "ProcessaGiroCameraIntMobile")]
 internal static class InteriorCameraButtonPatch
 {
-    static void Prefix(Il2Cpp.MouseOrbitCSHARP __instance, ref bool pegarDoMouse, out (float X, float Y, bool Restore) __state)
+    enum After { Nothing, Record, Restore }
+
+    // Vista deixada pelo botão do meio; o botão direito volta a deixar o jogo centralizar.
+    static (float X, float Y)? _held;
+
+    static void Prefix(Il2Cpp.MouseOrbitCSHARP __instance, ref bool pegarDoMouse, out (After What, float X, float Y) __state)
     {
-        __state = default;
-        if (!ExtraInteraction.PanelOwnsLeftButton || pegarDoMouse) return;
-        if (Input.GetMouseButton(1))
+        __state = (After.Nothing, 0, 0);
+        if (!ExtraInteraction.PanelOwnsLeftButton || pegarDoMouse)
         {
-            pegarDoMouse = true;
+            _held = null;
             return;
         }
 
-        __state = (__instance.xAxisInt, __instance.yAxisInt, true);
+        if (Input.GetMouseButton(1))
+        {
+            pegarDoMouse = true;
+            _held = null;
+        }
+        else if (Input.GetMouseButton(2))
+        {
+            pegarDoMouse = true;
+            __state = (After.Record, 0, 0);
+        }
+        else if (_held is { } held)
+            __state = (After.Restore, held.X, held.Y);
+        else if (Input.GetMouseButton(0))
+            __state = (After.Restore, __instance.xAxisInt, __instance.yAxisInt);
     }
 
-    static void Postfix(Il2Cpp.MouseOrbitCSHARP __instance, (float X, float Y, bool Restore) __state)
+    static void Postfix(Il2Cpp.MouseOrbitCSHARP __instance, (After What, float X, float Y) __state)
     {
-        if (!__state.Restore) return;
+        if (__state.What == After.Record)
+        {
+            _held = (__instance.xAxisInt, __instance.yAxisInt);
+            return;
+        }
+
+        if (__state.What != After.Restore) return;
         __instance.xAxisInt = __state.X;
         __instance.yAxisInt = __state.Y;
         __instance.transform.localEulerAngles = new Vector3(__state.Y, __state.X, 0);

@@ -64,6 +64,7 @@ public sealed class SoundTests : IDisposable
     [Fact]
     public void MissingFileMeansNoSound()
     {
+        Directory.Delete(Path.Combine(_folder, "som"), true);
         SoundReadResult result = SoundManifestReader.Read(_folder, Values);
 
         Assert.True(result.Missing);
@@ -83,7 +84,6 @@ public sealed class SoundTests : IDisposable
     [InlineData("formato = 1\nbancos = [\"som/Master.bank\"]\n\n[[evento]]\nnome = \"event:/A\"\ndisparo = \"nada\"", "Expressão inválida")]
     [InlineData("formato = 1\nbancos = [\"som/Master.bank\"]\n\n[[evento]]\nnome = \"event:/A\"\nquando = \"1\"\nparametros = [\"RPM\"]", "NOME = expressão")]
     [InlineData("formato = 1\nbancos = [\"som/Master.bank\"]\n\n[[evento]]\nnome = \"event:/A\"\nquando = \"1\"\nparametros = [\"RPM = jogo.rpmm\"]", "Expressão inválida")]
-    [InlineData("formato = 1", "Falta \"bancos\"")]
     [InlineData("formato = 1\nbancos = [", "")]
     public void InvalidSoundIsReported(string text, string fragment)
     {

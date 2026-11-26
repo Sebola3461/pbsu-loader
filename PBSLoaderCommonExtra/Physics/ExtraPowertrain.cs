@@ -66,6 +66,12 @@ internal sealed class ExtraPowertrain
     /// <summary>Arrefecimento, bateria e combustível do ônibus Extra atual, ou null fora dele.</summary>
     public SystemsSimulation? Systems { get; private set; }
 
+    /// <summary>Retarder pedido, de 0 a 1 (0 sem retarder).</summary>
+    public double RetarderFraction { get; private set; }
+
+    /// <summary>Rotação na saída do câmbio do último passo, em rpm.</summary>
+    public double TransmissionRpm { get; private set; }
+
     /// <summary>Id do pacote do ônibus atual quando ele tem <c>fisica.toml</c> válido.</summary>
     public string? BusId => _busId;
 
@@ -80,6 +86,8 @@ internal sealed class ExtraPowertrain
         _wireFailed = false;
         _engineOn = false;
         _last = default;
+        RetarderFraction = 0;
+        TransmissionRpm = 0;
         _lastBlock = EngineBlock.None;
         Systems = null;
         if (!Veiculo.Existe || ExtraShaders.ExtraBusId(Veiculo.Pasta) is not { } busId) return;
@@ -213,6 +221,8 @@ internal sealed class ExtraPowertrain
             input[InputData.Retarder],
             VppBridge.ModelInertia(inertia, _physics.FinalDriveRatio, _vppFinalDrive));
         _last = _simulation.Step(step);
+        RetarderFraction = _physics.Retarder is { Levels: > 0 } retarder ? Math.Clamp((double)step.RetarderLevel / retarder.Levels, 0, 1) : 0;
+        TransmissionRpm = step.ShaftRadPerSec * 30 / Math.PI;
         _drive.motorInput = (float)VppBridge.VppTorque(_last.DriveTorqueNm, _physics.FinalDriveRatio, _vppFinalDrive);
         _drive.maxRpm = (float)VppBridge.VppMaxRpm(_last.MaxShaftRadPerSec, _physics.FinalDriveRatio, _vppFinalDrive);
         Systems?.Step(new SystemsInput(Time.fixedDeltaTime, _engineOn && !_last.Stalled, _last.EngineRpm, _last.EngineTorqueNm,

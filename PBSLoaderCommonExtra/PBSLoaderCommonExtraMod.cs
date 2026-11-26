@@ -38,6 +38,7 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
     ExtraSuspension? _suspension;
     ExtraSystemsState? _systemsState;
     Interaction.ExtraInteraction? _interaction;
+    Screens.ExtraScreens? _screens;
 
     /// <inheritdoc />
     public override void OnInitializeMelon()
@@ -51,6 +52,8 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         _systemsState = new ExtraSystemsState(_busState, _powertrain);
         _interaction = new Interaction.ExtraInteraction(LoggerInstance, _busState);
         _powertrain.StartLock = _interaction.StartLockReason;
+        _screens = new Screens.ExtraScreens(LoggerInstance, _busState);
+        _interaction.ButtonEvent += _screens.OnButtonEvent;
         Sdk.VeiculoTrocou += _busRenderer.OnVehicleChanged;
         Sdk.VeiculoTrocou += _busState.OnVehicleChanged;
         Sdk.VeiculoTrocou += _powertrain.OnVehicleChanged;
@@ -62,6 +65,8 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         Sdk.Quadro += _systemsState.Tick;
         Sdk.VeiculoTrocou += _interaction.OnVehicleChanged;
         Sdk.Quadro += _interaction.Tick;
+        Sdk.VeiculoTrocou += _screens.OnVehicleChanged;
+        Sdk.Quadro += _screens.Tick;
     }
 
     /// <inheritdoc />

@@ -117,4 +117,5 @@ public sealed record PackageManifest(
     IReadOnlyList<PartSection>? Parts = null,
     IReadOnlyList<Interaction.ButtonSection>? Buttons = null,
     IReadOnlyList<Interaction.AnimationSection>? Animations = null,
-    IReadOnlyList<Interaction.ClipSection>? Clips = null);
+    IReadOnlyList<Interaction.ClipSection>? Clips = null,
+    IReadOnlyList<Screens.ScreenSection>? Screens = null);

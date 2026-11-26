@@ -81,6 +81,9 @@ internal sealed class ExtraInteraction
         return null;
     }
 
+    /// <summary>Um botão com <c>evento</c> foi usado (a trava deixou).</summary>
+    public event Action<string>? ButtonEvent;
+
     public void OnVehicleChanged()
     {
         Clear();
@@ -272,7 +275,9 @@ internal sealed class ExtraInteraction
 
         if (hover is not null && Input.GetMouseButtonDown(0))
         {
+            bool allowed = hover.Logic.Check().Allowed;
             ButtonEffect? effect = hover.Logic.Press();
+            if (allowed && hover.Logic.Section.Event is { } evt) ButtonEvent?.Invoke(evt);
             if (!hover.Logic.Check().Allowed) { _blockedFlash = true; _blockedUntil = Time.unscaledTime + 1.5f; }
             if (hover.Logic.Held) _held = hover;
             Run(effect);

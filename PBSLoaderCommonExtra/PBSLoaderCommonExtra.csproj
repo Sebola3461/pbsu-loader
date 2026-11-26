@@ -41,7 +41,7 @@
 
   <!-- O MelonLoader carrega de UserLibs as bibliotecas dos mods; a pasta Mods é só para mods. -->
   <Target Name="InstalarDependenciasNoJogo" AfterTargets="Build" Condition="'$(Instalar)' == 'true' And Exists('$(GameDir)\UserLibs')">
-    <Copy SourceFiles="$(OutDir)PBSLoaderCommonExtra.Core.dll;$(OutDir)Tomlyn.dll" DestinationFolder="$(GameDir)\UserLibs" ContinueOnError="true" />
+    <Copy SourceFiles="$(OutDir)PBSLoaderCommonExtra.Core.dll;$(OutDir)Tomlyn.dll;$(OutDir)MoonSharp.Interpreter.dll" DestinationFolder="$(GameDir)\UserLibs" ContinueOnError="true" />
   </Target>
 
 </Project>

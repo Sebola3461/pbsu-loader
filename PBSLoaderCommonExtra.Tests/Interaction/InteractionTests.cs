@@ -105,7 +105,7 @@ public class InteractionTests
     [InlineData("\n[[botao]]\nno = \"X\"\nnome = \"X\"\ntipo = \"alternar\"\nestado = \"nao.existe\"", "não foi declarado")]
     [InlineData("\n[[botao]]\nno = \"X\"\nnome = \"X\"\ntipo = \"alternar\"\nestado = \"motor.temperatura_c\"", "não é um [[estado]] do pacote")]
     [InlineData("\n[[botao]]\nno = \"X\"\nnome = \"X\"\ntipo = \"alternar\"\nestado = \"painel.nivel\"", "não é um [[estado]] do pacote")]
-    [InlineData("\n[[botao]]\nno = \"X\"\nnome = \"X\"\ntipo = \"alternar\"", "precisa de \"estado\" ou de \"acao\"")]
+    [InlineData("\n[[botao]]\nno = \"X\"\nnome = \"X\"\ntipo = \"alternar\"", "precisa de \"estado\", \"acao\" ou \"evento\"")]
     [InlineData("\n[[botao]]\nno = \"X\"\nnome = \"X\"\ntipo = \"alternar\"\nacao = \"partida\"", "tipo = \\\"pressionar\\\"")]
     [InlineData("\n[[botao]]\nno = \"X\"\nnome = \"X\"\ntipo = \"alternar\"\nacao = \"eletrica\"\nrequer = \"painel.chav\"", "Expressão inválida")]
     [InlineData("\n[[botao]]\nno = \"X\"\nnome = \"X\"\ntipo = \"segurar\"\nacao = \"eletrica\"", "não aceita")]

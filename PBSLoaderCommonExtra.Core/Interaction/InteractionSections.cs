@@ -52,8 +52,9 @@ public readonly record struct BlenderAxis(int Index, int Sign);
 /// <param name="BlockedText">Texto da dica quando a trava não deixa, ou null para mostrar a expressão.</param>
 /// <param name="TravelMm">Quanto o botão afunda, em mm.</param>
 /// <param name="TravelAxis">Eixo local do Blender em que afunda.</param>
+/// <param name="Event">Evento entregue a <c>ao_evento</c> dos scripts das telas, ou null.</param>
 public sealed record ButtonSection(string Node, string Title, ButtonKind Kind, string? State, GameAction Action, string? Requires,
-    string? BlockedText, double TravelMm, BlenderAxis TravelAxis);
+    string? BlockedText, double TravelMm, BlenderAxis TravelAxis, string? Event = null);
 
 /// <summary>Um item de <c>[[clipe]]</c>: um clipe do Blender que toca para a frente quando a expressão fica verdadeira e
 /// volta quando fica falsa.</summary>

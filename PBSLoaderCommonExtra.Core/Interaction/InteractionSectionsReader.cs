@@ -75,6 +75,7 @@ internal static class InteractionSectionsReader
         GameAction? action = reader.Choice("acao", required: false, Actions, GameAction.None);
         string? requires = reader.String("requer", required: false);
         string? blocked = reader.String("bloqueado", required: false);
+        string? evt = reader.String("evento", required: false);
         double? travel = reader.Number("curso_mm", required: false, 0, 50, 3);
         BlenderAxis? axis = reader.Choice("curso_eixo", required: false, Axes, new BlenderAxis(1, -1));
         reader.ReportUnknownKeys();
@@ -83,9 +84,9 @@ internal static class InteractionSectionsReader
         bool valid = true;
         if (state is not null) valid &= CheckFlag(reader, registry, state);
         if (requires is not null) valid &= CheckExpression(reader, registry, "requer", requires);
-        if (state is null && action == GameAction.None)
+        if (state is null && action == GameAction.None && evt is null)
         {
-            reader.ReportAtSection(DiagnosticCodes.MissingRequired, "O botão precisa de \"estado\" ou de \"acao\".");
+            reader.ReportAtSection(DiagnosticCodes.MissingRequired, "O botão precisa de \"estado\", \"acao\" ou \"evento\".");
             valid = false;
         }
 
@@ -95,7 +96,7 @@ internal static class InteractionSectionsReader
             valid = false;
         }
 
-        return valid ? new ButtonSection(node, title, kind.Value, state, action.Value, requires, blocked, travel.Value, axis.Value) : null;
+        return valid ? new ButtonSection(node, title, kind.Value, state, action.Value, requires, blocked, travel.Value, axis.Value, evt) : null;
     }
 
     static AnimationSection? ReadAnimation(SectionReader reader, StateRegistry registry)

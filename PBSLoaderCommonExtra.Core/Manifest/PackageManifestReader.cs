@@ -60,7 +60,7 @@ public static class PackageManifestReader
     {
         DoorsArrayName, StateArrayName, ParameterArrayName, PartsArrayName,
         Interaction.InteractionSectionsReader.ButtonArrayName, Interaction.InteractionSectionsReader.AnimationArrayName,
-        Interaction.InteractionSectionsReader.ClipArrayName,
+        Interaction.InteractionSectionsReader.ClipArrayName, Screens.ScreenSectionsReader.ArrayName,
     };
     static readonly Regex ValueNamePattern = new(@"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$", RegexOptions.CultureInvariant);
 
@@ -116,15 +116,16 @@ public static class PackageManifestReader
         List<Interaction.ClipSection> clips = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)
             ? new List<Interaction.ClipSection>()
             : Interaction.InteractionSectionsReader.ReadClips(document, values, FileName, diagnostics);
+        List<Screens.ScreenSection> screens = Screens.ScreenSectionsReader.Read(document, packageDirectory, FileName, diagnostics);
 
         CheckDuplicateNodes(wheels, steering, doors, seats, parts, diagnostics);
-        CheckInteractionNodes(buttons, animations, wheels, steering, doors, seats, parts, diagnostics);
+        CheckInteractionNodes(buttons, animations, screens, wheels, steering, doors, seats, parts, diagnostics);
 
         bool hasErrors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         if (hasErrors || model is null || chassis is null || wheels is null)
             return new ManifestReadResult(null, diagnostics);
 
-        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values, parts, buttons, animations, clips);
+        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values, parts, buttons, animations, clips, screens);
         return new ManifestReadResult(manifest, diagnostics);
     }
 
@@ -286,6 +287,7 @@ public static class PackageManifestReader
 
     // Um nó só pode ser um botão ou uma animação, e nunca uma peça que o jogo já move (roda, volante, porta, junta).
     static void CheckInteractionNodes(List<Interaction.ButtonSection> buttons, List<Interaction.AnimationSection> animations,
+        List<Screens.ScreenSection> screens,
         WheelsSection? wheels, SteeringWheelSection? steering, List<DoorSection> doors, SeatsSection? seats, List<PartSection> parts,
         ICollection<PackageDiagnostic> diagnostics)
     {
@@ -296,7 +298,7 @@ public static class PackageManifestReader
         taken.UnionWith(parts.SelectMany(p => new[] { p.LeftWheel, p.RightWheel, p.Joint }));
 
         var used = new HashSet<string>(StringComparer.Ordinal);
-        foreach (string node in buttons.Select(b => b.Node).Concat(animations.Select(a => a.Node)))
+        foreach (string node in buttons.Select(b => b.Node).Concat(animations.Select(a => a.Node)).Concat(screens.Select(s => s.Node)))
         {
             if (taken.Contains(node))
                 diagnostics.Add(NodeError($"O nó \"{node}\" já é uma peça do ônibus (roda, volante, porta ou junta); botão e animação precisam de nó próprio."));

@@ -91,7 +91,8 @@ public static class ModelConverter
 
         // Botões e animações ficam com o nome do criador (o mod os acha por ele); só precisam existir e ser únicos.
         foreach (string node in (manifest.Buttons ?? Array.Empty<Interaction.ButtonSection>()).Select(b => b.Node)
-                     .Concat((manifest.Animations ?? Array.Empty<Interaction.AnimationSection>()).Select(a => a.Node)))
+                     .Concat((manifest.Animations ?? Array.Empty<Interaction.AnimationSection>()).Select(a => a.Node))
+                     .Concat((manifest.Screens ?? Array.Empty<Screens.ScreenSection>()).Select(s => s.Node)))
             FindSingle(document, node, manifest.Model.File, diagnostics);
         CheckClips(manifest, document, diagnostics);
 

@@ -50,6 +50,12 @@ public static class ShellGenerator
     const float ArticulationPitchDegrees = 5f;
     const float ArticulationMarginM = 0.1f;
 
+    // Onde fica o centro de massa de uma parte entre a junta (0) e o eixo dela (1). O peso que fica na junta pesa na
+    // traseira da parte da frente, atrás do eixo dela, e alivia o eixo dianteiro. No empurrador o motor está no reboque
+    // e o centro de massa fica praticamente sobre o eixo (o articulado nativo usa 0,91).
+    const float PusherTrailerAxleShare = 0.9f;
+    const float PartAxleShare = 0.7f;
+
     const float WheelMassKg = 20f;
     const float WheelCenterOffsetM = 0.1f;
 
@@ -100,7 +106,8 @@ public static class ShellGenerator
         {
             PartLayout part = parts[i];
             float axleZ = (part.WheelLeft.Z + part.WheelRight.Z) / 2;
-            ini.Section($"posCenterOfMass{i + 2}").Position(new Vector3(0, centerOfMassY, (axleZ + part.Joint.Z) / 2));
+            float share = manifest.Chassis.Traction == Traction.Pusher ? PusherTrailerAxleShare : PartAxleShare;
+            ini.Section($"posCenterOfMass{i + 2}").Position(new Vector3(0, centerOfMassY, part.Joint.Z + (axleZ - part.Joint.Z) * share));
             CollisionBox(ini, i + 2, boxes[i + 1]);
             ini.Section($"posJoint{i + 1}").Position(part.Joint)
                 .Section($"articulation{i + 1}_start").Position(part.Joint + new Vector3(0, 0, ArticulationHalfLengthM))

@@ -61,7 +61,7 @@ public class ArticulatedShellTests
         Assert.Contains("[posJoint1]\r\nposX=0\r\nposY=0\r\nposZ=-5.8\r\n", ini);
         Assert.Contains("[articulation1_start]\r\nposX=0\r\nposY=0\r\nposZ=-5.5\r\n", ini);
         Assert.Contains("[articulation1_end]\r\nposX=0\r\nposY=0\r\nposZ=-6.1\r\n", ini);
-        Assert.Equal(-8.4f, Key(ini, "posCenterOfMass2", "posZ"), 3);
+        Assert.Equal(-10.48f, Key(ini, "posCenterOfMass2", "posZ"), 3);
     }
 
     [Fact]

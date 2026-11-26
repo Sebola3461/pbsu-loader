@@ -204,7 +204,7 @@ internal sealed class ExtraSuspension
     }
 
     // As juntas do template ligam os corpos das partes do ônibus. O drive angular sem mola faz o papel do amortecedor
-    // hidráulico da articulação, e o limite vai só no eixo de dobra (o mais alinhado à vertical).
+    // hidráulico da articulação.
     static int ConfigureJoints(ArticulationSection articulation)
     {
         var bodies = new HashSet<IntPtr>();
@@ -224,33 +224,36 @@ internal sealed class ExtraSuspension
         return count;
     }
 
+    // A junta do template torce em torno do eixo lateral, e guinada e rolagem são os dois swings do PhysX, que dividem
+    // um limite em cone elíptico: com a rolagem da curva o cone corta a guinada muito antes do limite dela e as partes
+    // batem. O eixo de torção passa para a vertical (guinada com limite próprio) e o cone fica com rolagem e arfagem,
+    // com os limites que o template dava a elas. Roda logo depois de o ônibus aparecer, ainda reto.
     static void ConfigureJoint(ConfigurableJoint joint, ArticulationSection articulation)
     {
-        Vector3 up = joint.transform.InverseTransformDirection(Vector3.up);
-        Vector3 x = joint.axis.normalized, y = joint.secondaryAxis.normalized, z = Vector3.Cross(x, y).normalized;
-        float ax = Mathf.Abs(Vector3.Dot(up, x)), ay = Mathf.Abs(Vector3.Dot(up, y)), az = Mathf.Abs(Vector3.Dot(up, z));
-        var damper = new JointDrive { positionSpring = 0f, positionDamper = (float)articulation.DampingNmsPerRad, maximumForce = float.MaxValue };
-        joint.rotationDriveMode = RotationDriveMode.XYAndZ;
-        float limit = (float)articulation.LimitDegrees;
+        Vector3[] axes = { joint.axis.normalized, joint.secondaryAxis.normalized, Vector3.Cross(joint.axis, joint.secondaryAxis).normalized };
+        float[] limits = { Mathf.Max(Mathf.Abs(joint.lowAngularXLimit.limit), Mathf.Abs(joint.highAngularXLimit.limit)), joint.angularYLimit.limit, joint.angularZLimit.limit };
+        int vertical = MostAligned(axes, joint.transform.InverseTransformDirection(Vector3.up), -1);
+        int longitudinal = MostAligned(axes, Vector3.forward, vertical);
+        int lateral = 3 - vertical - longitudinal;
 
-        if (ax >= ay && ax >= az)
-        {
-            joint.angularXMotion = ConfigurableJointMotion.Limited;
-            joint.lowAngularXLimit = joint.lowAngularXLimit with { limit = -limit };
-            joint.highAngularXLimit = joint.highAngularXLimit with { limit = limit };
-            joint.angularXDrive = damper;
-        }
-        else if (ay >= az)
-        {
-            joint.angularYMotion = ConfigurableJointMotion.Limited;
-            joint.angularYLimit = joint.angularYLimit with { limit = limit };
-            joint.angularYZDrive = damper;
-        }
-        else
-        {
-            joint.angularZMotion = ConfigurableJointMotion.Limited;
-            joint.angularZLimit = joint.angularZLimit with { limit = limit };
-            joint.angularYZDrive = damper;
-        }
+        joint.axis = axes[vertical];
+        joint.secondaryAxis = axes[longitudinal];
+        float yaw = (float)articulation.LimitDegrees;
+        joint.angularXMotion = joint.angularYMotion = joint.angularZMotion = ConfigurableJointMotion.Limited;
+        joint.lowAngularXLimit = joint.lowAngularXLimit with { limit = -yaw };
+        joint.highAngularXLimit = joint.highAngularXLimit with { limit = yaw };
+        joint.angularYLimit = joint.angularYLimit with { limit = limits[longitudinal] };
+        joint.angularZLimit = joint.angularZLimit with { limit = limits[lateral] };
+        joint.rotationDriveMode = RotationDriveMode.XYAndZ;
+        joint.angularXDrive = new JointDrive { positionSpring = 0f, positionDamper = (float)articulation.DampingNmsPerRad, maximumForce = float.MaxValue };
+        joint.angularYZDrive = new JointDrive { maximumForce = float.MaxValue };
+    }
+
+    static int MostAligned(Vector3[] axes, Vector3 direction, int skip)
+    {
+        int best = -1;
+        for (int i = 0; i < axes.Length; i++)
+            if (i != skip && (best < 0 || Mathf.Abs(Vector3.Dot(axes[i], direction)) > Mathf.Abs(Vector3.Dot(axes[best], direction)))) best = i;
+        return best;
     }
 }

@@ -5,6 +5,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using PBSLoaderCommonExtra.Core.Diagnostics;
 using PBSLoaderCommonExtra.Core.Gltf;
+using PBSLoaderCommonExtra.Core.Interaction;
 using PBSLoaderCommonExtra.Core.Manifest;
 using PBSLoaderCommonExtra.Core.Rendering;
 using PBSLoaderCommonExtra.Core.Text;
@@ -92,6 +93,7 @@ public static class ModelConverter
         foreach (string node in (manifest.Buttons ?? Array.Empty<Interaction.ButtonSection>()).Select(b => b.Node)
                      .Concat((manifest.Animations ?? Array.Empty<Interaction.AnimationSection>()).Select(a => a.Node)))
             FindSingle(document, node, manifest.Model.File, diagnostics);
+        CheckClips(manifest, document, diagnostics);
 
         CheckStrayMarkers(document, renames, manifest.Model.File, diagnostics);
         return renames;
@@ -205,6 +207,19 @@ public static class ModelConverter
         for (int i = 0; i < parts.Count; i++)
             foreach (int node in PartRoots(document, parts[i].NodePrefix, renamed).ToList())
                 document.RenameNode(node, document.NodeName(node) + GameNodeNames.PartSuffix(i + 1));
+    }
+
+    static void CheckClips(PackageManifest manifest, GltfDocument document, ICollection<PackageDiagnostic> diagnostics)
+    {
+        if (manifest.Clips is not { Count: > 0 } clips) return;
+        HashSet<string> names = (document.Json["animations"] as JsonArray ?? new JsonArray())
+            .Select(a => JsonRead.String(JsonRead.Get(a, "name")) ?? "").ToHashSet(StringComparer.Ordinal);
+        foreach (ClipSection clip in clips.Where(c => !names.Contains(c.Name)))
+        {
+            string? closest = NameSuggester.FindClosest(clip.Name, names.Where(n => n.Length > 0));
+            diagnostics.Add(Error(DiagnosticCodes.NodeNotFound, manifest.Model.File, $"O clipe \"{clip.Name}\" do pacote.toml não existe no modelo.")
+                with { Suggestion = closest is null ? null : $"Você quis dizer \"{closest}\"?" });
+        }
     }
 
     static IEnumerable<Rename> FindSeats(GltfDocument document, string prefix, List<Rename> taken, string file,

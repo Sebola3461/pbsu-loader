@@ -49,6 +49,8 @@ internal sealed class ExtraInteraction
     readonly ExtraBusState _state;
     readonly List<Button> _buttons = new();
     readonly List<Animated> _animations = new();
+    readonly List<(ClipLogic Logic, string Name)> _clips = new();
+    Animation? _player;
     readonly Dictionary<IntPtr, Button> _byCollider = new();
     readonly List<GameObject> _created = new();
     MaterialPropertyBlock? _block;
@@ -89,6 +91,52 @@ internal sealed class ExtraInteraction
         foreach (Button button in _buttons)
             if (button.Node != null) button.Node.localPosition = button.BasePosition + button.Travel * (float)button.Logic.Step(dt);
         foreach (Animated animated in _animations) Apply(animated, animated.Logic.Step(dt));
+        UpdateClips();
+    }
+
+    // O Piglet do jogo importa os clipes do Blender num Animation legado na raiz do modelo. Cada clipe fica numa camada
+    // própria (tocar um não para os outros) e em ClampForever (segura a pose da ponta).
+    void BindClips()
+    {
+        if (_manifest?.Clips is not { Count: > 0 } clips || Veiculo.Raiz == null) return;
+        _player = FirstAnimation(Veiculo.Raiz);
+        if (_player == null) { _log.Warning("clipes: o modelo não tem animações importadas"); return; }
+        _player.playAutomatically = false;
+        _player.Stop();
+        int layer = 1;
+        foreach (ClipSection section in clips)
+        {
+            AnimationState? state = _player[section.Name];
+            if (state == null) { _log.Warning($"clipe \"{section.Name}\" não está no modelo"); continue; }
+            state.wrapMode = WrapMode.ClampForever;
+            state.layer = layer++;
+            _clips.Add((new ClipLogic(section, _state.Session!.Registry), section.Name));
+        }
+    }
+
+    // A forma genérica de GetComponentInChildren<Animation> falha na verificação do Il2CppInterop; a lista funciona.
+    static Animation? FirstAnimation(Transform root)
+    {
+        var all = root.GetComponentsInChildren<Animation>(true);
+        return all.Length > 0 ? all[0] : null;
+    }
+
+    void UpdateClips()
+    {
+        if (_player == null) return;
+        foreach ((ClipLogic logic, string name) in _clips)
+        {
+            AnimationState state = _player[name];
+            // Em ClampForever a pose para na ponta, mas o tempo segue correndo além dela; preso aqui, a volta começa
+            // na hora.
+            state.time = Mathf.Clamp(state.time, 0, state.length);
+            if (logic.Update(out bool snap) is not { } speed) continue;
+            state.speed = (float)speed;
+            if (snap) state.time = speed > 0 ? state.length : 0;
+            state.enabled = true;
+            state.weight = 1;
+            _player.Play(name, PlayMode.StopSameLayer);
+        }
     }
 
     // Os nós do modelo só existem depois que o jogo carrega o GLB; tenta a cada segundo até desistir.
@@ -97,7 +145,8 @@ internal sealed class ExtraInteraction
         if (_manifest is null || Time.unscaledTime < _nextTry || Time.unscaledTime - _since > GiveUpSeconds || Veiculo.Raiz == null) return false;
         _nextTry = Time.unscaledTime + RetrySeconds;
         int expected = (_manifest.Buttons?.Count ?? 0) + (_manifest.Animations?.Count ?? 0);
-        if (expected == 0) { _bound = true; return true; }
+        if (expected == 0 && _manifest.Clips is { Count: > 0 } && FirstAnimation(Veiculo.Raiz) == null) return false;
+        if (expected == 0) { BindClips(); _bound = true; return true; }
 
         Dictionary<string, Transform> nodes = IndexNodes(Veiculo.Raiz);
         int found = 0;
@@ -137,8 +186,9 @@ internal sealed class ExtraInteraction
             });
         }
 
+        BindClips();
         _bound = true;
-        _log.Msg($"painel: {_buttons.Count} botão(ões), {_animations.Count} animação(ões)");
+        _log.Msg($"painel: {_buttons.Count} botão(ões), {_animations.Count} animação(ões), {_clips.Count} clipe(s)");
         return true;
     }
 
@@ -309,6 +359,8 @@ internal sealed class ExtraInteraction
         foreach (GameObject created in _created) if (created != null) UnityEngine.Object.Destroy(created);
         _buttons.Clear();
         _animations.Clear();
+        _clips.Clear();
+        _player = null;
         _byCollider.Clear();
         _created.Clear();
         (_hover, _held, _manifest, _bound) = (null, null, null, false);

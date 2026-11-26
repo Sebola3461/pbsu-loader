@@ -98,7 +98,8 @@ public sealed record SeatsSection(string Prefix);
 /// <summary>
 /// O <c>pacote.toml</c> de um ônibus Extra, já validado. <c>Values</c> são os estados e parâmetros declarados em
 /// <c>[[estado]]</c> e <c>[[parametro]]</c> (lista vazia quando não há); <c>Parts</c>, as partes do articulado depois
-/// da frente (vazia no rígido); <c>Buttons</c> e <c>Animations</c>, os <c>[[botao]]</c> e <c>[[animar]]</c>.
+/// da frente (vazia no rígido); <c>Buttons</c>, <c>Animations</c> e <c>Clips</c>, os <c>[[botao]]</c>, <c>[[animar]]</c> e
+/// <c>[[clipe]]</c>.
 /// </summary>
 public sealed record PackageManifest(
     int Format,
@@ -115,4 +116,5 @@ public sealed record PackageManifest(
     IReadOnlyList<State.ValueDefinition> Values,
     IReadOnlyList<PartSection>? Parts = null,
     IReadOnlyList<Interaction.ButtonSection>? Buttons = null,
-    IReadOnlyList<Interaction.AnimationSection>? Animations = null);
+    IReadOnlyList<Interaction.AnimationSection>? Animations = null,
+    IReadOnlyList<Interaction.ClipSection>? Clips = null);

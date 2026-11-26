@@ -14,6 +14,7 @@ internal static class InteractionSectionsReader
 {
     public const string ButtonArrayName = "botao";
     public const string AnimationArrayName = "animar";
+    public const string ClipArrayName = "clipe";
 
     static readonly Dictionary<string, ButtonKind> Kinds = new() { ["alternar"] = ButtonKind.Toggle, ["pressionar"] = ButtonKind.Hold };
     static readonly Dictionary<string, GameAction> Actions = new()
@@ -28,6 +29,28 @@ internal static class InteractionSectionsReader
     {
         ["x"] = new(0, 1), ["y"] = new(1, 1), ["z"] = new(2, 1), ["-x"] = new(0, -1), ["-y"] = new(1, -1), ["-z"] = new(2, -1),
     };
+
+    public static List<ClipSection> ReadClips(TomlDocument document, IReadOnlyList<ValueDefinition> values, string fileName,
+        ICollection<PackageDiagnostic> diagnostics)
+    {
+        StateRegistry registry = StateRegistry.Create(values);
+        var clips = new List<ClipSection>();
+        foreach (TomlSection section in document.Sections.Where(s => s.Name == ClipArrayName && s.IsArrayItem))
+        {
+            var reader = new SectionReader(section, fileName, diagnostics);
+            string? name = reader.String("nome", required: true);
+            string? when = reader.String("quando", required: true);
+            double? speed = reader.Number("velocidade", required: false, 0.05, 20, 1);
+            reader.ReportUnknownKeys();
+            if (name is null || when is null || speed is null || !CheckExpression(reader, registry, "quando", when)) continue;
+            if (clips.Any(c => c.Name == name))
+                reader.ReportAt("nome", DiagnosticCodes.DuplicateNode, $"O clipe \"{name}\" já está em outro [[clipe]].");
+            else
+                clips.Add(new ClipSection(name, when, speed.Value));
+        }
+
+        return clips;
+    }
 
     public static (List<ButtonSection> Buttons, List<AnimationSection> Animations) Read(TomlDocument document,
         IReadOnlyList<ValueDefinition> values, string fileName, ICollection<PackageDiagnostic> diagnostics)

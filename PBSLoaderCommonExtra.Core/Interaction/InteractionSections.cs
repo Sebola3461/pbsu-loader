@@ -55,6 +55,13 @@ public readonly record struct BlenderAxis(int Index, int Sign);
 public sealed record ButtonSection(string Node, string Title, ButtonKind Kind, string? State, GameAction Action, string? Requires,
     string? BlockedText, double TravelMm, BlenderAxis TravelAxis);
 
+/// <summary>Um item de <c>[[clipe]]</c>: um clipe do Blender que toca para a frente quando a expressão fica verdadeira e
+/// volta quando fica falsa.</summary>
+/// <param name="Name">Nome do clipe (a ação do Blender).</param>
+/// <param name="When">Expressão do estado.</param>
+/// <param name="Speed">Velocidade (1 = a duração do Blender).</param>
+public sealed record ClipSection(string Name, string When, double Speed);
+
 /// <summary>Um item de <c>[[animar]]</c>: liga um nó a uma expressão do estado.</summary>
 /// <param name="Node">Nó do GLB.</param>
 /// <param name="Kind">Girar, mover ou mostrar.</param>

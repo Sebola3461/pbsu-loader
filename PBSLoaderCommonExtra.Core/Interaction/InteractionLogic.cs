@@ -145,6 +145,40 @@ public sealed class AnimationLogic
     }
 }
 
+/// <summary>Um clipe do Blender ligado a uma expressão: diz para que lado tocar quando ela muda.</summary>
+public sealed class ClipLogic
+{
+    readonly StateRegistry _registry;
+    readonly Expression _when;
+    bool? _last;
+
+    /// <summary>Liga o clipe ao estado do ônibus.</summary>
+    /// <exception cref="ArgumentException">Expressão inválida (o leitor já recusa).</exception>
+    public ClipLogic(ClipSection section, StateRegistry registry)
+    {
+        Section = section;
+        _registry = registry;
+        _when = Expression.Compile(section.When, registry, out _) ?? throw new ArgumentException("Invalid expression.", nameof(section));
+    }
+
+    /// <summary>A seção do <c>pacote.toml</c>.</summary>
+    public ClipSection Section { get; }
+
+    /// <summary>
+    /// Velocidade com sinal quando a expressão mudou (para a frente ao ficar verdadeira, de volta ao ficar falsa), ou
+    /// null se nada mudou. Na primeira chamada devolve o lado atual com <paramref name="snap"/> = true: o mod põe o
+    /// clipe direto na ponta, sem tocar.
+    /// </summary>
+    public double? Update(out bool snap)
+    {
+        bool now = _when.IsTrue(_registry.Values);
+        snap = _last is null;
+        if (_last == now) return null;
+        _last = now;
+        return now ? Section.Speed : -Section.Speed;
+    }
+}
+
 /// <summary>Eixos locais do Blender no Unity, depois da conversão (glTF Y para cima e o espelho em Z do Piglet).</summary>
 public static class BlenderAxes
 {

@@ -268,4 +268,62 @@ public class InteractionTests
         glb.Node("Botao.Partida", new[] { 0f, 1f, 5f });
         Assert.True(ModelConverter.Convert(manifest, glb.Build()).Succeeded);
     }
+
+    const string Clip = "\n[[clipe]]\nnome = \"Tampa\"\nquando = \"painel.chave\"\nvelocidade = 2\n";
+
+    [Fact]
+    public void ClipsAreRead()
+    {
+        ManifestReadResult result = Read(Panel + Clip);
+
+        Assert.Equal(new ClipSection("Tampa", "painel.chave", 2), Assert.Single(result.Manifest!.Clips!));
+    }
+
+    [Theory]
+    [InlineData("\n[[clipe]]\nnome = \"A\"\nquando = \"painel.chave +\"", "Expressão inválida")]
+    [InlineData("\n[[clipe]]\nnome = \"A\"\nquando = \"1\"\n\n[[clipe]]\nnome = \"A\"\nquando = \"0\"", "já está em outro")]
+    [InlineData("\n[[clipe]]\nnome = \"A\"", "Falta \"quando\"")]
+    public void InvalidClipsAreReported(string extra, string fragment)
+    {
+        ManifestReadResult result = Read(Panel + extra);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Diagnostics, d => d.Message.Contains(fragment));
+    }
+
+    [Fact]
+    public void ClipSnapsFirstThenPlaysEachChange()
+    {
+        StateRegistry registry = Registry();
+        var clip = new ClipLogic(new ClipSection("Tampa", "painel.chave", 2), registry);
+
+        Assert.Equal(-2, clip.Update(out bool snap));
+        Assert.True(snap);
+        Assert.Null(clip.Update(out snap));
+        registry.SetFlag(registry.IndexOf("painel.chave"), true);
+        Assert.Equal(2, clip.Update(out snap));
+        Assert.False(snap);
+        Assert.Throws<ArgumentException>(() => new ClipLogic(new ClipSection("T", "nada", 1), registry));
+    }
+
+    [Fact]
+    public void ConverterRequiresTheClipsWithSuggestion()
+    {
+        using var folder = new PackageFolder();
+        folder.WriteManifest(PackageFolder.ValidManifest + "\n[[estado]]\nnome = \"painel.chave\"\n\n[[clipe]]\nnome = \"AbrirTampa\"\nquando = \"painel.chave\"\n");
+        PackageManifest manifest = PackageManifestReader.Read(folder.Path).Manifest!;
+        TestGlb glb = SampleBus.Glb();
+        var animation = new System.Text.Json.Nodes.JsonObject
+        {
+            ["name"] = "AbrirTampas", ["channels"] = new System.Text.Json.Nodes.JsonArray(), ["samplers"] = new System.Text.Json.Nodes.JsonArray(),
+        };
+        glb.Json["animations"] = new System.Text.Json.Nodes.JsonArray(animation);
+
+        PackageDiagnostic missing = Assert.Single(ModelConverter.Convert(manifest, glb.Build()).Diagnostics, d => d.Code == DiagnosticCodes.NodeNotFound);
+        Assert.Equal("Você quis dizer \"AbrirTampas\"?", missing.Suggestion);
+
+        animation["name"] = "AbrirTampa";
+        Assert.True(ModelConverter.Convert(manifest, glb.Build()).Succeeded);
+        Assert.Single(ModelConverter.Convert(manifest, SampleBus.Glb().Build()).Diagnostics, d => d.Code == DiagnosticCodes.NodeNotFound);
+    }
 }

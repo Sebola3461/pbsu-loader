@@ -60,6 +60,7 @@ public static class PackageManifestReader
     {
         DoorsArrayName, StateArrayName, ParameterArrayName, PartsArrayName,
         Interaction.InteractionSectionsReader.ButtonArrayName, Interaction.InteractionSectionsReader.AnimationArrayName,
+        Interaction.InteractionSectionsReader.ClipArrayName,
     };
     static readonly Regex ValueNamePattern = new(@"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$", RegexOptions.CultureInvariant);
 
@@ -112,6 +113,9 @@ public static class PackageManifestReader
         var (buttons, animations) = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)
             ? (new List<Interaction.ButtonSection>(), new List<Interaction.AnimationSection>())
             : Interaction.InteractionSectionsReader.Read(document, values, FileName, diagnostics);
+        List<Interaction.ClipSection> clips = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)
+            ? new List<Interaction.ClipSection>()
+            : Interaction.InteractionSectionsReader.ReadClips(document, values, FileName, diagnostics);
 
         CheckDuplicateNodes(wheels, steering, doors, seats, parts, diagnostics);
         CheckInteractionNodes(buttons, animations, wheels, steering, doors, seats, parts, diagnostics);
@@ -120,7 +124,7 @@ public static class PackageManifestReader
         if (hasErrors || model is null || chassis is null || wheels is null)
             return new ManifestReadResult(null, diagnostics);
 
-        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values, parts, buttons, animations);
+        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values, parts, buttons, animations, clips);
         return new ManifestReadResult(manifest, diagnostics);
     }
 

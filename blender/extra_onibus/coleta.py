@@ -85,6 +85,11 @@ def _parte(onibus, indice):
     return next((p for p in onibus.partes if p.indice == indice), None)
 
 
+def objetos_da_acao(acao) -> list:
+    """Nomes dos objetos que tocam a ação (o nome da ação nem sempre diz de quem ela é)."""
+    return sorted(o.name for o in bpy.data.objects if o.animation_data and o.animation_data.action == acao)
+
+
 def fisica_da_cena(cena) -> fisica.Fisica:
     """Formulário da cena como fisica.Fisica (os campos têm os mesmos nomes)."""
     origem = cena.extra_onibus.fisica

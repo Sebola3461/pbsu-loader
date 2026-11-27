@@ -16,7 +16,12 @@ class EXTRA_UL_partes(bpy.types.UIList):
 
 class EXTRA_UL_clipes(bpy.types.UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index=0):
-        layout.label(text=item.acao.name if item.acao else "(escolha a ação)")
+        from . import coleta
+        if item.acao is None:
+            layout.label(text="(escolha a ação)")
+            return
+        objetos = coleta.objetos_da_acao(item.acao)
+        layout.label(text=f"{item.acao.name} → {', '.join(objetos) if objetos else 'nenhum objeto'}", icon="ACTION")
 
 
 def _lista(layout, cena, nome, lista, colecao, ativo, campos):
@@ -129,6 +134,7 @@ class EXTRA_PT_estado(bpy.types.Panel):
             _lista(layout, cena, "partes", "EXTRA_UL_partes", "partes", "parte_ativa", lambda p: ("colecao", "massa_kg"))
         layout.label(text="Clipes do Blender")
         _lista(layout, cena, "clipes", "EXTRA_UL_clipes", "clipes", "clipe_ativo", lambda c: ("acao", "quando", "velocidade"))
+        layout.operator("extra_onibus.clipes_da_selecao", icon="ADD")
 
 
 class EXTRA_PT_material(bpy.types.Panel):

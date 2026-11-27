@@ -112,6 +112,33 @@ class EXTRA_OT_material(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class EXTRA_OT_clipes_da_selecao(bpy.types.Operator):
+    bl_idname = "extra_onibus.clipes_da_selecao"
+    bl_label = "Clipes dos objetos selecionados"
+    bl_description = "Cria um clipe para a animação de cada objeto selecionado que ainda não tem clipe"
+    bl_options = {"UNDO"}
+
+    def execute(self, context):
+        extra = context.scene.extra_onibus
+        ja = {c.acao for c in extra.clipes if c.acao is not None}
+        quando = next((c.quando for c in extra.clipes if c.quando), "")
+        novos = 0
+        for objeto in context.selected_objects:
+            acao = objeto.animation_data.action if objeto.animation_data else None
+            if acao is None or acao in ja:
+                continue
+            clipe = extra.clipes.add()
+            clipe.acao, clipe.quando = acao, quando
+            ja.add(acao)
+            novos += 1
+        if not novos:
+            self.report({"WARNING"}, "Nenhum objeto selecionado tem animação sem clipe.")
+            return {"CANCELLED"}
+        extra.clipe_ativo = len(extra.clipes) - 1
+        self.report({"INFO"}, f"{novos} clipe(s) criado(s); confira o \"Toca quando\" de cada um.")
+        return {"FINISHED"}
+
+
 class EXTRA_OT_previa_tela(bpy.types.Operator):
     bl_idname = "extra_onibus.previa_tela"
     bl_label = "Prévia da orientação"
@@ -137,4 +164,4 @@ def validar(preferencias, pasta) -> str:
     return texto if saida.returncode == 0 else "ERRO\n" + texto
 
 
-CLASSES = (EXTRA_OT_verificar, EXTRA_OT_exportar, EXTRA_OT_material, EXTRA_OT_previa_tela)
+CLASSES = (EXTRA_OT_verificar, EXTRA_OT_exportar, EXTRA_OT_material, EXTRA_OT_clipes_da_selecao, EXTRA_OT_previa_tela)

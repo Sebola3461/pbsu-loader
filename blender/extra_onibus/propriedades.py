@@ -135,6 +135,8 @@ class ExtraCena(bpy.types.PropertyGroup):
     gerar_fisica: BoolProperty(name="Gerar o fisica.toml pelo plugin", default=True,
                                description="Desligado, o plugin não mexe no fisica.toml que estiver na pasta")
     fisica: PointerProperty(type=ExtraFisica)
+    som_guids: BoolProperty(name="Levar os arquivos de GUIDs", default=True,
+                            description="Copia GUIDs.txt e .bank.guids junto com os bancos; dão nome aos eventos quando falta o Master.strings.bank")
     pasta_som: StringProperty(name="Bancos do FMOD", subtype="DIR_PATH",
                               description="Pasta de build do FMOD Studio (Build/Desktop); os .bank são copiados para som/ do pacote")
     valores: CollectionProperty(type=ExtraValor)

@@ -32,8 +32,16 @@ public sealed record SoundEventSection(string Path, string? While, string? Trigg
 /// <param name="MuteGameEngine">Silenciar o som de motor da casca do jogo (motor, retarder, câmbio).</param>
 /// <param name="Automatic">Ligar sozinho os eventos e parâmetros com nomes da convenção (<see cref="SoundConventions"/>).</param>
 /// <param name="Roles">Eventos com papel dado na tabela <c>[papeis]</c>, para bancos com nomes fora da convenção.</param>
+/// <param name="Names">Nomes dos arquivos de GUIDs de <c>som/</c>, para bancos sem o <c>Master.strings.bank</c>.</param>
 public sealed record SoundManifest(IReadOnlyList<string> Banks, IReadOnlyList<SoundEventSection> Events, bool MuteGameEngine = true,
-    bool Automatic = true, IReadOnlyDictionary<SoundRole, string>? Roles = null);
+    bool Automatic = true, IReadOnlyDictionary<SoundRole, string>? Roles = null, SoundNames? Names = null)
+{
+    /// <summary>
+    /// Há um <c>Master.bank</c> entre os bancos. Sem ele o FMOD carrega os outros, mas nenhum evento toca: o mixer e os
+    /// barramentos moram no Master do mesmo projeto (nos mods da SCS, o do projeto modelo deles).
+    /// </summary>
+    public bool HasMasterBank => Banks.Any(b => Path.GetFileName(b).Equals("Master.bank", StringComparison.OrdinalIgnoreCase));
+}
 
 /// <summary>Resultado da leitura do <c>som.toml</c>.</summary>
 /// <param name="Manifest">O som, ou null se faltou ou deu erro.</param>
@@ -87,7 +95,7 @@ public static class SoundManifestReader
             IReadOnlyList<string> found = DiscoverBanks(packageDirectory);
             return found.Count == 0
                 ? new SoundReadResult(null, diagnostics, true)
-                : new SoundReadResult(new SoundManifest(found, Array.Empty<SoundEventSection>()), diagnostics, false);
+                : new SoundReadResult(new SoundManifest(found, Array.Empty<SoundEventSection>(), Names: NamesOf(packageDirectory)), diagnostics, false);
         }
         if (text is null) return new SoundReadResult(null, diagnostics, false);
 
@@ -118,8 +126,10 @@ public static class SoundManifestReader
             ReadRoles(new SectionReader(section, FileName, diagnostics), section, roles);
 
         bool failed = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
-        return new SoundReadResult(failed ? null : new SoundManifest(banks, events, mute ?? true, automatic ?? true, roles), diagnostics, false);
+        return new SoundReadResult(failed ? null : new SoundManifest(banks, events, mute ?? true, automatic ?? true, roles, NamesOf(packageDirectory)), diagnostics, false);
     }
+
+    static SoundNames NamesOf(string packageDirectory) => SoundNames.FromFolder(Path.Combine(packageDirectory, BankFolder));
 
     // [papeis]: cada chave é um papel da convenção (motor, partida, porta_abrir...) e o valor, o caminho do evento.
     static void ReadRoles(SectionReader reader, TomlSection section, Dictionary<SoundRole, string> roles)

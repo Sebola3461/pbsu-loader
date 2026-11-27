@@ -40,7 +40,7 @@ public sealed class SoundConventionTests : IDisposable
     public void ParametersComeFromTheirNames(string name, SoundSignal signal) => Assert.Equal(signal, SoundConventions.SignalOf(name));
 
     [Fact]
-    public void UnknownParameterIsIgnored() => Assert.Null(SoundConventions.SignalOf("play"));
+    public void UnknownParameterIsIgnored() => Assert.Null(SoundConventions.SignalOf("cabin_rot"));
 
     [Fact]
     public void FractionsAreScaledToTheParameterRangeAndRealValuesClamped()
@@ -141,8 +141,9 @@ public sealed class SoundConventionTests : IDisposable
         SoundReadResult result = SoundManifestReader.Read(_folder, Array.Empty<ValueDefinition>());
 
         Assert.False(result.Missing);
-        Assert.Equal(new SoundManifest(new[] { "som/Master.bank" }, Array.Empty<SoundEventSection>()) with { Banks = result.Manifest!.Banks, Events = result.Manifest.Events },
-            result.Manifest);
+        Assert.Equal(new[] { "som/Master.bank" }, result.Manifest!.Banks);
+        Assert.Empty(result.Manifest.Events);
+        Assert.Same(SoundNames.Empty, result.Manifest.Names);
         Assert.True(result.Manifest.Automatic);
     }
 
@@ -185,7 +186,7 @@ public sealed class SoundConventionTests : IDisposable
     }
 
     [Theory]
-    [InlineData("buzina = \"event:/a\"", "não é um papel")]
+    [InlineData("assobio = \"event:/a\"", "não é um papel")]
     [InlineData("motor = \"Car Engine\"", "event:/")]
     public void BadRolesAreReported(string line, string fragment)
     {

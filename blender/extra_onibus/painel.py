@@ -69,6 +69,8 @@ class EXTRA_PT_pacote(bpy.types.Panel):
         layout.prop(extra, "raio_m")
         layout.prop(extra, "pasta")
         layout.prop(extra, "pasta_som")
+        if extra.pasta_som:
+            layout.prop(extra, "som_guids")
         linha = layout.row()
         linha.operator("extra_onibus.verificar", icon="CHECKMARK")
         linha.operator("extra_onibus.exportar", icon="EXPORT")

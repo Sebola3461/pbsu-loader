@@ -46,6 +46,24 @@ public enum SoundRole
 
     /// <summary>Uma vez ao soltar o pedal de freio (alívio do ar).</summary>
     BrakeRelease,
+
+    /// <summary>Contínuo enquanto a buzina é pedida.</summary>
+    Horn,
+
+    /// <summary>Contínuo com a ré engatada (alarme de ré).</summary>
+    Reverse,
+
+    /// <summary>Uma vez quando a luz da seta apaga, em cada piscada.</summary>
+    IndicatorOff,
+
+    /// <summary>Uma vez ao puxar o freio de estacionamento.</summary>
+    HandbrakeApply,
+
+    /// <summary>Uma vez ao soltar o freio de estacionamento.</summary>
+    HandbrakeRelease,
+
+    /// <summary>Uma vez quando o compressor para de carregar (válvula de descarga).</summary>
+    AirCutoff,
 }
 
 /// <summary>Grandeza do ônibus que alimenta um parâmetro do FMOD reconhecido pelo nome.</summary>
@@ -83,12 +101,18 @@ public enum SoundSignal
 
     /// <summary>Rotação na saída do câmbio, em rpm (valor real).</summary>
     TransmissionRpm,
+
+    /// <summary>Motor funcionando (1) ou não (0); é o <c>play</c> dos sons de motor da SCS.</summary>
+    Play,
+
+    /// <summary>Câmera fora do ônibus (1) ou dentro (0).</summary>
+    Outside,
 }
 
 /// <summary>O estado do ônibus que os sons automáticos usam, lido a cada quadro.</summary>
 public readonly record struct SoundSignals(bool EngineRunning, double Rpm, double Load, double Throttle, double Brake, double Retarder,
     double SpeedKmh, int Gear, double Air, bool Inside, double TransmissionRpm, bool DoorsOpen, bool Indicator, bool Handbrake,
-    bool Fan, bool Compressor, double IdleRpm, double CutoffRpm);
+    bool Fan, bool Compressor, double IdleRpm, double CutoffRpm, bool Horn = false);
 
 /// <summary>
 /// Convenção de nomes do som automático: o papel de cada evento vem do fim do caminho (<c>event:/Onibus/Motor</c>) e a
@@ -99,18 +123,24 @@ public static class SoundConventions
 {
     static readonly Dictionary<string, SoundRole> Roles = Table(new (SoundRole, string[])[]
     {
-        (SoundRole.Engine, new[] { "motor", "engine" }),
+        (SoundRole.Engine, new[] { "motor", "engine", "exhaust", "escapamento", "turbo" }),
         (SoundRole.Start, new[] { "partida", "start", "starter", "motor_partida", "engine_start" }),
         (SoundRole.Stop, new[] { "desligar", "desligamento", "stop", "engine_stop", "motor_desligar" }),
         (SoundRole.Retarder, new[] { "retarder", "retardador" }),
         (SoundRole.Fan, new[] { "ventoinha", "ventilador", "fan" }),
         (SoundRole.Compressor, new[] { "compressor", "compressor_ar", "air_compressor" }),
-        (SoundRole.Rolling, new[] { "rodagem", "pneus", "rolling", "tyres", "tires", "road" }),
+        (SoundRole.Rolling, new[] { "rodagem", "pneus", "rolling", "tyres", "tires", "road", "aero_noise", "vento" }),
         (SoundRole.DoorOpen, new[] { "porta_abrir", "porta_abre", "abrir_porta", "door_open" }),
         (SoundRole.DoorClose, new[] { "porta_fechar", "porta_fecha", "fechar_porta", "door_close" }),
-        (SoundRole.Indicator, new[] { "seta", "pisca", "indicator", "blinker", "turn_signal" }),
+        (SoundRole.Indicator, new[] { "seta", "pisca", "indicator", "blinker", "blinker_on", "turn_signal", "seta_on", "pisca_on" }),
+        (SoundRole.IndicatorOff, new[] { "blinker_off", "seta_off", "pisca_off", "indicator_off" }),
+        (SoundRole.Horn, new[] { "buzina", "horn", "air_horn", "buzina_ar" }),
+        (SoundRole.Reverse, new[] { "reverse", "alarme_re", "bip_re", "reverse_beep" }),
+        (SoundRole.HandbrakeApply, new[] { "stick_park_brake", "puxar_freio_de_mao", "handbrake_on", "park_brake_on" }),
+        (SoundRole.HandbrakeRelease, new[] { "stick_park_brake_off", "soltar_freio_de_mao", "handbrake_off", "park_brake_off" }),
+        (SoundRole.AirCutoff, new[] { "air_cutoff", "descarga_compressor", "corte_compressor" }),
         (SoundRole.Handbrake, new[] { "freio_de_mao", "freio_estacionamento", "handbrake", "parking_brake" }),
-        (SoundRole.GearShift, new[] { "cambio", "troca_marcha", "troca_de_marcha", "gear_shift", "shift", "gearbox" }),
+        (SoundRole.GearShift, new[] { "cambio", "troca_marcha", "troca_de_marcha", "gear_shift", "shift", "gearbox", "air_gear" }),
         (SoundRole.BrakeRelease, new[] { "alivio_freio", "freio_ar", "brake_release", "air_brake" }),
     });
 
@@ -121,19 +151,43 @@ public static class SoundConventions
         (SoundSignal.Throttle, new[] { "acelerador", "throttle", "gas" }),
         (SoundSignal.Brake, new[] { "freio", "brake" }),
         (SoundSignal.Retarder, new[] { "retarder", "retardador" }),
-        (SoundSignal.SpeedKmh, new[] { "velocidade", "speed", "kmh" }),
+        (SoundSignal.SpeedKmh, new[] { "velocidade", "speed", "kmh", "aero_speed" }),
         (SoundSignal.Gear, new[] { "marcha", "gear" }),
         (SoundSignal.Turbo, new[] { "turbo", "boost" }),
         (SoundSignal.Air, new[] { "ar", "air", "air_pressure", "pressao_ar" }),
         (SoundSignal.Inside, new[] { "interno", "interior", "inside" }),
         (SoundSignal.TransmissionRpm, new[] { "trans_rpm", "cambio_rpm", "cardan_rpm", "transmission_rpm" }),
+        (SoundSignal.Play, new[] { "play", "tocar" }),
+        (SoundSignal.Outside, new[] { "cabin_out", "externo", "exterior", "outside" }),
     });
 
-    /// <summary>Papel do evento pelo último trecho do caminho, ou null se não for reconhecido.</summary>
+    /// <summary>
+    /// Papel do evento pelo último trecho do caminho, ou null se não for reconhecido. Um número no fim
+    /// (<c>horn_01</c>, <c>air_horn_04</c>) é ignorado.
+    /// </summary>
     public static SoundRole? RoleOf(string eventPath)
     {
         int slash = eventPath.LastIndexOf('/');
-        return Roles.TryGetValue(Normalize(slash >= 0 ? eventPath[(slash + 1)..] : eventPath), out SoundRole role) ? role : null;
+        string name = Normalize(slash >= 0 ? eventPath[(slash + 1)..] : eventPath);
+        if (Roles.TryGetValue(name, out SoundRole role)) return role;
+        string withoutNumber = name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9').TrimEnd('_');
+        return withoutNumber.Length < name.Length && Roles.TryGetValue(withoutNumber, out role) ? role : null;
+    }
+
+    /// <summary>
+    /// Papel de um evento sem nome (banco sem <c>Master.strings.bank</c> nem arquivo de GUIDs que bata) pelos parâmetros
+    /// dele, como no modelo de som da SCS: com <c>rpm</c> é motor ou escapamento, com <c>turbo</c> e <c>play</c> é turbo
+    /// (os dois tocam com o motor), com <c>retarder</c> é retarder. Eventos de uma vez não têm como ser reconhecidos.
+    /// </summary>
+    public static SoundRole? RoleFromParameters(IEnumerable<string> parameterNames, bool oneShot)
+    {
+        if (oneShot) return null;
+        var signals = new HashSet<SoundSignal>();
+        foreach (string name in parameterNames)
+            if (SignalOf(name) is { } signal) signals.Add(signal);
+        if (signals.Contains(SoundSignal.Rpm) && signals.Contains(SoundSignal.Play)) return SoundRole.Engine;
+        if (signals.Contains(SoundSignal.Turbo) && signals.Contains(SoundSignal.Play)) return SoundRole.Engine;
+        return signals.Contains(SoundSignal.Retarder) ? SoundRole.Retarder : null;
     }
 
     /// <summary>Grandeza do parâmetro pelo nome, ou null se não for reconhecido.</summary>
@@ -157,6 +211,8 @@ public static class SoundConventions
         SoundSignal.Turbo => s.Load * Math.Clamp((s.Rpm - s.IdleRpm) / Math.Max(1, s.CutoffRpm - s.IdleRpm), 0, 1),
         SoundSignal.Air => s.Air,
         SoundSignal.Inside => s.Inside ? 1 : 0,
+        SoundSignal.Play => s.EngineRunning ? 1 : 0,
+        SoundSignal.Outside => s.Inside ? 0 : 1,
         _ => Math.Abs(s.TransmissionRpm),
     };
 
@@ -235,6 +291,8 @@ public sealed class AutoSoundLogic
         SoundRole.Fan => s.Fan,
         SoundRole.Compressor => s.Compressor,
         SoundRole.Rolling => Math.Abs(s.SpeedKmh) > MovingKmh,
+        SoundRole.Horn => s.Horn,
+        SoundRole.Reverse => s.Gear < 0,
         _ => null,
     };
 
@@ -247,6 +305,10 @@ public sealed class AutoSoundLogic
             case SoundRole.DoorOpen: return !before.DoorsOpen && now.DoorsOpen;
             case SoundRole.DoorClose: return before.DoorsOpen && !now.DoorsOpen;
             case SoundRole.Indicator: return !before.Indicator && now.Indicator;
+            case SoundRole.IndicatorOff: return before.Indicator && !now.Indicator;
+            case SoundRole.HandbrakeApply: return !before.Handbrake && now.Handbrake;
+            case SoundRole.HandbrakeRelease: return before.Handbrake && !now.Handbrake;
+            case SoundRole.AirCutoff: return before.Compressor && !now.Compressor;
             case SoundRole.Handbrake: return before.Handbrake != now.Handbrake;
             case SoundRole.GearShift: return before.Gear != now.Gear;
             default:

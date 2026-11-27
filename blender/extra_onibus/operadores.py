@@ -1,12 +1,11 @@
 """Operadores Verificar e Exportar pacote."""
-import glob
 import os
 import shutil
 import subprocess
 
 import bpy
 
-from . import coleta, fisica, materiais, pacote
+from . import coleta, fisica, materiais, pacote, som
 
 FISICA_MODELO = os.path.join(os.path.dirname(__file__), "modelos", "fisica.toml")
 
@@ -65,9 +64,11 @@ class EXTRA_OT_exportar(bpy.types.Operator):
             destino = os.path.join(destino_scripts, nome_script)
             if os.path.normcase(os.path.abspath(origem)) != os.path.normcase(os.path.abspath(destino)):
                 shutil.copyfile(origem, destino)
-        copiados = copiar_bancos(bpy.path.abspath(cena.extra_onibus.pasta_som), pasta)
+        copiados, avisos = som.copiar_som(bpy.path.abspath(cena.extra_onibus.pasta_som), pasta, cena.extra_onibus.som_guids)
         if copiados:
-            self.report({"INFO"}, f"{copiados} banco(s) do FMOD copiados para som/.")
+            self.report({"INFO"}, f"{copiados} arquivo(s) de som copiados para som/.")
+        for aviso in avisos:
+            self.report({"WARNING"}, aviso)
 
         resultado = validar(_preferencias(context), pasta)
         nivel = {"ERROR"} if resultado.startswith("ERRO") else {"INFO"}
@@ -93,22 +94,6 @@ def exportar_glb(cena, caminho):
             objeto = bpy.data.objects.get(novo)
             if objeto is not None:
                 objeto.name = antigo
-
-
-def copiar_bancos(origem, pasta) -> int:
-    """Troca os .bank de som/ pelos da pasta de build do FMOD Studio; sem origem, não mexe em som/."""
-    if not origem or not os.path.isdir(origem):
-        return 0
-    bancos = glob.glob(os.path.join(origem, "*.bank"))
-    if not bancos:
-        return 0
-    destino = os.path.join(pasta, "som")
-    os.makedirs(destino, exist_ok=True)
-    for antigo in glob.glob(os.path.join(destino, "*.bank")):
-        os.remove(antigo)
-    for banco in bancos:
-        shutil.copyfile(banco, os.path.join(destino, os.path.basename(banco)))
-    return len(bancos)
 
 
 class EXTRA_OT_material(bpy.types.Operator):

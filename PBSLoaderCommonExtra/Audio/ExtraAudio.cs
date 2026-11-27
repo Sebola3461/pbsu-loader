@@ -47,6 +47,7 @@ internal sealed class ExtraAudio
     readonly List<Sound> _sounds = new();
     Studio.System _studio;
     Studio.Bus _master;
+    SoundNames _names = SoundNames.Empty;
     bool _ready;
     PackageManifest? _manifest;
     SoundManifest? _sound;
@@ -127,6 +128,10 @@ internal sealed class ExtraAudio
         SoundReadResult read = SoundManifestReader.Read(packageDirectory, manifest.Values);
         foreach (PackageDiagnostic diagnostic in read.Diagnostics) _log.Error($"{manifest.Id}: {diagnostic}");
         if (read.Manifest is not { } sound) return;
+        _names = sound.Names ?? SoundNames.Empty;
+        if (!sound.HasMasterBank)
+            _log.Warning($"{manifest.Id}: falta o Master.bank em {SoundManifestReader.BankFolder}/; sem ele o FMOD carrega os bancos, mas nenhum evento toca. " +
+                         "Use o Master do mesmo projeto do FMOD Studio (nos sons da SCS, o do projeto modelo deles).");
 
         foreach (string bank in sound.Banks)
         {
@@ -142,7 +147,7 @@ internal sealed class ExtraAudio
         Dictionary<string, Transform> nodes = IndexNodes();
         foreach (SoundEventSection section in sound.Events)
         {
-            if (!Check(_studio.getEvent(section.Path, out Studio.EventDescription description), $"achar {section.Path}")) continue;
+            if (!FindEvent(section.Path, out Studio.EventDescription description)) continue;
             Transform? node = null;
             if (section.Node is { } name && !nodes.TryGetValue(name.Replace('.', '_'), out node))
                 _log.Warning($"som \"{section.Path}\": nó \"{name}\" não está no modelo; o som fica no centro do ônibus");
@@ -158,12 +163,45 @@ internal sealed class ExtraAudio
                  (MutesGameEngine ? "; motor do jogo calado" : "; sem som de motor próprio, o motor do jogo continua"));
     }
 
+    // Com o Master.strings.bank o FMOD acha pelo caminho; sem ele, o caminho vira ID pelo arquivo de GUIDs.
+    bool FindEvent(string path, out Studio.EventDescription description)
+    {
+        if (_studio.getEvent(path, out description) == FMOD.RESULT.OK) return true;
+        return _names.IdOf(path) is { } id
+            ? Check(_studio.getEvent("{" + id + "}", out description), $"achar {path}")
+            : Check(FMOD.RESULT.ERR_EVENT_NOTFOUND, $"achar {path}");
+    }
+
+    string? PathOf(Studio.EventDescription description)
+    {
+        if (description.getPath(out string path) == FMOD.RESULT.OK) return path;
+        return description.getID(out FMOD.GUID id) == FMOD.RESULT.OK ? _names.PathOf(ToGuid(id)) : null;
+    }
+
+    static SoundRole? RoleFromParameters(Studio.EventDescription description)
+    {
+        description.isOneshot(out bool oneShot);
+        description.getParameterDescriptionCount(out int count);
+        var names = new List<string>(count);
+        for (int i = 0; i < count; i++)
+            if (description.getParameterDescriptionByIndex(i, out Studio.PARAMETER_DESCRIPTION parameter) == FMOD.RESULT.OK) names.Add(parameter.name);
+        return SoundConventions.RoleFromParameters(names, oneShot);
+    }
+
+    // FMOD.GUID tem a mesma disposição de 16 bytes do System.Guid (Data1, Data2, Data3 e os 8 bytes de Data4).
+    static Guid ToGuid(FMOD.GUID id)
+    {
+        var bytes = new byte[16];
+        Buffer.BlockCopy(new[] { id.Data1, id.Data2, id.Data3, id.Data4 }, 0, bytes, 0, 16);
+        return new Guid(bytes);
+    }
+
     // Eventos com papel dado no [papeis] do som.toml (bancos com nomes fora da convenção).
     void AddRoleEvents(SoundManifest sound)
     {
         foreach ((SoundRole role, string path) in sound.Roles ?? new Dictionary<SoundRole, string>())
         {
-            if (_sounds.Any(s => s.Path == path) || !Check(_studio.getEvent(path, out Studio.EventDescription description), $"achar {path}")) continue;
+            if (_sounds.Any(s => s.Path == path) || !FindEvent(path, out Studio.EventDescription description)) continue;
             _sounds.Add(Describe(new Sound { Path = path, Auto = new AutoSoundLogic(role), Description = description }));
         }
     }
@@ -177,8 +215,11 @@ internal sealed class ExtraAudio
             if (bank.getEventList(out Studio.EventDescription[] events) != FMOD.RESULT.OK) continue;
             foreach (Studio.EventDescription description in events)
             {
-                if (description.getPath(out string path) != FMOD.RESULT.OK || declared.Contains(path)) continue;
-                if (SoundConventions.RoleOf(path) is not { } role) continue;
+                string? named = PathOf(description);
+                string path = named ?? (description.getID(out FMOD.GUID id) == FMOD.RESULT.OK ? "{" + ToGuid(id) + "}" : "");
+                if (path.Length == 0 || declared.Contains(path)) continue;
+                SoundRole? found = named is not null ? SoundConventions.RoleOf(named) : RoleFromParameters(description);
+                if (found is not { } role) continue;
                 _sounds.Add(Describe(new Sound { Path = path, Auto = new AutoSoundLogic(role), Description = description }));
                 declared.Add(path);
             }
@@ -211,7 +252,7 @@ internal sealed class ExtraAudio
             PBSLoaderCommonUtils.Simulacao.Ar.PressaoCorte > 0 ? PBSLoaderCommonUtils.Simulacao.Ar.Pressao / PBSLoaderCommonUtils.Simulacao.Ar.PressaoCorte : 0,
             Vista.Interna, _powertrain.TransmissionRpm, Flag("jogo.portas_abertas"), Flag("jogo.pisca_aceso"), Veiculo.Pedais.FreioDeMaoPuxado,
             Flag(PBSLoaderCommonExtra.Core.State.BuiltInValues.Fan), PBSLoaderCommonUtils.Simulacao.Ar.CompressorCarregando,
-            physics?.Engine.IdleRpm ?? 600, physics?.Engine.CutoffRpm ?? 2400);
+            physics?.Engine.IdleRpm ?? 600, physics?.Engine.CutoffRpm ?? 2400, Veiculo.Cabine.Buzinando);
     }
 
     static Dictionary<string, Transform> IndexNodes()
@@ -226,9 +267,16 @@ internal sealed class ExtraAudio
     void UpdateMixer()
     {
         if (_banks.Count == 0) return;
-        if (!_master.isValid() && !Check(_studio.getBus("bus:/", out _master), "achar o barramento mestre")) return;
+        if (!_master.isValid() && !FindMasterBus()) return;
         _master.setPaused(Sessao.Pausado);
         _master.setVolume(AudioListener.volume);
+    }
+
+    bool FindMasterBus()
+    {
+        if (_studio.getBus("bus:/", out _master) == FMOD.RESULT.OK) return true;
+        string path = _names.IdOf("bus:/") is { } id ? "{" + id + "}" : "bus:/";
+        return Check(_studio.getBus(path, out _master), "achar o barramento mestre");
     }
 
     void UpdateListener()
@@ -313,6 +361,7 @@ internal sealed class ExtraAudio
         _sounds.Clear();
         _banks.Clear();
         _master = default;
+        _names = SoundNames.Empty;
         (_manifest, _sound) = (null, null);
         MutesGameEngine = false;
     }

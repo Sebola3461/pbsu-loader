@@ -14,6 +14,24 @@ ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
 VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
 VALUE_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$")
 MAX_DOORS_PER_SIDE = 6
+
+# Valores que o Extra já fornece (BuiltInValues em PBSLoaderCommonExtra.Core/State/ValueDefinition.cs); o teste
+# test_embutidos_batem_com_o_extra confere esta lista contra aquele arquivo.
+EMBUTIDOS = frozenset({
+    "jogo.motor", "jogo.rpm", "jogo.velocidade_kmh", "jogo.marcha", "jogo.re", "jogo.acelerador", "jogo.freio",
+    "jogo.freio_de_mao", "jogo.eletrica", "jogo.portas_abertas", "jogo.farol", "jogo.farol_alto", "jogo.seta_esquerda",
+    "jogo.seta_direita", "jogo.pisca_aceso", "jogo.parada_solicitada", "motor.temperatura_c", "motor.superaquecido",
+    "motor.ventoinha", "eletrica.tensao_v", "eletrica.carga", "eletrica.carregando", "combustivel.nivel",
+    "combustivel.litros", "combustivel.consumo_l_h", "combustivel.reserva", "onibus.odometro_km",
+})
+PALAVRAS_DA_EXPRESSAO = frozenset({"e", "ou", "nao", "não", "verdadeiro", "falso"})
+NOME_NA_EXPRESSAO = re.compile(r"[^\W\d][\w.]*")
+
+
+def nomes_desconhecidos(expressao: str, conhecidos) -> list[str]:
+    """Nomes da expressão que não são palavras dela, nem valores do Extra, nem do pacote."""
+    nomes = (n for n in NOME_NA_EXPRESSAO.findall(expressao) if n.lower() not in PALAVRAS_DA_EXPRESSAO)
+    return sorted({n for n in nomes if n not in conhecidos and n not in EMBUTIDOS})
 WHEEL_POSITIONS = ("dianteira_esquerda", "dianteira_direita", "traseira_esquerda", "traseira_direita")
 PARTS_BY_CHASSIS = {"rigido": 0, "articulado": 1, "biarticulado": 2}
 
@@ -135,9 +153,28 @@ def problemas(onibus: Onibus) -> list[str]:
             erros.append(f'Animação de "{animacao.no}": os dois valores de "de" precisam ser diferentes.')
         if not animacao.valor.strip():
             erros.append(f'Animação de "{animacao.no}": falta a expressão do valor.')
+    erros += _problemas_expressoes(onibus)
     for tela in onibus.telas:
         if not tela.script.lower().endswith(".lua"):
             erros.append(f'Tela "{tela.no}": o script precisa ser um arquivo .lua.')
+    return erros
+
+
+def _problemas_expressoes(onibus: Onibus) -> list[str]:
+    conhecidos = {v.nome for v in onibus.valores}
+    erros = []
+    for clipe in onibus.clipes:
+        if not clipe.quando.strip():
+            erros.append(f'Clipe "{clipe.nome}": falta o "Toca quando" (ex.: jogo.portas_abertas).')
+        elif desconhecidos := nomes_desconhecidos(clipe.quando, conhecidos):
+            erros.append(f'Clipe "{clipe.nome}": "Toca quando" usa {", ".join(desconhecidos)}, que não é estado do Extra nem do '
+                         'pacote. Ali vai a condição (ex.: jogo.portas_abertas); a animação se escolhe no campo "Ação".')
+    for animacao in onibus.animacoes:
+        if desconhecidos := nomes_desconhecidos(animacao.valor, conhecidos):
+            erros.append(f'Animação de "{animacao.no}": o valor usa {", ".join(desconhecidos)}, que não é estado do Extra nem do pacote.')
+    for botao in onibus.botoes:
+        if desconhecidos := nomes_desconhecidos(botao.requer, conhecidos):
+            erros.append(f'Botão "{botao.nome}": "requer" usa {", ".join(desconhecidos)}, que não é estado do Extra nem do pacote.')
     return erros
 
 

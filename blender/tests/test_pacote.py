@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import tomllib
 
@@ -141,3 +142,27 @@ def test_animations_and_screens_are_checked():
 
 def test_numbers_are_written_plainly():
     assert pacote._n(3.0) == "3" and pacote._n(0.25) == "0.25" and pacote._n(True) == "true" and pacote._n(False) == "false"
+
+
+def test_embutidos_batem_com_o_extra():
+    import pathlib
+    fonte = (pathlib.Path(__file__).parents[2] / "PBSLoaderCommonExtra.Core" / "State" / "ValueDefinition.cs").read_text(encoding="utf-8")
+    trecho = fonte[fonte.index("public static class BuiltInValues"):]
+    assert set(re.findall(r'"([a-z_]+\.[a-z_0-9]+)"', trecho)) == set(pacote.EMBUTIDOS)
+
+
+def test_expressoes_com_nomes_desconhecidos_sao_explicadas():
+    bus = onibus()
+    bus.valores.append(pacote.Valor("painel.luz", "estado", True))
+    bus.clipes = [pacote.Clipe("PortaD1_Folha", "PortaD1_Folha", 1), pacote.Clipe("Ok", "jogo.portas_abertas e nao painel.luz", 1),
+                     pacote.Clipe("Vazio", " ", 1)]
+    bus.animacoes = [pacote.Animacao("Ponteiro", "girar", "jogo.rpm / 10 + rpm_errado", "z", (0, 1), (0, 90), 0.2)]
+    bus.botoes = [pacote.Botao("Painel.B", "B", "alternar", "painel.luz", requer="eletrica.carga > 0.2 e chave_x")]
+
+    texto = "\n".join(pacote.problemas(bus))
+
+    assert 'Clipe "PortaD1_Folha": "Toca quando" usa PortaD1_Folha' in texto and 'campo "Ação"' in texto
+    assert 'Clipe "Ok"' not in texto
+    assert 'Clipe "Vazio": falta o "Toca quando"' in texto
+    assert "o valor usa rpm_errado" in texto
+    assert '"requer" usa chave_x' in texto

@@ -2,6 +2,24 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonInterface 0.8.0 (2026-12-02)
+
+Grande revisão de fluxo, clareza e usabilidade em toda a interface dos menus e da partida:
+
+- **Seleção de veículo, pintura, mapa, linha e carga:**
+  - Nomes limpos (sem prefixos `MOD ` nem sufixos `.extra.ini`, `.map.txt`, `.ini` ou `.txt`), lendo nome real, autor, versão, chassi, massa, portas, comandos do painel e contagem de pinturas diretamente de `pacote.toml` (Fase Extra) e `.ini`.
+  - Remoção das métricas genéricas (`Origem` / `Formato`), exibindo selo de categoria (`FASE EXTRA`, `MOD CLÁSSICO`, `PADRÃO`) e dados reais do item, além de ficha central dedicada para pacotes Fase Extra (`.glb`) sem prévia 3D `.3ds`.
+  - Chips de filtro por categoria (`Todos`, `Extra`, `Mods`, `Padrão`), botão limpar na busca (`×`), navegação por teclado (`↑`/`↓`, `PageUp`/`PageDown`, `Enter`, `Esc`), duplo clique para avançar e ações da lista rotuladas (`Atualizar`, `Instalar`, `Otimizar`, `Remover`).
+  - Seletor direto de transmissão (`Automático` / `Manual`), pedal de embreagem, motor ligado na partida e freio de estacionamento na seleção de ônibus, com modais de opções agrupados e explicados em português simples.
+- **Configurações e menu principal (`TelaOpcoes`, `TelaMenu`):**
+  - Perfis e opções exclusivos de celular ocultados no PC, descrições explicativas adicionadas aos ajustes técnicos (`XFrame`, `Radiant GI`, `GC`, shaders, física, assistências), correção de corte no cabeçalho `CONFIGURAÇÕES` e agrupamento em `Condições da viagem` com fechamento por `Esc`.
+- **Dentro da partida (`F4`, Clima, Sidebars, Radar/GPS e Espelhos):**
+  - **Radar / GPS e espelhos virtuais estilizados (`HudRadar`):** quadros alinhados que desviam automaticamente das sidebars esquerda/direita e respeitam o atalho `Ctrl+Alt+F2`.
+  - **Menu rápido `F4` (`TelaMaisOpcoes`):** reorganizado em duas colunas com controles de HUD (`Radar / GPS`, `FPS`, `Info`), sliders de áudio/FOV, velocidade do tempo (`×2`, `×5`, céu) e grade de atalhos dos sub-painéis.
+  - **Hora e clima (`TelaClima`):** traduzido e reorganizado em dois cartões (`Horário e ciclo do dia` e `Condições climáticas e nuvens`).
+  - **Sub-painéis dedicados e explicados:** `TelaEspelhos`, `TelaLuzDia`, `TelaEfeitos` e `TelaTerreno`, além de suporte global a `Esc` para fechar painéis modais.
+  - **Sidebar esquerda (`TelaAlt`):** nova faixa de acesso rápido no topo (`Clima`, `Menu F4`, `Radar`, `Painel HUD`) e `Neblina` reorganizada em `Ambiente e interface`.
+
 ## Instalador 0.3.0 (2026-12-02)
 
 - **Novo visual escuro (tema moderno):** cabeçalho unificado com chips de status do jogo e do MelonLoader, tabela customizada de alto contraste, cartão de detalhes do mod selecionado, barra de rodapé fixa com contagem de ações pendentes no botão **Aplicar** e botão **▶ Jogar** em destaque.

@@ -52,7 +52,7 @@ namespace PBSLoaderCommonInterface
         // ficam no painel da direita (TelaAltCarroceria.cs).
         static readonly (string grupo, (string caminho, string icone, string rotulo)[] itens)[] Funcoes =
         {
-            ("Condução", new[] { ("btTravaDiferencial", Ico.Carro, "Trava do diferencial"), ("btFogClima", Ico.Nuvem, "Neblina") }),
+            ("Condução", new[] { ("btTravaDiferencial", Ico.Carro, "Trava do diferencial") }),
             ("Fotos", new[] { ("bt screenshot", Ico.Camera, "Tirar foto"), ("bt screenshot 360", Ico.Foto360, "Foto 360°") }),
         };
 
@@ -63,7 +63,7 @@ namespace PBSLoaderCommonInterface
         {
             get
             {
-                var l = new List<string> { "btControles", "btHoraEClima", "btConsole", "btSair", "btEntrada", "btSeuOnibus", "sliderVolume", "btDica do dia" };
+                var l = new List<string> { "btControles", "btHoraEClima", "btConsole", "btSair", "btEntrada", "btSeuOnibus", "sliderVolume", "btDica do dia", "btFogClima" };
                 foreach (var g in Funcoes) foreach (var f in g.itens) l.Add(f.caminho);
                 foreach (var g in FuncoesCarroceria) foreach (var f in g.itens) l.Add(f.caminho);
                 l.AddRange(Animacoes);
@@ -75,6 +75,9 @@ namespace PBSLoaderCommonInterface
         static bool _aberta;
         static readonly HashSet<string> _abertas = new() { "Veículo" };
         static RectTransform _raizAtual;
+
+        internal static bool Aberta => _aberta && _raizAtual != null && !_raizAtual.WasCollected && _raizAtual.gameObject.activeInHierarchy;
+        internal static float LarguraEsquerdaOcupada => Aberta ? Largura + Margem : 0f;
 
         sealed class Secao
         {
@@ -132,6 +135,10 @@ namespace PBSLoaderCommonInterface
             var fechar = Kit.NovoBotao(cab, null, Ico.SetaEsq, Estilo.Icone, () => Abrir(false), 40);
             fechar.visual.som = Som.Efeito.Cancelar;
             fechar.visual.dica = Kit.Dica(fechar.go.GetComponent<RectTransform>(), "Fechar", direita: true);
+            Kit.Divisoria(_sidebar);
+
+            // Acesso rápido (sempre visível sem abrir seções)
+            AcessoRapido(_sidebar);
             Kit.Divisoria(_sidebar);
 
             // Corpo com rolagem: seções em acordeão.
@@ -272,9 +279,68 @@ namespace PBSLoaderCommonInterface
 
         void SecaoAmbiente(Transform pai)
         {
-            var s = NovaSecao(pai, "Ambiente e ferramentas", Ico.Brilho);
+            var s = NovaSecao(pai, "Ambiente e interface", Ico.Brilho);
+            RotuloGrupo(s.corpo, "Clima e céu");
             Item(s.corpo, "btHoraEClima", Ico.Relogio, "Hora e clima", null);
+            Item(s.corpo, "btFogClima", Ico.Nuvem, "Neblina rápida", null);
+
+            RotuloGrupo(s.corpo, "Painéis e tela");
+            var btF4 = Kit.NovoBotao(s.corpo, "Menu rápido (F4)", Ico.Config, Estilo.Fantasma, AbrirMenuF4, 38);
+            Kit.Pad(btF4.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
+
+            var btEsp = Kit.NovoBotao(s.corpo, "Espelhos virtuais", Ico.Camera, Estilo.Fantasma, () => AbrirPainelCanvas("botoesAjusteEspelhoVirtual"), 38);
+            Kit.Pad(btEsp.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
+
+            var btGps = Kit.NovoBotao(s.corpo, "Radar / GPS", Ico.Globo, Estilo.Fantasma, HudRadar.AlternarGps, 38);
+            Kit.Pad(btGps.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
+            Sync(() => btGps.Selecionado(HudRadar.GpsVisivel));
+
+            var btHud = Kit.NovoBotao(s.corpo, "Painel de condução (HUD)", Ico.Onibus, Estilo.Fantasma, HudPainel.Alternar, 38);
+            Kit.Pad(btHud.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
+            Sync(() => btHud.Selecionado(HudPainel.Pref == null || HudPainel.Pref.Value));
+
+            RotuloGrupo(s.corpo, "Sistema");
             Item(s.corpo, "btConsole", Ico.Console, "Console", null);
+        }
+
+        void AcessoRapido(Transform pai)
+        {
+            var box = Kit.Novo("AcessoRapido", pai);
+            var col = Kit.Coluna(box, 6);
+            Kit.Pad(col, 12, 12, 10, 10);
+
+            var l1 = Kit.Novo("L1", box);
+            var hl1 = Kit.Linha(l1, 6);
+            hl1.childForceExpandWidth = true;
+            Kit.Tam(l1, -1, 34);
+            var btClima = Botao(l1, "btHoraEClima", Ico.Relogio, Estilo.Secundario, "Clima", null, null, altura: 34, tamFonte: 12, alin: TextAnchor.MiddleCenter);
+            btClima.btn.onClick.AddListener((UnityEngine.Events.UnityAction)(Action)(() => Abrir(false)));
+            Kit.Tam(btClima.btn, -1, 34, 1);
+
+            var btF4 = Kit.NovoBotao(l1, "Menu F4", Ico.Config, Estilo.Secundario, AbrirMenuF4, 34, 12, TextAnchor.MiddleCenter);
+            Kit.Tam(btF4.btn, -1, 34, 1);
+
+            var l2 = Kit.Novo("L2", box);
+            var hl2 = Kit.Linha(l2, 6);
+            hl2.childForceExpandWidth = true;
+            Kit.Tam(l2, -1, 34);
+            var btGps = Kit.NovoBotao(l2, "Radar", Ico.Globo, Estilo.Secundario, HudRadar.AlternarGps, 34, 12, TextAnchor.MiddleCenter);
+            Kit.Tam(btGps.btn, -1, 34, 1);
+            Sync(() => btGps.Selecionado(HudRadar.GpsVisivel));
+
+            var btHud = Kit.NovoBotao(l2, "Painel HUD", Ico.Onibus, Estilo.Secundario, HudPainel.Alternar, 34, 12, TextAnchor.MiddleCenter);
+            Kit.Tam(btHud.btn, -1, 34, 1);
+            Sync(() => btHud.Selecionado(HudPainel.Pref == null || HudPainel.Pref.Value));
+        }
+
+        void AbrirMenuF4() => AbrirPainelCanvas("botoesControlesExtras");
+
+        void AbrirPainelCanvas(string nome)
+        {
+            var p = Orig.Raiz("Canvas", nome)?.Find(nome)?.gameObject;
+            if (p == null) return;
+            Abrir(false);
+            p.SetActive(!p.activeSelf);
         }
 
         // Mods: as ações que cada mod registrou (PainelMods.Acao), agrupadas por mod, e o painel de opções.

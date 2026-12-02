@@ -175,7 +175,7 @@ namespace PBSLoaderCommonInterface
         protected Transform Achar(string nome)
         {
             var t = Buscar(_origem, nome);
-            if (t != null) Usados.Add(nome);
+            if (t != null) { Usados.Add(nome); Usados.Add(t.name); }
             return t;
         }
 
@@ -192,7 +192,8 @@ namespace PBSLoaderCommonInterface
 
         static Transform Buscar(Transform raiz, string nome)
         {
-            if (raiz == null) return null;
+            if (raiz == null || string.IsNullOrEmpty(nome)) return null;
+            if (nome.IndexOf('/') >= 0) return raiz.Find(nome);
             for (int i = 0; i < raiz.childCount; i++)
             {
                 var f = raiz.GetChild(i);
@@ -231,7 +232,7 @@ namespace PBSLoaderCommonInterface
             return t;
         };
 
-        protected void OpChave(string nome, string rotulo, bool gpu = false)
+        protected void OpChave(string nome, string rotulo, bool gpu = false, string dica = null)
         {
             var t = Achar(nome);
             if (t == null) return;
@@ -239,10 +240,31 @@ namespace PBSLoaderCommonInterface
             var s = Secao();
             if (_linhasNaSecao++ > 0) Kit.Divisoria(s);
             var c = ChaveF(s, Fixo(t), _ate, rotuloFixo: rotulo);
-            Kit.Tam(c.go.GetComponent<RectTransform>(), -1, 52);
+            Kit.Tam(c.go.GetComponent<RectTransform>(), -1, 48);
             Kit.Pad(c.go.GetComponent<HorizontalLayoutGroup>(), 0, 4, 0, 0);
             if (gpu) Selo(c.go.transform, "GPU").transform.SetAsFirstSibling();
             Kit.Impacto(c.go.transform, Impacto(t.Find("Label"))).transform.SetAsFirstSibling();
+            if (!string.IsNullOrEmpty(dica)) OpDica(dica, c.go);
+        }
+
+        // Explicação curta em português simples logo abaixo de um controle da seção atual.
+        protected void OpDica(string texto, GameObject acompanha = null)
+        {
+            if (string.IsNullOrEmpty(texto)) return;
+            var s = Secao();
+            var wrap = Kit.Novo("DicaOpcao", s);
+            var hl = Kit.Linha(wrap, 0);
+            Kit.Pad(hl, 14, 12, 0, 8);
+            var d = Kit.Texto(wrap, texto, 12, Theme.TextoMudo);
+            d.horizontalOverflow = HorizontalWrapMode.Wrap;
+            d.verticalOverflow = VerticalWrapMode.Overflow;
+            Kit.Tam(d, -1, -1, 1);
+            if (acompanha != null)
+                Sync(() =>
+                {
+                    bool vis = acompanha.activeSelf;
+                    if (wrap.gameObject.activeSelf != vis) wrap.gameObject.SetActive(vis);
+                });
         }
 
         // Slider com valor à direita; "chave": toggle que liga/desliga o mesmo item (fica no fim da linha).
@@ -692,7 +714,7 @@ namespace PBSLoaderCommonInterface
         {
             var nav = Kit.Novo("Navegacao", raiz);
             nav.anchorMin = Vector2.zero; nav.anchorMax = new Vector2(0, 1); nav.pivot = new Vector2(0, 0.5f);
-            nav.sizeDelta = new Vector2(320, 0);
+            nav.sizeDelta = new Vector2(340, 0);
             Kit.Fundo(nav, null, Theme.Painel);
             var col = Kit.Coluna(nav, 4);
             Kit.Pad(col, 24, 24, 32, 24);
@@ -701,7 +723,7 @@ namespace PBSLoaderCommonInterface
             Kit.Linha(cab, 10);
             Kit.Tam(cab, -1, 48);
             Botao(cab, "btVoltar", Ico.Voltar, Estilo.Icone, null, null, altura: 44);
-            Kit.Tam(Kit.Texto(cab, "Configurações", 28, Theme.Texto, true), -1, 44, 1);
+            Kit.Tam(Kit.Texto(cab, "Configurações", 24, Theme.Texto, true), -1, 44, 1);
             Kit.Espaco(nav, 20);
 
             for (int i = 0; i < Categorias.Length; i++)
@@ -721,7 +743,7 @@ namespace PBSLoaderCommonInterface
         {
             var area = Kit.Novo("Conteudo", raiz);
             area.anchorMin = Vector2.zero; area.anchorMax = Vector2.one;
-            area.offsetMin = new Vector2(320 + 40, 32); area.offsetMax = new Vector2(-40, -32);
+            area.offsetMin = new Vector2(340 + 36, 32); area.offsetMax = new Vector2(-40, -32);
             Kit.Coluna(area, 12);
 
             var aviso = Kit.Novo("AvisoInGame", area);
@@ -775,6 +797,9 @@ namespace PBSLoaderCommonInterface
 
         // ---------- categorias ----------
 
+        static bool EhMobile =>
+            Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer;
+
         void Graficos()
         {
             OpSecao("Qualidade");
@@ -785,7 +810,8 @@ namespace PBSLoaderCommonInterface
 
             OpSecao("Resolução e FPS");
             OpOpcoes("Resolução de renderização", "t resolucao", false, "tg resolucao 100", "tg resolucao 75", "tg resolucao 50", "tg resolucao 25");
-            OpChave("tg res dinamica xframe", "Resolução dinâmica (XFrame)");
+            OpChave("tg res dinamica xframe", "Resolução dinâmica (XFrame)",
+                dica: "Reduz a nitidez automaticamente durante quedas fortes de FPS para manter o jogo fluido.");
             OpAjuda("txt Dist Vis (4)");
             OpOpcoes("Limite de FPS", "t limite fps", false, "tg fps 24", "tg fps 30", "tg fps 60", "tg fps 90", "tg fps 999");
             OpChave("tg anti serrilhado", "Suavizar bordas (anti-serrilhado)");
@@ -799,7 +825,8 @@ namespace PBSLoaderCommonInterface
             OpSecao("Sombras e reflexos");
             OpChave("tg sombras de dia", "Sombras de dia", gpu: true);
             OpChave("tg sombras de noite", "Sombras à noite", gpu: true);
-            OpChave("tg reflexos", "Reflexos na carroceria", gpu: true);
+            OpChave("tg reflexos", "Reflexos na carroceria", gpu: true,
+                dica: "Exibe reflexos do ambiente nos veículos (impacto alto na placa de vídeo).");
 
             OpSecao("Clima e efeitos");
             OpChave("tg chuva melhor", "Chuva detalhada", gpu: true);
@@ -807,8 +834,10 @@ namespace PBSLoaderCommonInterface
             OpChave("tg raios e trovoes", "Raios e trovões");
             OpChave("tg particulas fumaca", "Fumaça do escapamento");
             OpOpcoes("Pós-processamento", "t efeitos", false, "tg nenhum efeito", "tg efeitos sleek", "tg efeitos unity", "tg efeitos Teste");
-            OpChave("tg bloom glares flares", "Bloom e reflexos de lente");
-            OpChave("tg corrigir iluminacao ao usar efeitos no celular", "Corrigir iluminação dos efeitos (celular)");
+            OpChave("tg bloom glares flares", "Bloom e reflexos de lente",
+                dica: "Adiciona brilho suave ao redor de faróis, sol e postes.");
+            if (EhMobile)
+                OpChave("tg corrigir iluminacao ao usar efeitos no celular", "Corrigir iluminação dos efeitos (celular)");
 
             OpSecao("Modelos");
             OpOpcoes("Pessoas", "t modelos das pessoas", false, "tg pessoas low", "tg pessoas med", "tg pessoas high", "tg pessoas extras");
@@ -816,19 +845,28 @@ namespace PBSLoaderCommonInterface
             OpOpcoes("Ônibus do tráfego", "t modelos dos onibus do trafego", false, "tg onibus simples", "tg onibus medios", "tg onibus detalhados");
         }
 
-        // Atalhos de qualidade (só existem no menu principal; somem na partida).
+        // Atalhos de qualidade: no PC mostra apenas os perfis de computador.
         void Predefinicoes()
         {
-            var botoes = new[] { "bt pc baixo", "bt pc medio", "bt pc alto", "bt pc ultra", "bt android super leve", "bt android leve", "bt android bom" };
+            var botoes = EhMobile
+                ? new[]
+                {
+                    ("bt android super leve", "Super leve"), ("bt android leve", "Leve"), ("bt android bom", "Bom"),
+                    ("bt pc baixo", "PC Baixo"), ("bt pc medio", "PC Médio"), ("bt pc alto", "PC Alto"), ("bt pc ultra", "PC Ultra")
+                }
+                : new[]
+                {
+                    ("bt pc baixo", "Baixo"), ("bt pc medio", "Médio"), ("bt pc alto", "Alto"), ("bt pc ultra", "Ultra")
+                };
             var linha = Kit.Novo("Predefinicoes", SecaoAtual());
             var hl = Kit.Linha(linha, 6);
             hl.childForceExpandWidth = true;
             Kit.Pad(hl, 0, 0, 10, 10);
             Kit.Tam(linha, -1, 56);
             Kit.Tam(Kit.Texto(linha, "Predefinição", 15, Theme.Texto), 180, 36);
-            foreach (var b in botoes)
+            foreach (var (alvo, rotulo) in botoes)
             {
-                var bt = Botao(linha, b, null, Estilo.Secundario, b, altura: 36, alin: TextAnchor.MiddleCenter);
+                var bt = Botao(linha, alvo, null, Estilo.Secundario, rotulo, altura: 36, alin: TextAnchor.MiddleCenter);
                 Kit.Tam(bt.btn, -1, 36, 1);
             }
             Sync(() =>
@@ -848,7 +886,8 @@ namespace PBSLoaderCommonInterface
             OpAjuda("t aviso cor ambiente");
 
             OpSecao("Luzes");
-            OpChave("tg luz real deferred", "Luzes em tempo real", gpu: true);
+            OpChave("tg luz real deferred", "Luzes em tempo real", gpu: true,
+                dica: "Ativa iluminação dinâmica real para faróis e postes à noite (recomendado com placa dedicada).");
             OpGrupo("Fontes de luz");
             OpChave("tg luz postes", "Postes e cenário");
             OpChave("tg luz semaforos", "Semáforos");
@@ -856,45 +895,56 @@ namespace PBSLoaderCommonInterface
             OpChave("tg luz farois AI", "Faróis do tráfego");
             OpChave("tg luz internas", "Luzes internas do veículo");
             OpChave("tg luz portas", "Luzes das portas");
-            OpChave("tg otimizar luzes", "Otimizar luzes distantes");
+            OpChave("tg otimizar luzes", "Otimizar luzes distantes",
+                dica: "Desliga fontes de luz muito longe da câmera para aliviar o processamento noturno.");
             OpAjuda("t aviso peso luz");
 
             OpSecao("Experimental");
-            OpChave("tg Radiant GI", "Iluminação global indireta (Radiant GI)", gpu: true);
+            OpChave("tg Radiant GI", "Iluminação global indireta (Radiant GI)", gpu: true,
+                dica: "Simula luz rebatida em superfícies próximas. Muito pesado na GPU.");
         }
 
         void Desempenho()
         {
             OpSecao("Otimizador automático");
-            OpChave("tg priorizar performance", "Priorizar desempenho automaticamente");
+            OpChave("tg priorizar performance", "Priorizar desempenho automaticamente",
+                dica: "Reduz visibilidade e detalhes em tempo real quando o FPS cai.");
             OpOpcoes("Intensidade", null, false, "tg performance opcoes suaves", "tg performance opcoes fortes");
             OpChave("tg performance opcao salvar configs", "Manter as mudanças automáticas");
             OpAjuda("t priorizar performance");
 
             OpSecao("Texturas e mods");
             OpChave("tg otimizar mods automaticamente", "Otimizar texturas dos mods automaticamente");
-            OpChave("tgComprimirTexturasRuntime", "Compactar texturas ao carregar");
+            OpChave("tgComprimirTexturasRuntime", "Compactar texturas ao carregar",
+                dica: "Economiza memória de vídeo (VRAM), podendo levar alguns segundos a mais na tela de carregamento.");
             OpAcao("botaoOtimizarSkinsNativos", "Otimizar pinturas dos veículos nativos", "Otimizar");
             OpAcao("botaoOtimizarSkinsAI", "Otimizar pinturas do tráfego", "Otimizar");
             OpAcao("botaoOtimizarLetreirosPlacas", "Otimizar letreiros e placas", "Otimizar");
             OpAjuda("t otimizar tex");
 
             OpSecao("Memória e carregamento");
-            OpChave("tg cache de objetos na ram", "Manter objetos na memória RAM");
+            OpChave("tg cache de objetos na ram", "Manter objetos na memória RAM",
+                dica: "Evita recarregar mapas ou peças repetidas, exigindo mais memória RAM livre.");
             OpAjuda("t usar cache de objetos na ram");
-            OpChave("tgUsarGCIncremental", "Coleta de lixo incremental");
-            OpChave("tgDesativarGCNoCarregamento", "Pausar a coleta de lixo durante o carregamento");
+            OpChave("tgUsarGCIncremental", "Coleta de lixo incremental",
+                dica: "Distribui a limpeza de memória em vários quadros para reduzir travadinhas.");
+            OpChave("tgDesativarGCNoCarregamento", "Pausar limpeza de memória ao carregar",
+                dica: "Acelera o carregamento de ônibus e mapas pesados.");
 
             OpSecao("Objetos distantes");
-            OpChave("tgUsarGrid", "Otimizar objetos distantes");
+            OpChave("tgUsarGrid", "Otimizar objetos distantes",
+                dica: "Oculta construções e postes fora da zona de visão em blocos.");
             OpChave("tgUsarGridArvores", "Grade de otimização das árvores");
             OpChave("tgUsarTriggerArvores", "Otimizar árvores distantes por proximidade");
 
             OpSecao("Renderização");
             OpOpcoes("Standard Shader nos mods", "t usar standard shader nos mods", false,
                 "tg standardShader Por Mod", "tg standardShader Sempre Off", "tg standardShader Sempre On");
+            OpDica("Define se mods clássicos usam iluminação moderna (Standard Shader) ou material simples.");
             OpOpcoes("Brilho padrão dos materiais", "t smooth std", false, "tg smoothstd0", "tg smoothstd1", "tg smoothstd2");
-            OpChave("tg vertex lit", "Forçar renderização simples (VertexLit)");
+            OpDica("Controla o nível de brilho/especularidade aplicado aos materiais quando o mod não especifica.");
+            OpChave("tg vertex lit", "Forçar renderização simples (VertexLit)",
+                dica: "Modo de compatibilidade máxima sem sombras ou reflexos para hardware antigo.");
             OpAjuda("t vertex lit");
         }
 
@@ -915,8 +965,10 @@ namespace PBSLoaderCommonInterface
             OpChave("tg pessoas com guarda chuva", "Guarda-chuva quando chove");
 
             OpSecao("Operação");
-            OpChave("tg trava das portas", "Trava das portas");
-            OpChave("tg pontos a direita nos corredores", "Pontos à direita nos corredores");
+            OpChave("tg trava das portas", "Trava das portas",
+                dica: "Impede o veículo de arrancar enquanto houver alguma porta aberta.");
+            OpChave("tg pontos a direita nos corredores", "Pontos à direita nos corredores",
+                dica: "Ajusta o embarque em corredores BRS/BRT pelo lado direito.");
             OpChave("tg colisao", "Colisão entre veículos");
             OpAjuda("t colisao aviso");
         }
@@ -924,10 +976,14 @@ namespace PBSLoaderCommonInterface
         void Direcao()
         {
             OpSecao("Assistências");
-            OpChave("tg assistente de direcao", "Assistente de direção");
-            OpChave("tg abs", "ABS (freio antitravamento)");
-            OpChave("tg esc", "ESC (controle de estabilidade)");
-            OpChave("tg tcs", "TCS (controle de tração)");
+            OpChave("tg assistente de direcao", "Assistente de direção",
+                dica: "Suaviza esterçamento e ajuda a manter o ônibus estável no teclado.");
+            OpChave("tg abs", "ABS (freio antitravamento)",
+                dica: "Evita que as rodas travem em freadas bruscas.");
+            OpChave("tg esc", "ESC (controle de estabilidade)",
+                dica: "Ajuda a evitar derrapagens em curvas rápidas.");
+            OpChave("tg tcs", "TCS (controle de tração)",
+                dica: "Evita perda de tração das rodas motrizes ao acelerar forte.");
             OpChave("tg asr", "ASR (antipatinagem)");
 
             OpSecao("Pedais");
@@ -943,9 +999,11 @@ namespace PBSLoaderCommonInterface
             OpChave("tg setas cam manual", "Trocar marchas com as setas");
 
             OpSecao("Física");
-            OpChave("tg fisica 50 hz", "Física a 50 Hz");
+            OpChave("tg fisica 50 hz", "Física a 50 Hz",
+                dica: "Aumenta a frequência de cálculo da suspensão e colisões (exige mais processador).");
             OpChave("tg mais substeps", "Mais subpassos de física");
-            OpChave("tg rk4", "Integração Runge-Kutta 4 (RK4)");
+            OpChave("tg rk4", "Integração Runge-Kutta 4 (RK4)",
+                dica: "Cálculo mais preciso para reboques e articulados em velocidade.");
         }
 
         void CameraEEspelhos()
@@ -994,12 +1052,22 @@ namespace PBSLoaderCommonInterface
         void Avancado()
         {
             OpSecao("Desenvolvimento");
-            OpChave("tg opcoes desenvolvedor", "Opções de depuração para desenvolvedores");
+            OpChave("tg opcoes desenvolvedor", "Opções de depuração para desenvolvedores",
+                dica: "Exibe atalhos e telemetria voltados a criadores de ônibus e mapas.");
             OpChave("tg destravar opcoes ocultas", "Destravar opções ocultas");
             OpAjuda("t aviso opcoes ocultas");
             OpChave("tg mostrar news home", "Mostrar novidades na tela inicial");
-            // Tudo o que o jogo tiver e não foi colocado acima (opções novas de versões futuras).
-            OpRestantes(new HashSet<string> { "btAjuda" }, "Outras opções");
+            // Tudo o que o jogo tiver e não foi colocado acima (opções novas de versões futuras),
+            // excluindo opções exclusivas de celular quando rodando no PC.
+            var ignorados = new HashSet<string> { "btAjuda" };
+            if (!EhMobile)
+            {
+                ignorados.Add("tg corrigir iluminacao ao usar efeitos no celular");
+                ignorados.Add("bt android super leve");
+                ignorados.Add("bt android leve");
+                ignorados.Add("bt android bom");
+            }
+            OpRestantes(ignorados, "Outras opções");
         }
 
         // ---------- legenda ----------

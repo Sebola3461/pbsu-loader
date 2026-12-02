@@ -326,6 +326,43 @@ namespace PBSLoaderCommonInterface
         protected Kit.Chave Chave(Transform pai, string caminho, string ate = null, bool moldura = false, string rotuloFixo = null) =>
             ChaveF(pai, P(caminho), P(ate), moldura, rotuloFixo);
 
+        // Chave com título claro, descrição em 1 linha por baixo e selo opcional à direita.
+        protected Kit.Chave ChaveExplicadaF(Transform pai, Func<Transform> alvo, string titulo, string descricao,
+            string selo = null, Color? corSelo = null, Func<Transform> ate = null)
+        {
+            var bloco = Kit.Novo("OpcaoExplicada", pai);
+            Kit.Fundo(bloco, Theme.Solido, Theme.Veu(0.04f));
+            Kit.Contorno(bloco, Theme.Linha);
+            var col = Kit.Coluna(bloco, 2);
+            Kit.Pad(col, 10, 12, 8, 9);
+
+            var topo = Kit.Novo("Topo", bloco);
+            Kit.Linha(topo, 8, 0, TextAnchor.MiddleLeft);
+            var ch = ChaveF(topo, alvo, ate, moldura: false, rotuloFixo: titulo);
+            var chRt = ch.go.GetComponent<RectTransform>();
+            Kit.Tam(chRt, -1, 30, 1);
+            Kit.Pad(ch.go.GetComponent<HorizontalLayoutGroup>(), 2, 2, 0, 0);
+            if (!string.IsNullOrEmpty(selo)) Kit.Selo(topo, selo, corSelo);
+
+            if (!string.IsNullOrEmpty(descricao))
+            {
+                var sub = Kit.Novo("DescWrap", bloco);
+                var sl = Kit.Linha(sub, 0);
+                Kit.Pad(sl, 30, 6, 0, 0);
+                var d = Kit.Texto(sub, descricao, 12, Theme.TextoMudo);
+                d.horizontalOverflow = HorizontalWrapMode.Wrap;
+                d.verticalOverflow = VerticalWrapMode.Overflow;
+                Kit.Tam(d, -1, -1, 1);
+            }
+
+            Sync(() =>
+            {
+                bool vis = ch.go.activeSelf;
+                if (bloco.gameObject.activeSelf != vis) bloco.gameObject.SetActive(vis);
+            });
+            return ch;
+        }
+
         // Espelha um Text original. "alvoVisivel": o que esconder junto quando o original some/esvazia.
         protected Text TextoF(Transform pai, Func<Transform> alvo, int tam, Color cor, bool forte = false,
             GameObject alvoVisivel = null, Func<Transform> ate = null, Func<string, string> formato = null)
@@ -550,9 +587,19 @@ namespace PBSLoaderCommonInterface
         internal static string NomeLegivel(string s)
         {
             if (string.IsNullOrEmpty(s)) return s;
-            foreach (var ext in new[] { ".ini", ".txt" })
-                if (s.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) return s.Substring(0, s.Length - ext.Length);
-            return s;
+            bool tirou;
+            do
+            {
+                tirou = false;
+                foreach (var ext in new[] { ".extra.ini", ".map.txt", ".extra", ".map", ".ini", ".txt", ".png", ".jpg", ".jpeg" })
+                    if (s.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+                    {
+                        s = s.Substring(0, s.Length - ext.Length);
+                        tirou = true;
+                        break;
+                    }
+            } while (tirou);
+            return s.Trim();
         }
     }
 }

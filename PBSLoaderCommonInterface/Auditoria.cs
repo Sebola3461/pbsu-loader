@@ -51,7 +51,7 @@ namespace PBSLoaderCommonInterface
                 }
 
                 var sel = rt.GetComponent<Selectable>();
-                if (sel != null && sel.enabled)
+                if (sel != null && sel.enabled && sel.GetComponent<Scrollbar>() == null)
                 {
                     float w = (xMax - xMin) / escalaCanvas, h = (yMax - yMin) / escalaCanvas;
                     if (w < AlvoMinimo || h < AlvoMinimo)

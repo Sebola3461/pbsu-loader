@@ -23,14 +23,14 @@ namespace PBSLoaderCommonInterface
             () => new TelaMapa(), () => new TelaLinha(), () => new TelaCarga(),
             () => new TelaAlt(), () => new TelaOpcoes(), () => new TelaBanco(), () => new TelaDestino(), () => new TelaClima(),
             () => new TelaPausa(), () => new TelaSalvar(), () => new TelaControles(),
-            // Painéis simples do HUD, gerados pelo formulário
-            () => new TelaPainelAuto("botoesAjusteEspelhoVirtual", "Espelhos virtuais"),
-            () => new TelaPainelAuto("botoesAjustesCargas", "Carga"),
+            // Painéis dentro da partida, organizados e explicados em português
+            () => new TelaEspelhos(),
+            () => new TelaPainelAuto("botoesAjustesCargas", "Carga e reboque"),
             () => new TelaMaisOpcoes(),
-            () => new TelaPainelAuto("botoesAjustesLuzDia", "Luz do dia"),
-            () => new TelaPainelAuto("botoesAjustesEfeitosUnity", "Efeitos visuais"),
-            () => new TelaPainelAuto("botoesAjusteIluminacao", "Iluminação"),
-            () => new TelaPainelAuto("botoesControlesTerreno", "Terreno"),
+            () => new TelaLuzDia(),
+            () => new TelaEfeitos(),
+            () => new TelaPainelAuto("botoesAjusteIluminacao", "Cor do ambiente e iluminação"),
+            () => new TelaTerreno(),
         };
 
         RectTransform _canvas;
@@ -74,6 +74,7 @@ namespace PBSLoaderCommonInterface
             Garagem.Previa3D.CriarPreferenciasCinema(cat);
             HudAvisos.CriarPreferencias(cat);
             HudPainel.CriarPreferencias(cat);
+            HudRadar.CriarPreferencias(cat);
             Hud.CriarPreferencias(cat);
             PermissaoScripts.Iniciar();
             TesteSdk.Iniciar();
@@ -127,6 +128,7 @@ namespace PBSLoaderCommonInterface
             using (Desempenho.Medir("prévia 3D")) Garagem.Previa3D.Atualizar();
             using (Desempenho.Medir("painel")) HudPainel.Atualizar(_ativo.Value);
             using (Desempenho.Medir("avisos")) HudAvisos.Atualizar(_ativo.Value);
+            using (Desempenho.Medir("radar")) HudRadar.Atualizar(_ativo.Value);
             using (Desempenho.Medir("cartões")) Hud.Atualizar(_ativo.Value);
             using (Desempenho.Medir("·tour")) Inspecao.Atualizar();
             TesteSdk.Quadro();

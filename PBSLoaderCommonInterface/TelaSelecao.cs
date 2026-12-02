@@ -5,18 +5,16 @@ using UnityEngine.UI;
 
 namespace PBSLoaderCommonInterface
 {
-    // Layout comum das telas de escolha (ônibus, pintura, mapa, linha, carga), no padrão da
-    // garagem do DiRT Rally 2.0: cabeçalho com migalha; coluna esquerda com etapa, busca e lista;
-    // prévia ao centro; coluna direita com nome, números e a ação principal; faixa de status no rodapé.
-    // A lista substitui o Dropdown do jogo: escolher um item define dropdown.value, o que dispara
-    // exatamente a mesma lógica de quando o jogador usa o dropdown original.
+    // Layout comum das telas de escolha (ônibus, pintura, mapa, linha, carga):
+    // cabeçalho com etapas; coluna esquerda com busca, filtros por categoria e lista navegável por teclado;
+    // prévia ao centro (3D, imagem ou ficha do pacote); coluna direita com metadados reais, opções
+    // explicadas e a ação principal; faixa de status no rodapé.
+    // Escolher um item define dropdown.value diretamente, mantendo 100% da lógica original do jogo.
     internal abstract class TelaSelecao : Tela
     {
         protected abstract string Titulo { get; }
         protected override bool TransicaoCheia => true;
-        // O botão de avançar leva a outra tela cheia (a linha leva ao carregamento, que já cobre a troca).
         protected virtual bool AvancarTrocaDeTela => true;
-        // Etapas da nova viagem mostradas no cabeçalho, e a posição desta tela nelas.
         protected virtual string[] Fluxo => new[] { "Veículo", "Pintura", "Mapa", "Linha" };
         protected abstract int Passo { get; }
         protected abstract Dropdown Lista();
@@ -26,11 +24,32 @@ namespace PBSLoaderCommonInterface
         protected abstract Kit.Botao CriarVoltar(Transform pai);
         protected abstract Kit.Botao CriarSeta(Transform pai, int direcao);
         protected abstract Kit.Botao CriarAvancar(Transform pai);
-        protected virtual void AcoesLista(Transform barra) { }   // ícones no rodapé da lista
-        protected virtual void Detalhes(Transform pai) { }       // link do autor, descrição
-        protected virtual void Opcoes(Transform pai) { }         // chaves e botões de opções
-        protected virtual void Sobreposicoes() { }               // modais
+        protected virtual void AcoesLista(Transform barra) { }
+        protected virtual void Detalhes(Transform pai) { }
+        protected virtual void Opcoes(Transform pai) { }
+        protected virtual void Sobreposicoes() { }
         protected virtual string TextoStatus() => null;
+
+        // Metadados e filtros opcionais por tela.
+        protected virtual CategoriaItem[] CategoriasFiltro => Array.Empty<CategoriaItem>();
+        protected virtual InfoSelecao Descrever(string bruto, int total) =>
+            new()
+            {
+                Bruto = bruto,
+                Categoria = !string.IsNullOrEmpty(bruto) && bruto.StartsWith("MOD ", StringComparison.OrdinalIgnoreCase)
+                    ? CategoriaItem.Mod : CategoriaItem.Padrao,
+                Nome = MetaSelecao.LimparNomeArquivo(bruto),
+                Subtitulo = !string.IsNullOrEmpty(bruto) && bruto.StartsWith("MOD ", StringComparison.OrdinalIgnoreCase)
+                    ? "MOD" : "PADRÃO",
+                RotuloBadge = "SELECIONADO",
+                M1Rotulo = "Categoria",
+                M1Valor = !string.IsNullOrEmpty(bruto) && bruto.StartsWith("MOD ", StringComparison.OrdinalIgnoreCase)
+                    ? "Mod" : "Padrão",
+                M2Rotulo = "Opções",
+                M2Valor = total > 0 ? total.ToString() : "—",
+            };
+        protected virtual void AoSelecionar(InfoSelecao info) { }
+        protected virtual string NotaSemPrevia(InfoSelecao info) => "Prévia 3D indisponível para este item";
 
         const float M = 28, G = 16, Topo = 72 + 16, Base = Kit.AlturaRodape + 16;
         const float LarguraLista = 440, LarguraDetalhes = 420;
@@ -38,27 +57,35 @@ namespace PBSLoaderCommonInterface
         RectTransform _conteudoLista, _areaPrevia, _previaRt, _previa3DRt;
         ScrollRect _scroll;
         RawImage _previa, _previa3D;
-        CanvasGroup _grupoPrevia2D;
-        Text _carregando3D;
+        CanvasGroup _grupoPrevia2D, _grupoFicha;
+        Text _carregando3D, _fichaBadge, _fichaTitulo, _fichaResumo, _fichaNota;
         float _mistura3D;
 
         // Prévia 3D (ônibus girando): qual ônibus (.ini) e skin (arquivo; null = a padrão). null = só imagem.
         protected virtual (string ini, string skin) Alvo3D() => (null, null);
-        Text _contagem;
+
+        Text _contagem, _tituloDet, _badgeDet, _m1Rot, _m1Val, _m2Rot, _m2Val, _resumoDet;
+        Image _badgeFundo, _badgeBorda;
+        GameObject _blocoM2, _divM, _blocoResumo, _barraFiltros;
+        InputField _campoBusca;
+        Kit.Botao _cta, _voltar;
         string _posicao = "--";
-        // Itens criados (podem sobrar, inativos, quando a lista encolhe) e os dados da lista atual.
-        // A lista pode ter centenas de itens (ônibus e pinturas de mod): criar todos num frame só
-        // travava a troca de tela. Os primeiros saem na hora; o resto é criado aos poucos, com
-        // orçamento de tempo por frame (maior enquanto a transição cobre a tela).
+
         readonly List<Kit.ItemLista> _itens = new();
-        readonly List<(string nome, string meta)> _dados = new();
+        readonly List<InfoSelecao> _dados = new();
+        readonly List<int> _visiveis = new();
+        readonly Dictionary<CategoriaItem, (Kit.Botao chip, CategoriaItem cat)> _chipsFiltro = new();
+        CategoriaItem _filtroCat = CategoriaItem.Todos;
+
         bool _rolarPendente;
         const int LinhasNaHora = 16;
         string _assinatura;
-        Kit.Botao _voltar;
-        internal void ApertarVoltar() => _voltar?.btn.onClick.Invoke();
         int _selecionado = -1;
         float _proxChecagem;
+        int _ultimoCliqueIdx = -1;
+        float _ultimoCliqueEm = -10f;
+
+        internal void ApertarVoltar() => _voltar?.btn.onClick.Invoke();
 
         protected override void Construir()
         {
@@ -66,7 +93,6 @@ namespace PBSLoaderCommonInterface
 
             var cab = Kit.Cabecalho(raiz, "Proton Bus", "Nova viagem", out _, out var acoes);
             _voltar = Navega(CriarVoltar(acoes));
-            // Etapas centralizadas no cabeçalho, entre a identidade e o relógio.
             int i = cab.Find("Identidade").GetSiblingIndex();
             Kit.Espaco(cab, -1, -1, true).SetSiblingIndex(i + 1);
             Kit.Etapas(cab, Fluxo, Passo).SetSiblingIndex(i + 2);
@@ -96,8 +122,8 @@ namespace PBSLoaderCommonInterface
         {
             var col = Coluna("Lista", M, LarguraLista, false);
             Kit.Fundo(col, Theme.Solido, Theme.Painel);
-            var vl = Kit.Coluna(col, 12);
-            Kit.Pad(vl, 18, 12, 20, 16);
+            var vl = Kit.Coluna(col, 10);
+            Kit.Pad(vl, 18, 12, 18, 14);
 
             var cab = Kit.Novo("Titulo", col);
             Kit.Coluna(cab, 2);
@@ -105,6 +131,24 @@ namespace PBSLoaderCommonInterface
             Kit.Tam(Kit.Texto(cab, Titulo, 34, Theme.Texto, true), -1, 40);
 
             if (TemFiltro) Busca(col);
+
+            if (CategoriasFiltro.Length > 1)
+            {
+                var fb = Kit.Novo("Filtros", col);
+                var fl = Kit.Linha(fb, 6);
+                fl.childForceExpandWidth = true;
+                Kit.Tam(fb, -1, 32);
+                _barraFiltros = fb.gameObject;
+                foreach (var cat in CategoriasFiltro)
+                {
+                    var c = cat;
+                    var ch = Kit.NovoChip(fb, NomeFiltro(c), () => DefinirFiltroCategoria(c), altura: 32);
+                    Kit.Tam(ch.btn, -1, 32, 1);
+                    ch.Selecionado(c == _filtroCat);
+                    _chipsFiltro[c] = (ch, c);
+                }
+                _barraFiltros.SetActive(false);
+            }
 
             var info = Kit.Novo("Info", col);
             Kit.Linha(info, 8);
@@ -115,77 +159,94 @@ namespace PBSLoaderCommonInterface
             _conteudoLista = Kit.Lista(col, out _scroll);
 
             var barra = Kit.Novo("Acoes", col);
-            var bl = Kit.Linha(barra, 8);
-            _ = bl;
-            Kit.Tam(barra, -1, 40);
+            Kit.Coluna(barra, 6);
+            barra.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             AcoesLista(barra);
             Sync(() =>
             {
                 bool alguma = false;
-                for (int i = 0; i < barra.childCount; i++) if (barra.GetChild(i).gameObject.activeSelf) { alguma = true; break; }
+                for (int k = 0; k < barra.childCount; k++)
+                    if (barra.GetChild(k).gameObject.activeSelf) { alguma = true; break; }
                 if (barra.gameObject.activeSelf != alguma) barra.gameObject.SetActive(alguma);
             });
         }
+
+        static string NomeFiltro(CategoriaItem c) => c switch
+        {
+            CategoriaItem.Todos => "Todos",
+            CategoriaItem.Extra => "Extra",
+            CategoriaItem.Mod => "Mods",
+            CategoriaItem.Padrao => "Padrão",
+            _ => c.ToString(),
+        };
 
         void ColunaDetalhes()
         {
             var col = Coluna("Detalhes", M, LarguraDetalhes, true);
             Kit.Fundo(col, Theme.Solido, Theme.Painel);
-            var vl = Kit.Coluna(col, 14);
-            Kit.Pad(vl, 20, 20, 20, 20);
+            var vl = Kit.Coluna(col, 12);
+            Kit.Pad(vl, 20, 20, 20, 18);
 
-            Kit.Tam(Kit.Trilha(col, "Selecionado", 12), -1, 16);
-            var nome = TextoF(col, De(() => Lista()?.captionText), 26, Theme.Texto, true, formato: NomeLegivel);
-            nome.verticalOverflow = VerticalWrapMode.Overflow;
-            nome.lineSpacing = 1.0f;
+            // Migalha + Selo de categoria lado a lado
+            var topo = Kit.Novo("Topo", col);
+            Kit.Linha(topo, 8, 0, TextAnchor.MiddleLeft);
+            Kit.Tam(topo, -1, 20);
+            Kit.Tam(Kit.Trilha(topo, "Selecionado", 12), -1, 16, 1);
+            var seloRt = Kit.Selo(topo, "ITEM");
+            _badgeFundo = seloRt.GetComponent<Image>();
+            _badgeBorda = seloRt.Find("Contorno")?.GetComponent<Image>();
+            _badgeDet = seloRt.Find("Texto")?.GetComponent<Text>();
+
+            _tituloDet = Kit.Texto(col, "—", 24, Theme.Texto, true);
+            _tituloDet.gameObject.name = "TituloEspelho";
+            _tituloDet.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _tituloDet.verticalOverflow = VerticalWrapMode.Overflow;
+            _tituloDet.lineSpacing = 1.02f;
             Kit.Divisoria(col);
 
-            // Números do item, como os "Max Power / 230 bhp" da garagem: rótulo pequeno, valor grande.
             var grade = Kit.Novo("Metricas", col);
-            Kit.Linha(grade, 18, 0, TextAnchor.UpperLeft);
-            Kit.Tam(grade, -1, 56);
-            var origem = Metrica(grade, "Origem", "--");
-            var divisor = Kit.DivisoriaV(grade, 48).gameObject;
-            var formato = Metrica(grade, "Formato", "--");
-            var blocoFormato = formato.transform.parent.gameObject;
-            Sync(() =>
-            {
-                var dd = Lista();
-                if (dd == null) return;
-                int n = dd.options.Count;
-                var s = n > 0 ? $"{dd.value + 1:00} / {n:00}" : "--";
-                if (_posicao != s) _posicao = s;
-                var cap = dd.captionText != null ? dd.captionText.text : null;
-                var o = TipoDe(cap);
-                if (origem.text != o) origem.text = o;
-                var f = Extensao(cap);
-                bool temFormato = f != null; // linhas não têm arquivo com extensão: some em vez de mostrar "--"
-                if (blocoFormato.activeSelf != temFormato) { blocoFormato.SetActive(temFormato); divisor.SetActive(temFormato); }
-                if (temFormato && formato.text != f) formato.text = f;
-            });
+            Kit.Linha(grade, 14, 0, TextAnchor.UpperLeft);
+            Kit.Tam(grade, -1, 52);
+            (_m1Rot, _m1Val) = Metrica(grade, "Categoria", "--", larguraFixa: -1);
+            _divM = Kit.DivisoriaV(grade, 44).gameObject;
+            (_m2Rot, _m2Val) = Metrica(grade, "Estrutura", "--", larguraFixa: 112);
+            _blocoM2 = _m2Val.transform.parent.gameObject;
+
+            var res = Kit.Novo("Resumo", col);
+            Kit.Fundo(res, Theme.Solido, Theme.Veu(0.04f));
+            Kit.Contorno(res, Theme.Linha);
+            var rcol = Kit.Coluna(res, 2);
+            Kit.Pad(rcol, 12, 12, 8, 8);
+            _resumoDet = Kit.Texto(res, "", 12, Theme.TextoDim);
+            _resumoDet.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _resumoDet.verticalOverflow = VerticalWrapMode.Overflow;
+            _blocoResumo = res.gameObject;
+            _blocoResumo.SetActive(false);
 
             Detalhes(col);
             Opcoes(col);
             Kit.Espaco(col, -1, -1, true);
 
-            var cta = CriarAvancar(col);
-            if (AvancarTrocaDeTela) Navega(cta);
-            Kit.Tam(cta.btn, -1, 52);
+            _cta = CriarAvancar(col);
+            if (AvancarTrocaDeTela) Navega(_cta);
+            Kit.Tam(_cta.btn, -1, 52);
         }
 
-        // Métrica: rótulo pequeno esmaecido em cima, número grande, reto e em negrito embaixo
-        // (números em itálico perdem legibilidade).
-        static Text Metrica(Transform pai, string rotulo, string valor)
+        static (Text rotulo, Text valor) Metrica(Transform pai, string rotulo, string valor, float larguraFixa = -1)
         {
             var c = Kit.Novo("Metrica", pai);
             Kit.Coluna(c, 2);
-            Kit.Tam(c, 120, 56);
-            Kit.Tam(Kit.Texto(c, rotulo, 13, Theme.TextoMudo), -1, 16);
-            var v = Kit.Texto(c, valor, 26, Theme.Texto, true);
+            Kit.Tam(c, larguraFixa, 52, larguraFixa < 0 ? 1 : 0);
+            var r = Kit.Texto(c, rotulo, 12, Theme.TextoMudo);
+            r.horizontalOverflow = HorizontalWrapMode.Wrap;
+            r.verticalOverflow = VerticalWrapMode.Overflow;
+            Kit.Tam(r, -1, 18);
+            var v = Kit.Texto(c, valor, 22, Theme.Texto, true);
             v.fontStyle = FontStyle.Bold;
-            v.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Kit.Tam(v, -1, 32);
-            return v;
+            v.horizontalOverflow = HorizontalWrapMode.Wrap;
+            v.verticalOverflow = VerticalWrapMode.Truncate;
+            Kit.Tam(v, -1, 30);
+            return (r, v);
         }
 
         void Visor()
@@ -197,14 +258,37 @@ namespace PBSLoaderCommonInterface
             Kit.Visor(v, "Prévia", null);
             _areaPrevia = v;
 
+            // Ficha central elegante para pacotes sem imagem/malha 3DS (ex.: ônibus Fase Extra .glb)
+            var ficha = Kit.Ancorar(Kit.Novo("FichaCentral", v), new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(460, 0));
+            Kit.Fundo(ficha, Theme.Solido, Theme.Painel);
+            Kit.Contorno(ficha, Theme.LinhaForte);
+            Kit.FaixaTopo(ficha, Theme.Acento, 3);
+            var fcol = Kit.Coluna(ficha, 10);
+            Kit.Pad(fcol, 28, 28, 24, 24);
+            ficha.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            _grupoFicha = ficha.gameObject.AddComponent<CanvasGroup>();
+            _grupoFicha.alpha = 0f;
+            _grupoFicha.blocksRaycasts = false;
+
+            _fichaBadge = Kit.Trilha(ficha, "FASE EXTRA", 12);
+            Kit.Tam(_fichaBadge, -1, 16);
+            _fichaTitulo = Kit.Texto(ficha, "—", 28, Theme.Texto, true);
+            _fichaTitulo.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _fichaTitulo.verticalOverflow = VerticalWrapMode.Overflow;
+            _fichaResumo = Kit.Texto(ficha, "", 14, Theme.TextoDim);
+            _fichaResumo.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _fichaResumo.verticalOverflow = VerticalWrapMode.Overflow;
+            Kit.Divisoria(ficha);
+            _fichaNota = Kit.Texto(ficha, "", 12, Theme.TextoMudo);
+            _fichaNota.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _fichaNota.verticalOverflow = VerticalWrapMode.Overflow;
+
             _previaRt = Kit.Ancorar(Kit.Novo("Imagem", v), new Vector2(0.5f, 0.5f), new Vector2(0, 18), new Vector2(100, 100));
             _previa = _previaRt.gameObject.AddComponent<RawImage>();
             _previa.raycastTarget = false;
             _grupoPrevia2D = _previaRt.gameObject.AddComponent<CanvasGroup>();
-            // Moldura branca fina, como o tile selecionado do DiRT.
             Kit.Contorno(_previaRt, Theme.TextoDim);
 
-            // Ônibus em 3D: ocupa a área inteira (sem moldura), entre o rótulo e a navegação.
             _previa3DRt = Kit.Novo("Previa3D", v);
             _previa3DRt.anchorMin = Vector2.zero; _previa3DRt.anchorMax = Vector2.one;
             _previa3DRt.offsetMin = new Vector2(0, 64); _previa3DRt.offsetMax = new Vector2(0, -36);
@@ -216,7 +300,6 @@ namespace PBSLoaderCommonInterface
             _carregando3D.gameObject.SetActive(false);
             Sync(AtualizarPrevia);
 
-            // Barra de navegação: ‹  07 / 23  ›
             var nav = Kit.Ancorar(Kit.Novo("Navegacao", v), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(0, 40));
             Kit.Linha(nav, 14, 0, TextAnchor.MiddleCenter);
             nav.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -232,7 +315,10 @@ namespace PBSLoaderCommonInterface
             Kit.Rodape(raiz, () =>
             {
                 var extra = TextoStatus();
-                return "Seleção de " + Titulo + (string.IsNullOrWhiteSpace(extra) ? "" : "  ·  " + Orig.Limpo(extra));
+                const string atalhos = "↑/↓ navegar  ·  Enter ou duplo clique para avançar";
+                return "Seleção de " + Titulo
+                    + (string.IsNullOrWhiteSpace(extra) ? "" : "  ·  " + Orig.Limpo(extra))
+                    + "  ·  " + atalhos;
             });
         }
 
@@ -240,18 +326,31 @@ namespace PBSLoaderCommonInterface
 
         void Busca(Transform pai)
         {
-            var campo = Kit.Campo(pai, "Buscar...", s =>
+            var linha = Kit.Novo("BuscaLinha", pai);
+            Kit.Linha(linha, 6);
+            Kit.Tam(linha, -1, 40);
+
+            _campoBusca = Kit.Campo(linha, "Buscar...", s =>
             {
                 var orig = Filtro();
-                if (orig != null && orig.text != s) orig.text = s; // o jogo filtra no onValueChanged do campo dele
+                if (orig != null && orig.text != s) orig.text = s;
             }, s => Filtro()?.onEndEdit.Invoke(s));
+            Kit.Tam(_campoBusca, -1, 40, 1);
+
+            var limpar = Kit.NovoBotao(linha, null, Ico.Fechar, Estilo.Icone, () =>
+            {
+                _campoBusca.text = "";
+                var orig = Filtro();
+                if (orig != null) orig.text = "";
+            }, 40);
+            limpar.visual.dica = Kit.Dica(limpar.go.GetComponent<RectTransform>(), "Limpar busca");
+
             Sync(() =>
             {
                 var orig = Filtro();
                 if (orig == null) return;
                 var ph = orig.placeholder != null ? orig.placeholder.TryCast<Text>() : null;
-                var nosso = campo.placeholder.TryCast<Text>();
-                // O placeholder do jogo é longo ("Filtro... (digite um trecho pequeno...)"): fica só o começo.
+                var nosso = _campoBusca.placeholder.TryCast<Text>();
                 if (ph != null && nosso != null)
                 {
                     var s = ph.text;
@@ -259,18 +358,24 @@ namespace PBSLoaderCommonInterface
                     if (corte > 0) s = s.Substring(0, corte).Trim();
                     if (nosso.text != s) nosso.text = s;
                 }
-                if (!campo.isFocused && campo.text != orig.text) campo.text = orig.text;
+                if (!_campoBusca.isFocused && _campoBusca.text != orig.text) _campoBusca.text = orig.text;
+                bool temTexto = !string.IsNullOrEmpty(_campoBusca.text);
+                limpar.Visivel(temTexto);
             });
         }
 
         void AtualizarPrevia()
         {
-            AtualizarPrevia3D();
+            AtualizarPrevia3D(out bool pronto3D, out bool carregando3D);
             var o = Previa();
             var tex = o != null ? o.texture : null;
             if (_previa.texture != tex) _previa.texture = tex;
             _previa.enabled = tex != null;
-            // Sem imagem, a moldura também some (ficava um quadro vazio no centro).
+
+            bool semPreviaVisual = tex == null && !pronto3D && !carregando3D && _dados.Count > 0;
+            if (_grupoFicha != null)
+                _grupoFicha.alpha = Mathf.MoveTowards(_grupoFicha.alpha, semPreviaVisual ? 1f : 0f, Anim.Dt * 6f);
+
             if (tex == null) { _grupoPrevia2D.alpha = 0f; return; }
             var area = _areaPrevia.rect.size - new Vector2(96, 140);
             if (area.x <= 0 || area.y <= 0) return;
@@ -279,15 +384,13 @@ namespace PBSLoaderCommonInterface
             if ((_previaRt.sizeDelta - tam).sqrMagnitude > 1f) _previaRt.sizeDelta = tam;
         }
 
-        // A imagem do jogo fica enquanto o 3D carrega (ou para ônibus sem modelo); quando o ônibus fica
-        // pronto, as duas cruzam: a imagem some e o ônibus surge crescendo de leve.
-        void AtualizarPrevia3D()
+        void AtualizarPrevia3D(out bool pronto, out bool carregando)
         {
             (string ini, string skin) alvo;
             try { alvo = Alvo3D(); } catch { alvo = (null, null); }
             if (alvo.ini != null) Garagem.Previa3D.Pedir(alvo.ini, alvo.skin, _previa3DRt);
-            bool pronto = alvo.ini != null && Garagem.Previa3D.Pronto(alvo.ini) && Garagem.Previa3D.Saida != null;
-            bool carregando = Garagem.Previa3D.Carregando(alvo.ini) && (Garagem.Previa3D.Pref == null || Garagem.Previa3D.Pref.Value);
+            pronto = alvo.ini != null && Garagem.Previa3D.Pronto(alvo.ini) && Garagem.Previa3D.Saida != null;
+            carregando = Garagem.Previa3D.Carregando(alvo.ini) && (Garagem.Previa3D.Pref == null || Garagem.Previa3D.Pref.Value);
             float ac = carregando && !pronto ? 0.35f + 0.35f * Mathf.Sin(Time.unscaledTime * 4f) : 0f;
             if (_carregando3D.gameObject.activeSelf != (ac > 0f)) _carregando3D.gameObject.SetActive(ac > 0f);
             if (ac > 0f) _carregando3D.color = new Color(Theme.TextoMudo.r, Theme.TextoMudo.g, Theme.TextoMudo.b, ac + 0.3f);
@@ -299,12 +402,10 @@ namespace PBSLoaderCommonInterface
             {
                 if (_previa3D.texture != Garagem.Previa3D.Saida) _previa3D.texture = Garagem.Previa3D.Saida;
                 _previa3D.color = new Color(1, 1, 1, e);
-                // Troca de skin: pulso curto (cresce 2,5% e volta), para a troca não ser um corte seco.
                 float tp = (Time.unscaledTime - Garagem.Previa3D.SkinTrocadaEm) / 0.4f;
                 float pulso = tp >= 0f && tp < 1f ? Mathf.Sin(tp * Mathf.PI) * (1f - tp) : 0f;
                 _previa3DRt.localScale = Vector3.one * (Mathf.Lerp(0.94f, 1f, e) + 0.025f * pulso);
             }
-            // A imagem do jogo só aparece para ônibus sem prévia 3D (nativos, modelo ilegível).
             _grupoPrevia2D.alpha = carregando || pronto ? 0f : 1f - e;
         }
 
@@ -312,13 +413,17 @@ namespace PBSLoaderCommonInterface
         {
             var dd = Lista();
             if (dd == null) return;
-            if (_itens.Count < _dados.Count) { Completar(Anim.Cobrindo ? 20f : 3f, null); _selecionado = -1; }
+            if (_itens.Count < _dados.Count)
+            {
+                Completar(Anim.Cobrindo ? 20f : 3f, null);
+                _selecionado = -1;
+            }
             else if (_rolarPendente)
             {
                 _rolarPendente = false;
-                int n = _dados.Count;
-                if (n > 1) _scroll.verticalNormalizedPosition = Mathf.Clamp01(1f - dd.value / (float)(n - 1));
+                GarantirVisivel(dd.value);
             }
+
             if (Time.unscaledTime >= _proxChecagem)
             {
                 _proxChecagem = Time.unscaledTime + 0.25f;
@@ -329,46 +434,159 @@ namespace PBSLoaderCommonInterface
                 {
                     _assinatura = ass;
                     Reconstruir(dd);
-                    var c = Theme.Rotular(n == 1 ? "1 item" : n + " itens");
-                    if (_contagem.text != c) _contagem.text = c;
                 }
             }
+
             if (dd.value != _selecionado)
             {
                 _selecionado = dd.value;
                 for (int i = 0; i < _itens.Count; i++) _itens[i].Selecionado(i == _selecionado);
+                AtualizarDetalhes(dd);
+            }
+
+            int totalVisiveis = _visiveis.Count > 0 ? _visiveis.Count : _dados.Count;
+            if (totalVisiveis > 0 && dd.value >= 0)
+            {
+                int posVis = _visiveis.IndexOf(dd.value);
+                var s = posVis >= 0 ? $"{posVis + 1:00} / {totalVisiveis:00}" : $"{dd.value + 1:00} / {_dados.Count:00}";
+                if (_posicao != s) _posicao = s;
+            }
+            else _posicao = "--";
+
+            AtualizarTeclado(dd);
+        }
+
+        void AtualizarDetalhes(Dropdown dd)
+        {
+            if (dd.value < 0 || dd.value >= _dados.Count) return;
+            var info = _dados[dd.value];
+            AoSelecionar(info);
+
+            var tit = info.Nome.ToUpperInvariant();
+            if (_tituloDet.text != tit) _tituloDet.text = tit;
+            if (_badgeDet != null && _badgeDet.text != info.RotuloBadge)
+            {
+                _badgeDet.text = info.RotuloBadge;
+                var srt = _badgeDet.transform.parent.GetComponent<RectTransform>();
+                Kit.Tam(srt, Mathf.Max(48, info.RotuloBadge.Length * 7 + 18), 20);
+                var cor = info.Categoria == CategoriaItem.Extra ? (Color?)Theme.Acento : null;
+                if (_badgeFundo != null) _badgeFundo.color = cor.HasValue ? Theme.Tingir(Theme.Cartao, cor.Value, 0.26f) : Theme.Cartao;
+                if (_badgeBorda != null) _badgeBorda.color = cor.HasValue ? Theme.Tingir(Theme.LinhaForte, cor.Value, 0.7f) : Theme.LinhaForte;
+                _badgeDet.color = cor.HasValue ? Color.white : Theme.TextoDim;
+            }
+
+            if (_m1Rot.text != (info.M1Rotulo ?? "Tipo")) _m1Rot.text = info.M1Rotulo ?? "Tipo";
+            if (_m1Val.text != (info.M1Valor ?? "—")) _m1Val.text = info.M1Valor ?? "—";
+
+            bool temM2 = !string.IsNullOrEmpty(info.M2Valor);
+            if (_blocoM2.activeSelf != temM2) { _blocoM2.SetActive(temM2); _divM.SetActive(temM2); }
+            if (temM2)
+            {
+                if (_m2Rot.text != (info.M2Rotulo ?? "")) _m2Rot.text = info.M2Rotulo ?? "";
+                if (_m2Val.text != info.M2Valor) _m2Val.text = info.M2Valor;
+            }
+
+            bool temResumo = !string.IsNullOrWhiteSpace(info.Resumo);
+            if (_blocoResumo.activeSelf != temResumo) _blocoResumo.SetActive(temResumo);
+            if (temResumo && _resumoDet.text != info.Resumo) _resumoDet.text = info.Resumo;
+
+            // Atualiza a ficha central caso este item não tenha prévia visual
+            if (_fichaBadge != null)
+            {
+                _fichaBadge.text = Theme.Rotular(info.RotuloBadge);
+                _fichaTitulo.text = info.Nome;
+                _fichaResumo.text = !string.IsNullOrEmpty(info.Resumo)
+                    ? info.Resumo
+                    : $"{info.M1Rotulo}: {info.M1Valor}" + (temM2 ? $"  ·  {info.M2Rotulo}: {info.M2Valor}" : "");
+                _fichaResumo.gameObject.SetActive(!string.IsNullOrWhiteSpace(_fichaResumo.text));
+                _fichaNota.text = NotaSemPrevia(info);
             }
         }
 
-        // A lista do jogo mudou (cena nova, filtro, pasta atualizada): reaproveita os itens já criados
-        // (só troca os textos) e cria os que faltam.
         void Reconstruir(Dropdown dd)
         {
             var ops = dd.options;
             _dados.Clear();
+            var contCat = new Dictionary<CategoriaItem, int>();
             for (int i = 0; i < ops.Count; i++)
             {
-                var bruto = ops[i].text;
-                _dados.Add((NomeCurto(bruto), MetaDe(bruto)));
+                var info = Descrever(ops[i].text, ops.Count);
+                _dados.Add(info);
+                contCat[info.Categoria] = (contCat.TryGetValue(info.Categoria, out var c) ? c : 0) + 1;
             }
+
+            // Atualiza chips de filtro (mostra apenas categorias existentes quando há >1 categoria distinta)
+            if (_barraFiltros != null)
+            {
+                int distintas = 0;
+                foreach (var kv in contCat) if (kv.Value > 0) distintas++;
+                bool mostrar = distintas >= 2;
+                if (_barraFiltros.activeSelf != mostrar) _barraFiltros.SetActive(mostrar);
+                if (!mostrar) _filtroCat = CategoriaItem.Todos;
+                else
+                {
+                    foreach (var kv in _chipsFiltro)
+                    {
+                        if (kv.Key == CategoriaItem.Todos) { kv.Value.chip.Visivel(true); continue; }
+                        bool tem = contCat.TryGetValue(kv.Key, out var q) && q > 0;
+                        kv.Value.chip.Visivel(tem);
+                        if (!tem && _filtroCat == kv.Key) _filtroCat = CategoriaItem.Todos;
+                    }
+                }
+            }
+
             var gos = new List<GameObject>();
             for (int i = 0; i < _itens.Count; i++)
             {
-                var it = _itens[i];
-                bool usa = i < _dados.Count;
-                if (it.b.go.activeSelf != usa) it.b.go.SetActive(usa);
-                if (!usa) continue;
-                Preencher(it, i);
-                if (gos.Count < LinhasNaHora) gos.Add(it.b.go);
+                bool existe = i < _dados.Count;
+                if (!existe) _itens[i].b.Visivel(false);
+                else Preencher(_itens[i], i);
             }
             Completar(0f, gos);
-            _selecionado = -1;
-            _rolarPendente = true;
+            AplicarFiltroCategoria(dd, rolar: true);
             Anim.QuandoRevelar(() => Anim.EntrarLinhas(gos, AtrasoLinhas));
         }
 
-        // Cria itens até completar a lista: os primeiros LinhasNaHora sempre (são os visíveis), o resto
-        // enquanto couber em "orcamentoMs" neste frame.
+        void DefinirFiltroCategoria(CategoriaItem cat)
+        {
+            if (_filtroCat == cat) cat = CategoriaItem.Todos;
+            _filtroCat = cat;
+            AplicarFiltroCategoria(Lista(), rolar: true);
+        }
+
+        void AplicarFiltroCategoria(Dropdown dd, bool rolar)
+        {
+            _visiveis.Clear();
+            foreach (var kv in _chipsFiltro) kv.Value.chip.Selecionado(kv.Key == _filtroCat);
+
+            int ordem = 0;
+            for (int i = 0; i < _dados.Count; i++)
+            {
+                bool passa = _filtroCat == CategoriaItem.Todos || _dados[i].Categoria == _filtroCat;
+                if (passa) _visiveis.Add(i);
+                if (i < _itens.Count)
+                {
+                    _itens[i].b.Visivel(passa);
+                    if (passa)
+                    {
+                        var num = (++ordem).ToString("00");
+                        if (_itens[i].indice.text != num) _itens[i].indice.text = num;
+                    }
+                }
+            }
+
+            var txt = _filtroCat == CategoriaItem.Todos
+                ? Theme.Rotular(_dados.Count == 1 ? "1 item" : _dados.Count + " itens")
+                : Theme.Rotular($"{_visiveis.Count} de {_dados.Count} itens");
+            if (_contagem.text != txt) _contagem.text = txt;
+
+            // Se o item selecionado ficou oculto pelo filtro, pula para o primeiro item visível.
+            if (dd != null && _visiveis.Count > 0 && !_visiveis.Contains(dd.value))
+                dd.value = _visiveis[0];
+
+            if (rolar && dd != null) _rolarPendente = true;
+        }
+
         void Completar(float orcamentoMs, List<GameObject> gos)
         {
             var ini = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -378,59 +596,85 @@ namespace PBSLoaderCommonInterface
                 bool naHora = _itens.Count < LinhasNaHora;
                 if (!naHora && (System.Diagnostics.Stopwatch.GetTimestamp() - ini) / porMs >= orcamentoMs) break;
                 int idx = _itens.Count;
-                var it = Kit.NovoItemLista(_conteudoLista, idx + 1, _dados[idx].nome, _dados[idx].meta, () =>
+                var info = _dados[idx];
+                bool passa = _filtroCat == CategoriaItem.Todos || info.Categoria == _filtroCat;
+                var it = Kit.NovoItemLista(_conteudoLista, idx + 1, MetaSelecao.Cortar(info.Nome, 30), info.Subtitulo, () =>
                 {
                     var d = Lista();
-                    if (d != null && d.value != idx) d.value = idx; // dispara o onValueChanged do jogo
+                    if (d == null) return;
+                    float agora = Time.unscaledTime;
+                    bool duploClique = _ultimoCliqueIdx == idx && (agora - _ultimoCliqueEm) < 0.38f;
+                    _ultimoCliqueIdx = idx;
+                    _ultimoCliqueEm = agora;
+                    if (d.value != idx) d.value = idx;
+                    else if (duploClique) _cta?.btn.onClick.Invoke();
                 });
+                it.b.Visivel(passa);
                 _itens.Add(it);
-                if (gos != null && gos.Count < LinhasNaHora) gos.Add(it.b.go);
+                if (passa && gos != null && gos.Count < LinhasNaHora) gos.Add(it.b.go);
             }
         }
 
         void Preencher(Kit.ItemLista it, int i)
         {
             var num = (i + 1).ToString("00");
-            var (nome, meta) = _dados[i];
+            var info = _dados[i];
+            var nomeCurto = MetaSelecao.Cortar(info.Nome, 30);
             if (it.indice.text != num) it.indice.text = num;
-            if (it.nome.text != nome) it.nome.text = nome;
-            if (it.meta.text != meta) it.meta.text = meta;
+            if (it.nome.text != nomeCurto) it.nome.text = nomeCurto;
+            if (it.meta.text != info.Subtitulo) it.meta.text = info.Subtitulo;
         }
 
-        // ---------- nomes de arquivo -> nome + meta ----------
-
-        static readonly string[] Extensoes = { ".ini", ".txt", ".map" };
-
-        static string Extensao(string s)
+        void GarantirVisivel(int ddIdx)
         {
-            if (string.IsNullOrEmpty(s)) return null;
-            foreach (var e in Extensoes) if (s.EndsWith(e, StringComparison.OrdinalIgnoreCase)) return e.Substring(1).ToUpperInvariant();
-            return null;
+            if (_scroll == null || _visiveis.Count <= 1) return;
+            int pos = _visiveis.IndexOf(ddIdx);
+            if (pos < 0) return;
+            _scroll.verticalNormalizedPosition = Mathf.Clamp01(1f - pos / (float)(_visiveis.Count - 1));
         }
 
-        static string NomeCurto(string s)
+        void AtualizarTeclado(Dropdown dd)
         {
-            s = NomeLegivel(s) ?? "";
-            if (s.StartsWith("MOD ", StringComparison.OrdinalIgnoreCase)) s = s.Substring(4);
-            return s.Trim();
-        }
+            if (Inspecao.Ativa || Anim.Cobrindo) return;
 
-        static string MetaDe(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return "";
-            bool mod = s.StartsWith("MOD ", StringComparison.OrdinalIgnoreCase);
-            var ext = Extensao(s);
-            var partes = new List<string> { mod ? "Mod" : "Padrão" };
-            if (ext != null) partes.Add(ext);
-            return Theme.Rotular(string.Join(" · ", partes));
-        }
+            // Modal aberto: Esc fecha; bloqueia atalhos da lista por trás.
+            for (int i = 0; i < raiz.childCount; i++)
+            {
+                var f = raiz.GetChild(i);
+                if (f.name == "Modal" && f.gameObject.activeSelf)
+                {
+                    if (Input.GetKeyDown(KeyCode.Escape))
+                        f.Find("Janela/Cabecalho/Botao")?.GetComponent<Button>()?.onClick.Invoke();
+                    return;
+                }
+            }
 
-        static string TipoDe(string s) => string.IsNullOrEmpty(s) ? "--" :
-            s.StartsWith("MOD ", StringComparison.OrdinalIgnoreCase) ? "Mod" : "Padrão";
+            if (Input.GetKeyDown(KeyCode.Escape)) { ApertarVoltar(); return; }
+
+            if (_visiveis.Count > 0)
+            {
+                int delta = 0;
+                if (Input.GetKeyDown(KeyCode.DownArrow)) delta = 1;
+                else if (Input.GetKeyDown(KeyCode.UpArrow)) delta = -1;
+                else if (Input.GetKeyDown(KeyCode.PageDown)) delta = 6;
+                else if (Input.GetKeyDown(KeyCode.PageUp)) delta = -6;
+                if (delta != 0)
+                {
+                    int pos = _visiveis.IndexOf(dd.value);
+                    if (pos < 0) pos = 0;
+                    int prox = Mathf.Clamp(pos + delta, 0, _visiveis.Count - 1);
+                    dd.value = _visiveis[prox];
+                    GarantirVisivel(dd.value);
+                    return;
+                }
+            }
+
+            if ((Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) && _cta != null && _cta.go.activeInHierarchy)
+                _cta.btn.onClick.Invoke();
+        }
 
         // ---------- utilidades para as telas ----------
 
-        // Botão só de ícone com dica (para as ações da lista).
         protected Kit.Botao Icone(Transform pai, Func<Transform> alvo, string icone, string dica, Action direto = null)
         {
             var b = BotaoF(pai, alvo, icone, Estilo.Icone, null, null, null, direto, altura: 40);
@@ -438,12 +682,36 @@ namespace PBSLoaderCommonInterface
             return b;
         }
 
-        // Link do autor do mod (Text com EventTrigger no jogo).
+        // Chip rotulado para a barra de ferramentas da lista (sem depender só de ícone misterioso).
+        protected Kit.Botao AcaoCompacta(Transform pai, Func<Transform> alvo, string icone, string rotulo,
+            Estilo estilo = Estilo.Secundario, Action direto = null)
+        {
+            var b = Kit.NovoChip(pai, rotulo, () =>
+            {
+                var o = alvo?.Invoke();
+                if (o != null) Orig.Clicar(o);
+                else direto?.Invoke();
+            }, icone, 34, estilo);
+            Kit.Tam(b.btn, -1, 34, 1);
+            Sync(() =>
+            {
+                var o = alvo?.Invoke();
+                bool vis = o != null ? Orig.Ativo(o, null) : direto != null;
+                b.Visivel(vis);
+                if (vis && o != null)
+                {
+                    var bt = o.GetComponent<Button>();
+                    if (bt != null) b.Interagivel(bt.interactable);
+                }
+            });
+            return b;
+        }
+
         protected void Link(Transform pai, Func<Transform> alvo, Func<Transform> texto)
         {
             var link = BotaoF(pai, alvo, Ico.Link, Estilo.Secundario, "Site do autor", texto, altura: 40, tamFonte: 12);
             link.maiusculas = false;
-            link.rotulo.fontStyle = FontStyle.Normal; // endereço é dado, não comando
+            link.rotulo.fontStyle = FontStyle.Normal;
             VisivelF(link.go, texto);
         }
     }
@@ -460,7 +728,16 @@ namespace PBSLoaderCommonInterface
         protected override RawImage Previa() => O("img Bus")?.GetComponent<RawImage>();
         protected override InputField Filtro() => O("campoBusca")?.GetComponent<InputField>();
 
-        // Veículo: o item escolhido na lista (só ônibus de mod têm arquivos para a prévia 3D).
+        static readonly CategoriaItem[] Cats = { CategoriaItem.Todos, CategoriaItem.Extra, CategoriaItem.Mod, CategoriaItem.Padrao };
+        protected override CategoriaItem[] CategoriasFiltro => Cats;
+        protected override InfoSelecao Descrever(string bruto, int total) => MetaSelecao.Onibus(bruto);
+        protected override void AoSelecionar(InfoSelecao info) => MetaSelecao.UltimoOnibusNome = info.Nome;
+
+        protected override string NotaSemPrevia(InfoSelecao info) =>
+            info.EhExtra
+                ? "Pacote Fase Extra (.glb) — modelo 3D renderizado ao entrar na viagem"
+                : "Prévia 3D disponível apenas para veículos mod compatíveis";
+
         protected override (string ini, string skin) Alvo3D()
         {
             var dd = Lista();
@@ -485,12 +762,18 @@ namespace PBSLoaderCommonInterface
 
         protected override void AcoesLista(Transform barra)
         {
-            Icone(barra, P("btAtualizaListaDaPasta"), Ico.Atualizar, "Atualizar lista");
-            Icone(barra, P("btInstalarMod"), Ico.Adicionar, "Instalar mod");
-            Icone(barra, P("btDesinstalaMod"), Ico.Excluir, "Remover mod");
-            Icone(barra, P("btOtimizarMod"), Ico.Ferramenta, "Otimizar texturas");
-            Kit.Espaco(barra, -1, -1, true);
-            Botao(barra, "btAjuda", Ico.Download, Estilo.Secundario, "Baixar mais", null, altura: 40);
+            var ferramentas = Kit.Novo("Ferramentas", barra);
+            var fl = Kit.Linha(ferramentas, 6);
+            fl.childForceExpandWidth = true;
+            Kit.Tam(ferramentas, -1, 34);
+
+            AcaoCompacta(ferramentas, P("btAtualizaListaDaPasta"), Ico.Atualizar, "Atualizar");
+            AcaoCompacta(ferramentas, P("btInstalarMod"), Ico.Adicionar, "Instalar");
+            AcaoCompacta(ferramentas, P("btOtimizarMod"), Ico.Ferramenta, "Otimizar");
+            AcaoCompacta(ferramentas, P("btDesinstalaMod"), Ico.Excluir, "Remover", Estilo.Perigo);
+
+            var baixar = Botao(barra, "btAjuda", Ico.Download, Estilo.Secundario, "Baixar mais veículos", null, altura: 36);
+            Kit.Tam(baixar.btn, -1, 36);
         }
 
         protected override void Detalhes(Transform pai)
@@ -500,58 +783,97 @@ namespace PBSLoaderCommonInterface
 
         protected override void Opcoes(Transform pai)
         {
-            // Todas as opções do veículo (câmbio manual incluso) ficam no modal "Opções do veículo".
-            Botao(pai, "btMostraHideConfigs", Ico.Config, Estilo.Secundario, "Opções do veículo", null, altura: 40);
-        }
+            const string P_ = "botoes CONFIGS/";
 
-        // Grupo com rótulo e chaves (caminho, até, rótulo próprio). O rótulo some quando nenhuma
-        // chave do grupo está visível (o jogo esconde opções que o veículo não tem).
-        void GrupoDeChaves(Transform col, string titulo, params (string caminho, string ate, string rotulo)[] chaves)
-        {
-            var bloco = Kit.Novo(titulo, col);
-            Kit.Coluna(bloco, 8);
-            Kit.Tam(Kit.Rotulo(bloco, titulo), -1, 16);
-            var lista = new List<Kit.Chave>();
-            foreach (var (caminho, ate, rotulo) in chaves) lista.Add(Chave(bloco, caminho, ate, moldura: true, rotuloFixo: rotulo));
-            Kit.Espaco(bloco, 4);
+            // Transmissão em segmento direto na coluna da direita (Automático | Manual)
+            var bloco = Kit.Novo("Transmissao", pai);
+            Kit.Coluna(bloco, 6);
+            Kit.Tam(Kit.Rotulo(bloco, "Transmissão e partida"), -1, 16);
+
+            var seg = Kit.Novo("Cambio", bloco);
+            var sl = Kit.Linha(seg, 6);
+            sl.childForceExpandWidth = true;
+            Kit.Tam(seg, -1, 38);
+
+            var bAuto = Kit.NovoBotao(seg, "Automático", null, Estilo.Secundario, () =>
+            {
+                var tg = O("tgUsarCambioManual")?.GetComponent<Toggle>();
+                if (tg != null && tg.interactable) tg.isOn = false;
+            }, 38, 13, TextAnchor.MiddleCenter);
+            Kit.Tam(bAuto.btn, -1, 38, 1);
+
+            var bMan = Kit.NovoBotao(seg, "Manual", null, Estilo.Secundario, () =>
+            {
+                var tg = O("tgUsarCambioManual")?.GetComponent<Toggle>();
+                if (tg != null && tg.interactable) tg.isOn = true;
+            }, 38, 13, TextAnchor.MiddleCenter);
+            Kit.Tam(bMan.btn, -1, 38, 1);
+
             Sync(() =>
             {
-                bool alguma = lista.Exists(c => c.go.activeSelf);
-                if (bloco.gameObject.activeSelf != alguma) bloco.gameObject.SetActive(alguma);
+                var tg = O("tgUsarCambioManual")?.GetComponent<Toggle>();
+                bool vis = tg != null && tg.gameObject.activeSelf;
+                if (seg.gameObject.activeSelf != vis) seg.gameObject.SetActive(vis);
+                if (!vis) return;
+                bAuto.Selecionado(!tg.isOn);
+                bMan.Selecionado(tg.isOn);
+                bAuto.Interagivel(tg.interactable);
+                bMan.Interagivel(tg.interactable);
             });
+
+            // Preferências essenciais de partida direto no painel (sem esconder atrás de modal)
+            Chave(bloco, P_ + "tgUsarEmbreagem", "botoes CONFIGS", moldura: true, rotuloFixo: "Pedal de embreagem");
+            Chave(bloco, P_ + "tgStartOn", "botoes CONFIGS", moldura: true, rotuloFixo: "Iniciar com motor ligado");
+            Chave(bloco, P_ + "tgFreioDeMao", "botoes CONFIGS", moldura: true, rotuloFixo: "Freio de estacionamento acionado");
+
+            var bt = Botao(pai, "btMostraHideConfigs", Ico.Config, Estilo.Secundario, "Opções avançadas do veículo", null, altura: 40);
+            Kit.Tam(bt.btn, -1, 40);
         }
 
-        // Modal "Configurações da seleção de ônibus" (painel "botoes CONFIGS", aberto pelo botão Opções).
+        // Modal organizado por propósito, com explicação clara abaixo de cada ajuste.
         protected override void Sobreposicoes()
         {
             const string P_ = "botoes CONFIGS/";
-            var card = Kit.Modal(raiz, 760, out var modal);
+            var card = Kit.Modal(raiz, 680, out var modal);
             Visivel(modal, "botoes CONFIGS");
 
             var cab = Kit.Novo("Cabecalho", card);
             Kit.Linha(cab, 12);
             Kit.Tam(cab, -1, 40);
-            Kit.Tam(Kit.Texto(cab, "Opções do veículo", 22, Theme.Texto, true), -1, 40, 1);
+            Kit.Tam(Kit.Texto(cab, "Opções avançadas do veículo", 22, Theme.Texto, true), -1, 40, 1);
             Botao(cab, P_ + "btFecharTela", Ico.Fechar, Estilo.Icone, null, null, altura: 36);
             Kit.Divisoria(card);
 
-            var grade = Kit.Novo("Grade", card);
-            var gl = Kit.Linha(grade, 10, 0, TextAnchor.UpperLeft);
-            gl.childForceExpandWidth = true;
-            var c1 = Kit.Novo("Col1", grade); Kit.Coluna(c1, 8); Kit.Tam(c1, -1, -1, 1);
-            var c2 = Kit.Novo("Col2", grade); Kit.Coluna(c2, 8); Kit.Tam(c2, -1, -1, 1);
-            // Direção primeiro, depois o que muda o veículo, depois desempenho e depuração.
-            const string ATE = "botoes CONFIGS";
-            GrupoDeChaves(c1, "Direção", ("tgUsarCambioManual", null, "Câmbio manual"), (P_ + "tgUsarEmbreagem", ATE, "Embreagem"),
-                (P_ + "tgFreioDeMao", ATE, "Freio de estacionamento"), (P_ + "tgStartOn", ATE, "Começar com o motor ligado"));
-            GrupoDeChaves(c1, "Depuração", (P_ + "tgCarregarConsoleDebug", ATE, "Console de depuração"));
-            GrupoDeChaves(c2, "Veículo", (P_ + "tgUsarPlacas", ATE, "Placas"), (P_ + "tgUsarCobrador", ATE, "Cobrador"));
-            GrupoDeChaves(c2, "Desempenho", (P_ + "tgUsarVersaoLite", ATE, "Modo Lite"), (P_ + "tgShadersLeves", ATE, "Shaders leves"),
-                (P_ + "tgLimitarMetalico", ATE, "Limitar reflexos metálicos"));
+            var area = Kit.Novo("AreaScroll", card);
+            Kit.Tam(area, -1, 440);
+            var col = Kit.Lista(area, out _, 10);
 
-            // Explicação do modo Lite (o que ele desliga).
-            var nota = Texto(card, P_ + "txtAvisoVLite", 13, Theme.TextoMudo, ate: "botoes CONFIGS");
-            nota.font = Theme.TextoCorrido; nota.verticalOverflow = VerticalWrapMode.Overflow;
+            var ate = P("botoes CONFIGS");
+            Kit.Tam(Kit.Rotulo(col, "Desempenho e gráficos"), -1, 18);
+            ChaveExplicadaF(col, P(P_ + "tgUsarVersaoLite"), "Modo Lite",
+                "Desativa animações internas, janelas e passageiros do ônibus para poupar RAM e ganhar FPS.",
+                "DESEMPENHO", Theme.ImpactoLeve, ate);
+            ChaveExplicadaF(col, P(P_ + "tgShadersLeves"), "Shaders leves",
+                "Substitui materiais complexos do veículo por versões mais simples e rápidas.",
+                "DESEMPENHO", Theme.ImpactoLeve, ate);
+            ChaveExplicadaF(col, P(P_ + "tgLimitarMetalico"), "Limitar reflexos metálicos",
+                "Reduz o brilho metálico exagerado na lataria em placas de vídeo mais simples.",
+                null, null, ate);
+
+            Kit.Espaco(col, 4);
+            Kit.Tam(Kit.Rotulo(col, "Simulação e visual do mod"), -1, 18);
+            ChaveExplicadaF(col, P(P_ + "tgUsarCobrador"), "Exibir cobrador",
+                "Mostra o cobrador na catraca dentro do ônibus (quando o mod possui o modelo).",
+                null, null, ate);
+            ChaveExplicadaF(col, P(P_ + "tgUsarPlacas"), "Placas personalizadas",
+                "Exibe as placas configuradas pelo mod ou pela pintura.",
+                null, null, ate);
+
+            Kit.Espaco(col, 4);
+            Kit.Tam(Kit.Rotulo(col, "Depuração"), -1, 18);
+            ChaveExplicadaF(col, P(P_ + "tgCarregarConsoleDebug"), "Console de depuração do mod",
+                "Abre uma janela técnica de diagnóstico durante o carregamento para criadores de mods.",
+                "AVANÇADO", Theme.Dado, ate);
         }
     }
 
@@ -564,6 +886,9 @@ namespace PBSLoaderCommonInterface
         protected override Dropdown Lista() => O("Dropdown")?.GetComponent<Dropdown>();
         protected override RawImage Previa() => O("img skin fundo")?.GetComponent<RawImage>();
         protected override string TextoStatus() => Orig.Texto(O("txtPasta"));
+        protected override InfoSelecao Descrever(string bruto, int total) => MetaSelecao.Pintura(bruto, total);
+        protected override string NotaSemPrevia(InfoSelecao info) => "Pintura aplicada diretamente no veículo durante a viagem";
+
         protected override string[] Cobertos => new[]
         {
             "Image", "Dropdown", "Button", "img skin fundo", "btAvanca", "btVolta", "btAtualizaListaDaPasta",
@@ -576,7 +901,6 @@ namespace PBSLoaderCommonInterface
         protected override Kit.Botao CriarAvancar(Transform pai) =>
             Botao(pai, "Button", Ico.Avancar, Estilo.Primario, "Escolher o mapa", null, altura: 52);
 
-        // Pintura: o ônibus escolhido na tela anterior, com a skin selecionada na lista.
         Il2Cpp.cenaEscolhaSkinPastaMod _ctrl;
 
         protected override (string ini, string skin) Alvo3D()
@@ -607,7 +931,6 @@ namespace PBSLoaderCommonInterface
                     return System.IO.File.Exists(c) ? c : null;
                 }
                 skin = Arq(dd.value);
-                // As vizinhas na lista já começam a decodificar: a troca para elas fica instantânea.
                 Garagem.Previa3D.PreCarregarSkin(Arq(dd.value + 1));
                 Garagem.Previa3D.PreCarregarSkin(Arq(dd.value - 1));
             }
@@ -615,13 +938,11 @@ namespace PBSLoaderCommonInterface
         }
 
         protected override void AcoesLista(Transform barra) =>
-            Icone(barra, P("btAtualizaListaDaPasta"), Ico.Atualizar, "Atualizar lista");
+            AcaoCompacta(barra, P("btAtualizaListaDaPasta"), Ico.Atualizar, "Atualizar lista");
     }
 
     // ---------------- telas pelo controlador da cena ----------------
 
-    // Vincula pelos campos públicos do script que controla a tela (cenaEscolhaMapa etc.) e pelos
-    // botões cujo onClick chama métodos dele. Se o botão original não for achado, chama o método direto.
     internal abstract class TelaControlada<T> : TelaSelecao where T : MonoBehaviour
     {
         protected T ctrl;
@@ -632,14 +953,10 @@ namespace PBSLoaderCommonInterface
         protected abstract void Avancar(T c);
 
         protected bool Vivo => ctrl != null && !ctrl.WasCollected;
-
-        // Por tipo de tela (campo estático de classe genérica).
         static float _proximaBusca;
 
         protected override Transform AcharRaiz()
         {
-            // As telas de seleção só existem nas cenas de menu, que aparecem logo depois de carregar. FindObjectOfType varre
-            // todos os componentes da cena (~4 ms com o mapa carregado): fora dos primeiros 30 s da cena, a cada 10 s.
             if (Orig.SegundosDesdeCena > 30f && Time.unscaledTime < _proximaBusca) return null;
             _proximaBusca = Time.unscaledTime + 10f;
             var c = UnityEngine.Object.FindObjectOfType<T>();
@@ -690,6 +1007,11 @@ namespace PBSLoaderCommonInterface
         protected override void Avancar(Il2Cpp.cenaEscolhaMapa c) => c.SalvaMapaEVaiProEntrypoint();
         protected override string TextoStatus() => Vivo && ctrl.txtPasta != null ? ctrl.txtPasta.text : null;
 
+        static readonly CategoriaItem[] Cats = { CategoriaItem.Todos, CategoriaItem.Mod, CategoriaItem.Padrao };
+        protected override CategoriaItem[] CategoriasFiltro => Cats;
+        protected override InfoSelecao Descrever(string bruto, int total) => MetaSelecao.Mapa(bruto);
+        protected override void AoSelecionar(InfoSelecao info) => MetaSelecao.UltimoMapaNome = info.Nome;
+
         protected override IEnumerable<GameObject> Tratados()
         {
             yield return ctrl.botoesConfig;
@@ -700,13 +1022,19 @@ namespace PBSLoaderCommonInterface
 
         protected override void AcoesLista(Transform barra)
         {
-            Icone(barra, Chama("AtualizaListaDeMapas"), Ico.Atualizar, "Atualizar lista", () => ctrl.AtualizaListaDeMapas());
-            Icone(barra, DeGo(() => ctrl.botaoInstalarMod), Ico.Adicionar, "Instalar mod");
-            Icone(barra, DeGo(() => ctrl.botaoDesinstalarMod), Ico.Excluir, "Remover mod");
-            Icone(barra, DeGo(() => ctrl.botaoOtimizarMod), Ico.Ferramenta, "Otimizar texturas");
-            Kit.Espaco(barra, -1, -1, true);
+            var ferramentas = Kit.Novo("Ferramentas", barra);
+            var fl = Kit.Linha(ferramentas, 6);
+            fl.childForceExpandWidth = true;
+            Kit.Tam(ferramentas, -1, 34);
+
+            AcaoCompacta(ferramentas, Chama("AtualizaListaDeMapas"), Ico.Atualizar, "Atualizar", direto: () => ctrl.AtualizaListaDeMapas());
+            AcaoCompacta(ferramentas, DeGo(() => ctrl.botaoInstalarMod), Ico.Adicionar, "Instalar");
+            AcaoCompacta(ferramentas, DeGo(() => ctrl.botaoOtimizarMod), Ico.Ferramenta, "Otimizar");
+            AcaoCompacta(ferramentas, DeGo(() => ctrl.botaoDesinstalarMod), Ico.Excluir, "Remover", Estilo.Perigo);
+
             var baixar = DeGo(() => ctrl.botaoBaixarMaisMapas);
-            BotaoF(barra, baixar, Ico.Download, Estilo.Secundario, "Baixar mais", null, altura: 40);
+            var bt = BotaoF(barra, baixar, Ico.Download, Estilo.Secundario, "Baixar mais mapas", null, altura: 36);
+            Kit.Tam(bt.btn, -1, 36);
         }
 
         protected override void Detalhes(Transform pai)
@@ -717,7 +1045,8 @@ namespace PBSLoaderCommonInterface
         protected override void Opcoes(Transform pai)
         {
             var opcoes = DeGo(() => ctrl.botaoOpcoes);
-            BotaoF(pai, opcoes, Ico.Config, Estilo.Secundario, "Opções do mapa", null, altura: 40);
+            var bt = BotaoF(pai, opcoes, Ico.Config, Estilo.Secundario, "Opções do mapa", null, altura: 40);
+            Kit.Tam(bt.btn, -1, 40);
         }
 
         protected override void Sobreposicoes()
@@ -734,12 +1063,19 @@ namespace PBSLoaderCommonInterface
                 direto: () => { if (Vivo && ctrl.botoesConfig != null) ctrl.botoesConfig.SetActive(false); }, altura: 36);
             Kit.Divisoria(card);
 
-            ChaveF(card, De(() => ctrl.usarDetalhesExtras), cfg, true);
-            ChaveF(card, De(() => ctrl.usarSkinsDoMapa), cfg, true);
-            ChaveF(card, De(() => ctrl.usarSkinsPersonalizadas), cfg, true);
-            ChaveF(card, De(() => ctrl.tgDebugMapa), cfg, true);
+            ChaveExplicadaF(card, De(() => ctrl.usarDetalhesExtras), "Detalhes extras do cenário",
+                "Carrega objetos decorativos, postes e placas adicionais do mapa (desative se estiver pesado).",
+                "DESEMPENHO", Theme.ImpactoMedio, cfg);
+            ChaveExplicadaF(card, De(() => ctrl.usarSkinsDoMapa), "Pinturas próprias do mapa no tráfego",
+                "Aplica as pinturas temáticas criadas pelo autor nos ônibus de IA da cidade.",
+                null, null, cfg);
+            ChaveExplicadaF(card, De(() => ctrl.usarSkinsPersonalizadas), "Suas pinturas no tráfego",
+                "Permite que ônibus de tráfego usem skins instaladas na sua pasta de pinturas.",
+                "RAM", Theme.ImpactoMedio, cfg);
+            ChaveExplicadaF(card, De(() => ctrl.tgDebugMapa), "Diagnóstico do mapa",
+                "Exibe log técnico detalhado durante o carregamento (para criadores de mapas).",
+                "AVANÇADO", Theme.Dado, cfg);
 
-            // "Carregando..." enquanto o jogo prepara o mapa
             var carregando = Kit.Modal(raiz, 460, out var overlay);
             VisivelF(overlay, DeGo(() => ctrl.objPainelLoading));
             Kit.Tam(Kit.Trilha(carregando, "Processando", 12), -1, 16);
@@ -759,8 +1095,9 @@ namespace PBSLoaderCommonInterface
         protected override string MetodoAvancar => "SalvaLinhaEVaiproMapa";
         protected override string RotuloAvancar => "Iniciar viagem";
         protected override bool AvancarTrocaDeTela => false;
+        protected override InfoSelecao Descrever(string bruto, int total) => MetaSelecao.Linha(bruto, total);
+        protected override string NotaSemPrevia(InfoSelecao info) => "Pronto para iniciar a viagem nesta linha";
 
-        // A carga começa no clique: a tela nova aparece já, antes do painel de carregamento do jogo.
         protected override Kit.Botao CriarAvancar(Transform pai)
         {
             var b = base.CriarAvancar(pai);
@@ -771,12 +1108,17 @@ namespace PBSLoaderCommonInterface
 
         protected override void Detalhes(Transform pai)
         {
-            var c = Kit.Cartao(pai, "Descrição", 14, 6);
-            // Muitas linhas têm como "descrição" só o próprio nome: aí o cartão não acrescenta nada.
+            var c = Kit.Cartao(pai, "Descrição da rota", 14, 6);
             var t = TextoF(c, De(() => ctrl.textoLinhaEscolhida), 13, Theme.TextoDim, alvoVisivel: c.gameObject,
-                formato: s => s.Trim() == (ctrl.listaEscolhaLinha?.captionText?.text ?? "").Trim() ? "" : s);
+                formato: s => MetaSelecao.LimparNomeArquivo(s).Equals(MetaSelecao.LimparNomeArquivo(ctrl.listaEscolhaLinha?.captionText?.text), StringComparison.OrdinalIgnoreCase) ? "" : s);
             t.font = Theme.TextoCorrido;
             t.verticalOverflow = VerticalWrapMode.Overflow;
+        }
+
+        protected override void Opcoes(Transform pai)
+        {
+            ChaveExplicadaF(pai, P("tgDicaDoDia"), "Dicas de tela de carregamento",
+                "Mostra lembretes rápidos sobre atalhos e comandos enquanto a partida carrega.");
         }
     }
 
@@ -791,6 +1133,7 @@ namespace PBSLoaderCommonInterface
         protected override string MetodoAvancar => "SalvaCargaEVaiPraSkin";
         protected override string RotuloAvancar => "Escolher pintura";
         protected override void Avancar(Il2Cpp.cenaEscolhaCarga c) => c.SalvaCargaEVaiPraSkin();
+        protected override InfoSelecao Descrever(string bruto, int total) => MetaSelecao.Carga(bruto);
 
         protected override IEnumerable<GameObject> Tratados()
         {
@@ -798,10 +1141,8 @@ namespace PBSLoaderCommonInterface
             yield return ctrl.objLinkSiteAutor;
         }
 
-        protected override void AcoesLista(Transform barra)
-        {
-            Icone(barra, Chama("AtualizaListaDeCargas"), Ico.Atualizar, "Atualizar lista", () => ctrl.AtualizaListaDeCargas());
-        }
+        protected override void AcoesLista(Transform barra) =>
+            AcaoCompacta(barra, Chama("AtualizaListaDeCargas"), Ico.Atualizar, "Atualizar lista", direto: () => ctrl.AtualizaListaDeCargas());
 
         protected override void Detalhes(Transform pai)
         {
@@ -812,6 +1153,8 @@ namespace PBSLoaderCommonInterface
             Link(pai, DeGo(() => ctrl.objLinkSiteAutor), De(() => ctrl.objLinkSiteAutorTxt));
         }
 
-        protected override void Opcoes(Transform pai) => ChaveF(pai, De(() => ctrl.engatarCargaNoInicio), null, true);
+        protected override void Opcoes(Transform pai) =>
+            ChaveExplicadaF(pai, De(() => ctrl.engatarCargaNoInicio), "Engatar carga automaticamente",
+                "Começa a viagem com o reboque já conectado ao veículo.");
     }
 }

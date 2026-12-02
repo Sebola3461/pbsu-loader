@@ -528,25 +528,27 @@ namespace PBSLoaderCommonInterface
             var btn = rt.gameObject.AddComponent<Button>();
             btn.targetGraphic = fundo;
             if (aoClicar != null) btn.onClick.AddListener((UnityAction)(System.Action)aoClicar);
-            var hl = Linha(rt, 14);
-            Pad(hl, 16, 14, 8, 8);
-            var le = Tam(rt, -1, 56);
+            var hl = Linha(rt, 12);
+            Pad(hl, 14, 12, 8, 8);
+            var le = Tam(rt, -1, 58);
 
             var item = new ItemLista();
             item.barra = Marca(rt, Transparente, 4);
-            item.indice = Texto(rt, numero.ToString("00"), 22, Theme.TextoMudo, false, TextAnchor.MiddleLeft);
+            item.indice = Texto(rt, numero.ToString("00"), 20, Theme.TextoMudo, false, TextAnchor.MiddleLeft);
             item.indice.fontStyle = FontStyle.BoldAndItalic;
             item.indice.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Tam(item.indice, 34, 36);
+            Tam(item.indice, 30, 36);
 
             var corpo = Novo("Corpo", rt);
             Coluna(corpo, 3, 0, TextAnchor.MiddleLeft);
             Tam(corpo, -1, -1, 1);
             item.nome = Texto(corpo, nome, 15, Theme.TextoDim, true);
-            item.nome.horizontalOverflow = HorizontalWrapMode.Wrap; // nomes longos cortam na palavra, sem vazar
-            Tam(item.nome, -1, 19);
+            item.nome.horizontalOverflow = HorizontalWrapMode.Wrap;
+            item.nome.verticalOverflow = VerticalWrapMode.Truncate;
+            Tam(item.nome, -1, 22);
             item.meta = Texto(corpo, meta ?? "", 11, Theme.TextoMudo);
-            Tam(item.meta, -1, 14);
+            item.meta.verticalOverflow = VerticalWrapMode.Truncate;
+            Tam(item.meta, -1, 15);
 
             var v = new Visual { sel = btn, fundo = fundo, marca = item.barra, texto = item.nome };
             (v.varre, v.varreImg) = Varredura(rt);
@@ -1029,18 +1031,44 @@ namespace PBSLoaderCommonInterface
             return rt;
         }
 
-        // Selo: etiqueta neutra de 20 px (contorno + texto em negrito), ex.: "GPU". Neutra de propósito:
-        // vermelho fica reservado para a ação principal e a seleção.
-        internal static RectTransform Selo(Transform pai, string texto)
+        // Selo: etiqueta neutra de 20 px (contorno + texto em negrito), ex.: "GPU", "EXTRA".
+        internal static RectTransform Selo(Transform pai, string texto, Color? destaque = null)
         {
             var rt = Novo("Selo", pai);
-            Fundo(rt, Theme.Solido, Theme.Cartao);
-            Contorno(rt, Theme.LinhaForte);
-            var t = Texto(rt, texto, 10, Theme.TextoDim, true, TextAnchor.MiddleCenter);
+            var fundoCor = destaque.HasValue ? Theme.Tingir(Theme.Cartao, destaque.Value, 0.22f) : Theme.Cartao;
+            var bordaCor = destaque.HasValue ? Theme.Tingir(Theme.LinhaForte, destaque.Value, 0.65f) : Theme.LinhaForte;
+            var txtCor = destaque.HasValue ? Color.white : Theme.TextoDim;
+            Fundo(rt, Theme.Solido, fundoCor);
+            Contorno(rt, bordaCor);
+            var t = Texto(rt, texto, 10, txtCor, true, TextAnchor.MiddleCenter);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             Encher(t.rectTransform);
-            Tam(rt, Mathf.Max(20, texto.Length * 8 + 14), 20);
+            Tam(rt, Mathf.Max(20, texto.Length * 7 + 16), 20);
             return rt;
+        }
+
+        // Chip compacto de filtro/ferramenta (32-34 px): texto curto e opcionalmente ícone.
+        internal static Botao NovoChip(Transform pai, string texto, Action aoClicar, string icone = null, float altura = 32, Estilo estilo = Estilo.Secundario)
+        {
+            var rt = Novo("Chip", pai);
+            var b = new Botao { go = rt.gameObject, estilo = estilo, maiusculas = true };
+            b.fundo = Fundo(rt, Theme.Solido, Color.white);
+            var borda = Contorno(rt, Theme.Linha);
+            b.btn = rt.gameObject.AddComponent<Button>();
+            b.btn.targetGraphic = b.fundo;
+            var linha = Linha(rt, 6, 0, TextAnchor.MiddleCenter);
+            Pad(linha, 10, 10, 0, 0);
+            if (!string.IsNullOrEmpty(icone)) b.icone = Icone(rt, icone, 12, Theme.TextoDim);
+            b.rotulo = Texto(rt, "", 11, Theme.TextoDim, true, TextAnchor.MiddleCenter);
+            b.rotulo.horizontalOverflow = HorizontalWrapMode.Overflow;
+            b.Rotulo(texto);
+            b.le = Tam(rt, -1, altura);
+            if (aoClicar != null) b.btn.onClick.AddListener((UnityAction)(System.Action)aoClicar);
+            var v = new Visual { sel = b.btn, fundo = b.fundo, borda = borda, texto = b.rotulo, icone = b.icone };
+            Paleta(v, estilo);
+            v.mN = v.mH = v.mA = Transparente;
+            b.visual = Registrar(v);
+            return b;
         }
 
         // Marcador de impacto no desempenho: barra de 4x18 na cor da categoria, antes do rótulo.

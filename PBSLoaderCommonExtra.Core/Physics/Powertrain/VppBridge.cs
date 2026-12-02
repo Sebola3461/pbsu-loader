@@ -24,6 +24,16 @@ public static class VppBridge
     };
 
     /// <summary>
+    /// Relação efetiva entre a entrada do diferencial ligada ao <c>DirectDrive</c> e as rodas, a partir da inércia das
+    /// rodas de um eixo (<paramref name="axleWheelInertia"/> = I_esq + I_dir) e da inércia que o diferencial apresenta
+    /// na entrada (<paramref name="shaftInertia"/> = I_eixo ÷ G²). No articulado empurrador (<c>twoDrivenAxlesConfig=1</c>)
+    /// há um <c>TorqueSplitter</c> que liga um diferencial ao eixo 1 (inexistente no reboque de 1 eixo) e outro ao eixo
+    /// 0, o que divide o torque na roda por mais 2 (G efetivo = 2 × <c>gearRatio</c>).
+    /// </summary>
+    public static double EffectiveDifferentialRatio(double axleWheelInertia, double shaftInertia, double fallbackRatio) =>
+        axleWheelInertia > 0 && shaftInertia > 1e-6 ? Math.Sqrt(axleWheelInertia / shaftInertia) : fallbackRatio;
+
+    /// <summary>
     /// Rotação que o trem de força vê, a partir da rotação de entrada do diferencial do VPP. O diferencial do VPP fica
     /// com a relação da casca; a do <c>fisica.toml</c> entra pela conversão.
     /// </summary>

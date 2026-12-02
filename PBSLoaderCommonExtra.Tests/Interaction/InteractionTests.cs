@@ -132,7 +132,7 @@ public class InteractionTests
     }
 
     [Fact]
-    public void ToggleFlipsTheStateAndFlashesDown()
+    public void ToggleFlipsTheStateAndLatchesDownWhileOn()
     {
         StateRegistry registry = Registry();
         var button = new ButtonLogic(new ButtonSection("B", "Chave", ButtonKind.Toggle, "painel.chave", GameAction.None, null, null, 3, new BlenderAxis(1, -1)), registry);
@@ -140,11 +140,25 @@ public class InteractionTests
         Assert.Null(button.Press());
         Assert.True(button.On);
         Assert.Equal(1, button.Step(0.1));
-        Assert.Equal(1, button.Step(0.03));
-        Assert.Equal(0, button.Step(0.1));
+        Assert.Equal(1, button.Step(0.5));
         Assert.Null(button.Release());
         button.Press();
         Assert.False(button.On);
+        Assert.Equal(0, button.Step(0.1));
+    }
+
+    [Fact]
+    public void PulseFlashesDownAndBouncesBack()
+    {
+        StateRegistry registry = Registry();
+        var button = new ButtonLogic(new ButtonSection("B", "Campainha", ButtonKind.Pulse, "painel.chave", GameAction.StopRequest, null, null, 3, new BlenderAxis(1, -1)), registry);
+
+        Assert.Equal(new ButtonEffect(GameAction.StopRequest, true), button.Press());
+        Assert.True(button.On);
+        Assert.Equal(1, button.Step(0.1));
+        Assert.Equal(1, button.Step(0.03));
+        Assert.Equal(0, button.Step(0.1));
+        Assert.Null(button.Release());
     }
 
     [Fact]
@@ -325,5 +339,54 @@ public class InteractionTests
         animation["name"] = "AbrirTampa";
         Assert.True(ModelConverter.Convert(manifest, glb.Build()).Succeeded);
         Assert.Single(ModelConverter.Convert(manifest, SampleBus.Glb().Build()).Diagnostics, d => d.Code == DiagnosticCodes.NodeNotFound);
+    }
+
+    [Theory]
+    [InlineData("porta_d1", GameAction.DoorRight1)]
+    [InlineData("porta_d6", GameAction.DoorRight6)]
+    [InlineData("porta_e1", GameAction.DoorLeft1)]
+    [InlineData("todas_as_portas", GameAction.AllDoors)]
+    [InlineData("farol_baixo", GameAction.LowBeam)]
+    [InlineData("farol_alto", GameAction.HighBeam)]
+    [InlineData("seta_esquerda", GameAction.LeftBlinker)]
+    [InlineData("seta_direita", GameAction.RightBlinker)]
+    [InlineData("pisca_alerta", GameAction.Hazard)]
+    [InlineData("luz_interna_1", GameAction.InteriorLight1)]
+    [InlineData("luz_interna_3", GameAction.InteriorLight3)]
+    [InlineData("limpadores", GameAction.Wipers)]
+    [InlineData("ar_condicionado", GameAction.AirConditioning)]
+    [InlineData("marcha_d", GameAction.GearDrive)]
+    [InlineData("retarder_mais", GameAction.RetarderUp)]
+    [InlineData("piloto_automatico", GameAction.CruiseControl)]
+    [InlineData("parada_solicitada", GameAction.StopRequest)]
+    public void BuiltInGameActionsAndInteriorLightsAreAccepted(string actionName, GameAction expected)
+    {
+        ManifestReadResult result = Read($"""
+
+            [[botao]]
+            no = "Botao.Acao"
+            nome = "Ação"
+            tipo = "pulso"
+            acao = "{actionName}"
+
+            [[animar]]
+            no = "Luz.Salao"
+            tipo = "mostrar"
+            valor = "jogo.luz_interna_1 ou jogo.luz_interna_2 ou jogo.luz_interna_3"
+            """);
+
+        Assert.True(result.Succeeded, string.Join("; ", result.Diagnostics));
+        Assert.Equal(expected, Assert.Single(result.Manifest!.Buttons!).Action);
+        Assert.Equal(ButtonKind.Pulse, result.Manifest.Buttons![0].Kind);
+        Assert.Single(result.Manifest.Animations!);
+    }
+
+    [Fact]
+    public void HornRequiresHoldAndAcceptsPress()
+    {
+        Error("\n[[botao]]\nno = \"B\"\nnome = \"Buzina\"\ntipo = \"pulso\"\nacao = \"buzina\"", "tipo = \"pressionar\"");
+        ManifestReadResult ok = Read("\n[[botao]]\nno = \"B\"\nnome = \"Buzina\"\ntipo = \"pressionar\"\nacao = \"buzina\"");
+        Assert.True(ok.Succeeded, string.Join("; ", ok.Diagnostics));
+        Assert.Equal(GameAction.Horn, Assert.Single(ok.Manifest!.Buttons!).Action);
     }
 }

@@ -31,6 +31,9 @@ public class VppBridgeTests
         double vppInertia = 2.0;
         double vppShaft = wheelW * vpp;
         Assert.Equal(vppInertia * vppShaft * vppShaft, VppBridge.ModelInertia(vppInertia, model, vpp) * modelShaft * modelShaft, 6);
+        Assert.Equal(3.5, VppBridge.EffectiveDifferentialRatio(5.5125, 0.45, 3.7), 6);
+        Assert.Equal(3.7, VppBridge.EffectiveDifferentialRatio(0, 0.45, 3.7), 6);
+        Assert.Equal(3.7, VppBridge.EffectiveDifferentialRatio(5.5125, 0, 3.7), 6);
     }
 
     [Theory]

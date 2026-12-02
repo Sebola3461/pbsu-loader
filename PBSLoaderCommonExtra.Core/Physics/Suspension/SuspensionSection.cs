@@ -44,6 +44,18 @@ public sealed record AirSuspension(double FrequencyHz, double DampingRatio, doub
 public sealed record SuspensionSection(SuspensionType Type, SpringSuspension? Spring, AirSuspension? Air);
 
 /// <summary>Seção <c>[articulacao]</c>, aplicada às juntas entre as partes do ônibus.</summary>
-/// <param name="DampingNmsPerRad">Amortecimento da articulação, em N·m·s/rad.</param>
-/// <param name="LimitDegrees">Ângulo máximo de dobra.</param>
-public sealed record ArticulationSection(double DampingNmsPerRad, double LimitDegrees);
+/// <param name="DampingNmsPerRad">Amortecimento da guinada (dobra), em N·m·s/rad, na folga.</param>
+/// <param name="LimitDegrees">Ângulo máximo de dobra (batente duro da junta).</param>
+/// <param name="SoftLimitDegrees">
+/// A partir deste ângulo o amortecimento da guinada cresce e o trem de força do empurrador perde torque (0 no
+/// batente); antes dele vale só <see cref="DampingNmsPerRad"/>, sem crescer.
+/// </param>
+/// <param name="LateralDampingNmsPerRad">
+/// Amortecimento de rolagem/arfagem entre as partes, em N·m·s/rad (só amortecedor, sem mola: a bucha do pivô não tem
+/// uma "posição reta" confiável para travar — ver <c>ExtraSuspension.ConfigureJoint</c>).
+/// </param>
+public sealed record ArticulationSection(
+    double DampingNmsPerRad,
+    double LimitDegrees,
+    double SoftLimitDegrees,
+    double LateralDampingNmsPerRad);

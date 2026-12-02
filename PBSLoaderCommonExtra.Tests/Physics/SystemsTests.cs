@@ -34,12 +34,22 @@ public class SystemsTests
     [Fact]
     public void SectionsAreReadWithDefaults()
     {
-        PhysicsReadResult result = Parse("[arrefecimento]\n\n[eletrico]\n\n[combustivel]\ntanque_l = 275\n");
+        PhysicsReadResult result = Parse("[arrefecimento]\n\n[eletrico]\n\n[combustivel]\ntanque_l = 275\n\n[ar]\n");
 
         Assert.Empty(result.Diagnostics);
         Assert.Equal(Cooling, result.Manifest!.Cooling);
         Assert.Equal(Electrical, result.Manifest.Electrical);
         Assert.Equal(Fuel, result.Manifest.Fuel);
+        Assert.Equal(new AirSection(1, 1), result.Manifest.Air);
+    }
+
+    [Fact]
+    public void AirFactorsAreRead()
+    {
+        PhysicsReadResult result = Parse("[ar]\ncompressor_fator = 2\nreservatorio_fator = 1.5\n");
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(new AirSection(2, 1.5), result.Manifest!.Air);
     }
 
     [Fact]
@@ -50,6 +60,7 @@ public class SystemsTests
         Assert.Null(manifest.Cooling);
         Assert.Null(manifest.Electrical);
         Assert.Null(manifest.Fuel);
+        Assert.Null(manifest.Air);
     }
 
     [Theory]
@@ -62,6 +73,8 @@ public class SystemsTests
     [InlineData("[eletrico]\ntensao_v = 18", "12 ou 24")]
     [InlineData("[eletrico]\nturbo = 1", "Chave desconhecida")]
     [InlineData("[combustivel]\nconsumo_g_kwh = 200", "Falta \"tanque_l\"")]
+    [InlineData("[ar]\ncompressor_fator = 0.1", "fora da faixa")]
+    [InlineData("[ar]\nturbo = 1", "Chave desconhecida")]
     public void InvalidSectionsAreReported(string sections, string fragment)
     {
         PhysicsReadResult result = Parse(sections);

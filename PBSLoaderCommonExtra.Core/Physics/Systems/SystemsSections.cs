@@ -27,3 +27,12 @@ public sealed record ElectricalSection(double NominalV, double BatteryAh, double
 /// <param name="BestGPerKwh">Consumo específico no melhor ponto do motor, em g/kWh.</param>
 /// <param name="IdleLPerH">Consumo em marcha lenta, em L/h.</param>
 public sealed record FuelSection(double TankL, double BestGPerKwh, double IdleLPerH);
+
+/// <summary>
+/// Seção <c>[ar]</c>: ajusta o compressor e o reservatório de ar comprimido (Utils) para este ônibus. Útil num
+/// articulado, onde a suspensão a ar de cada parte consome do mesmo reservatório e o compressor único do jogo pode
+/// não entregar o suficiente; o dono do mod decide o quanto, em vez do Extra chutar um valor automático.
+/// </summary>
+/// <param name="CompressorFactor">Multiplica a vazão do compressor (1 = o mesmo de um ônibus comum).</param>
+/// <param name="ReservoirFactor">Multiplica o volume do reservatório (1 = o mesmo de um ônibus comum).</param>
+public sealed record AirSection(double CompressorFactor, double ReservoirFactor);

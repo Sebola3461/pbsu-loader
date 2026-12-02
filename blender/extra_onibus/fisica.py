@@ -105,7 +105,7 @@ def problemas(f: Fisica, chassi: str = "rigido") -> list[str]:
                 erros.append(f'Câmbio: "{nome}" precisa de {trocas} velocidade(s), uma por troca.')
     if f.suspensao not in ("jogo", "mola", "ar"):
         erros.append(f'Suspensão "{f.suspensao}" desconhecida.')
-    if chassi != "rigido" and not 5 <= f.articulacao_limite_graus <= 55:
+    if chassi in ("articulado", "superarticulado", "biarticulado") and not 5 <= f.articulacao_limite_graus <= 55:
         erros.append("O limite da articulação precisa ficar entre 5° e 55°.")
     if f.tensao_v not in (12, 24):
         erros.append("A tensão elétrica é 12 ou 24 V.")
@@ -140,7 +140,7 @@ def fisica_toml(f: Fisica, chassi: str = "rigido") -> str:
     if freios:
         linhas += ["", "[freios]"] + [f"{c} = {_n(v)}" for c, v in freios]
     linhas += _suspensao(f)
-    if chassi != "rigido":
+    if chassi in ("articulado", "superarticulado", "biarticulado"):
         linhas += ["", "[articulacao]", f"amortecimento_knms_rad = {_n(f.articulacao_amortecimento_knms_rad)}",
                    f"limite_graus = {_n(f.articulacao_limite_graus)}"]
     if f.arrefecimento:

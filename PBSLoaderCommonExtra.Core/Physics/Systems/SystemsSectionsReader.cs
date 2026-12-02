@@ -65,6 +65,15 @@ internal static class SystemsSectionsReader
         return tank is null || best is null || idle is null ? null : new FuelSection(tank.Value, best.Value, idle.Value);
     }
 
+    public static AirSection? ReadAir(TomlSection section, string fileName, ICollection<PackageDiagnostic> diagnostics)
+    {
+        var reader = new SectionReader(section, fileName, diagnostics);
+        double? compressor = reader.Number("compressor_fator", required: false, 0.2, 10, 1);
+        double? reservoir = reader.Number("reservatorio_fator", required: false, 0.2, 10, 1);
+        reader.ReportUnknownKeys();
+        return compressor is null || reservoir is null ? null : new AirSection(compressor.Value, reservoir.Value);
+    }
+
     static bool Ordered(SectionReader reader, double lower, double upper, string key, string message)
     {
         if (upper > lower) return true;

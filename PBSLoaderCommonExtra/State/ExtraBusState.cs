@@ -70,6 +70,42 @@ internal sealed class ExtraBusState
     /// <summary>Grava o estado atual, mudado ou não.</summary>
     public void Save() => Write(_session?.Capture(DateTimeOffset.UtcNow));
 
+    /// <summary>
+    /// Recarrega o <c>pacote.toml</c> do ônibus atual sem sair da partida, mantendo os valores salvos. Em erro de
+    /// sintaxe ou validação, preserva a sessão anterior e devolve a primeira mensagem em <paramref name="error"/>.
+    /// </summary>
+    public bool Reload(out string? error)
+    {
+        error = null;
+        if (BusId is null || !Veiculo.Existe) { error = "Nenhum ônibus Extra em uso."; return false; }
+
+        Save();
+        string packageDirectory = Path.GetDirectoryName(Veiculo.Pasta.TrimEnd('/', '\\'))!;
+        ManifestReadResult manifest = PackageManifestReader.Read(packageDirectory);
+        if (!manifest.Succeeded)
+        {
+            error = manifest.Diagnostics.Count > 0 ? manifest.Diagnostics[0].ToString() : "pacote.toml inválido.";
+            _log.Error($"{BusId}: hot-reload recusado: {error}");
+            return false;
+        }
+
+        string saveKey = SaveKeyPrefix + BusId;
+        try
+        {
+            BusStateSession session = BusStateSession.Start(manifest.Manifest!.Values, Store.Ler<JsonElement>(saveKey), DateTimeOffset.UtcNow);
+            var gameValues = new GameValueBinding(session.Registry, GameReaders());
+            (_session, _gameValues, _saveKey) = (session, gameValues, saveKey);
+            Manifest = manifest.Manifest;
+            return true;
+        }
+        catch (ArgumentException e)
+        {
+            error = e.Message;
+            _log.Error($"{BusId}: hot-reload falhou: {e.Message}");
+            return false;
+        }
+    }
+
     bool TryStart(string busId)
     {
         string packageDirectory = Path.GetDirectoryName(Veiculo.Pasta.TrimEnd('/', '\\'))!;
@@ -134,5 +170,41 @@ internal sealed class ExtraBusState
         ["jogo.pisca_aceso"] = () => AsNumber(Veiculo.Luzes.PiscaAceso),
         ["jogo.re"] = () => AsNumber(Veiculo.Luzes.Re),
         ["jogo.parada_solicitada"] = () => AsNumber(Veiculo.Cabine.ParadaSolicitada),
+        ["jogo.luz_interna_1"] = () => AsNumber(Comandos.LuzInternaAcesa(1)),
+        ["jogo.luz_interna_2"] = () => AsNumber(Comandos.LuzInternaAcesa(2)),
+        ["jogo.luz_interna_3"] = () => AsNumber(Comandos.LuzInternaAcesa(3)),
+        ["ar.pressao_bar"] = () => PBSLoaderCommonUtils.Simulacao.Ar.Pressao,
+        ["ar.alarme"] = () => AsNumber(PBSLoaderCommonUtils.Simulacao.Ar.Alarme),
+        ["jogo.porta_d1"] = () => AsNumber(DoorOpen(Lado.Direito, 1)),
+        ["jogo.porta_d2"] = () => AsNumber(DoorOpen(Lado.Direito, 2)),
+        ["jogo.porta_d3"] = () => AsNumber(DoorOpen(Lado.Direito, 3)),
+        ["jogo.porta_d4"] = () => AsNumber(DoorOpen(Lado.Direito, 4)),
+        ["jogo.porta_d5"] = () => AsNumber(DoorOpen(Lado.Direito, 5)),
+        ["jogo.porta_d6"] = () => AsNumber(DoorOpen(Lado.Direito, 6)),
+        ["jogo.porta_e1"] = () => AsNumber(DoorOpen(Lado.Esquerdo, 1)),
+        ["jogo.porta_e2"] = () => AsNumber(DoorOpen(Lado.Esquerdo, 2)),
+        ["jogo.porta_e3"] = () => AsNumber(DoorOpen(Lado.Esquerdo, 3)),
+        ["jogo.porta_e4"] = () => AsNumber(DoorOpen(Lado.Esquerdo, 4)),
+        ["jogo.porta_e5"] = () => AsNumber(DoorOpen(Lado.Esquerdo, 5)),
+        ["jogo.porta_e6"] = () => AsNumber(DoorOpen(Lado.Esquerdo, 6)),
+        ["jogo.limpadores"] = () => Veiculo.Cabine.Limpadores,
+        ["clima.chuva"] = () => ReadRainIntensity(),
+        ["clima.molhado"] = () => PBSLoaderCommonUtils.Mundo.Clima.Molhado,
     };
+
+    static double ReadRainIntensity()
+    {
+        PBSLoaderCommonUtils.Mundo.Chuva rain = PBSLoaderCommonUtils.Mundo.Clima.Chuva;
+        if (rain == PBSLoaderCommonUtils.Mundo.Chuva.Pesada) return 1.0;
+        if (rain == PBSLoaderCommonUtils.Mundo.Chuva.Media) return 0.66;
+        if (rain == PBSLoaderCommonUtils.Mundo.Chuva.Leve) return 0.33;
+        return PBSLoaderCommonUtils.Mundo.Clima.Chovendo ? 0.5 : 0.0;
+    }
+
+    static bool DoorOpen(Lado side, int number)
+    {
+        foreach (Porta door in Veiculo.Portas.Todas)
+            if (door.Lado == side && door.Numero == number && door.Aberta) return true;
+        return false;
+    }
 }

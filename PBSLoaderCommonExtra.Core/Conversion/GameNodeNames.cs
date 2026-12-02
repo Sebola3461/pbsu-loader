@@ -33,6 +33,17 @@ public static class GameNodeNames
 
     static readonly Regex ExtraWheelPattern = new(@"^_wheel_r[lr]\d_$", RegexOptions.CultureInvariant);
     static readonly Regex PartSuffixPattern = new(@"_t\d_", RegexOptions.CultureInvariant);
+    static readonly Regex ArticulationPattern = new(@"_articulation\d+_(?:middle_)?", RegexOptions.CultureInvariant);
+
+    /// <summary>O nó é uma sanfona do articulado (<c>_articulationN_</c> ou <c>_articulationN_middle_</c>).</summary>
+    public static bool IsArticulation(string name) => ArticulationPattern.IsMatch(name);
+
+    /// <summary>
+    /// Nome de nó de sanfona (parte <paramref name="part"/>, a partir de 1; <paramref name="middle"/> para o miolo/aro
+    /// rígido do meio) preservando sufixos de material que o jogo ainda possa ler.
+    /// </summary>
+    public static string Articulation(int part, bool middle, int index) =>
+        string.Create(CultureInfo.InvariantCulture, $"_articulation{part}_{(middle ? "middle_" : "")}{index:000}");
 
     /// <summary>
     /// Roda de um eixo além dos dois da frente: o jogo liga <c>_wheel_rlN_</c> à roda N+1 do <c>rodas.txt</c>

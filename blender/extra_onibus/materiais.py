@@ -33,7 +33,7 @@ def detectar(material) -> str:
         return "pintura"
     forca = _entrada(bsdf, "Emission Strength")
     cor = _entrada(bsdf, "Emission Color", "Emission")
-    if forca is not None and forca.default_value > 0 and cor is not None and any(c > 0 for c in cor.default_value[:3]):
+    if forca is not None and forca.default_value > 0 and cor is not None and (getattr(cor, "is_linked", False) or any(c > 0 for c in cor.default_value[:3])):
         return "emissivo"
     return "padrao"
 
@@ -57,9 +57,13 @@ def aplicar(material, tipo):
     if rugosidade_coat is not None and tipo == "pintura":
         rugosidade_coat.default_value = 0.03
     if forca is not None:
-        forca.default_value = 5.0 if tipo == "emissivo" else 0.0
+        forca.default_value = 1.0 if tipo == "emissivo" else 0.0
     if cor is not None and base is not None and tipo == "emissivo":
-        cor.default_value = base.default_value
+        if getattr(base, "is_linked", False) and not getattr(cor, "is_linked", False) and getattr(base, "links", ()):
+            material.node_tree.links.new(base.links[0].from_socket, cor)
+            cor.default_value = (1.0, 1.0, 1.0, 1.0)
+        elif not getattr(cor, "is_linked", False):
+            cor.default_value = base.default_value
 
 
 def _imagem_previa():
@@ -101,3 +105,47 @@ def alternar_previa_tela(objeto):
         objeto.active_material = material
     else:
         objeto.data.materials.append(material)
+
+
+def ajustar_uv_tela(objeto) -> bool:
+    """Projeta a UV inteira da malha no retângulo 0..1 orientada pela normal da face e pelo eixo vertical."""
+    if objeto is None or objeto.type != "MESH" or not objeto.data.polygons:
+        return False
+    from mathutils import Vector
+
+    malha = objeto.data
+    mat_norm = objeto.matrix_world.to_3x3().inverted_safe().transposed()
+    normal = Vector((0.0, 0.0, 0.0))
+    for poly in malha.polygons:
+        normal += (mat_norm @ poly.normal) * poly.area
+    if normal.length < 1e-6:
+        return False
+    normal.normalize()
+
+    ref_up = Vector((0.0, 1.0, 0.0)) if abs(normal.z) > 0.92 else Vector((0.0, 0.0, 1.0))
+    direita = ref_up.cross(normal)
+    if direita.length < 1e-6:
+        return False
+    direita.normalize()
+    cima = normal.cross(direita).normalized()
+
+    uv_layer = malha.uv_layers.active or malha.uv_layers.new(name="UVMap")
+    coords = []
+    for v in malha.vertices:
+        p = objeto.matrix_world @ v.co
+        coords.append((p.dot(direita), p.dot(cima)))
+
+    u_min = min(c[0] for c in coords)
+    u_max = max(c[0] for c in coords)
+    v_min = min(c[1] for c in coords)
+    v_max = max(c[1] for c in coords)
+    du = max(u_max - u_min, 1e-6)
+    dv = max(v_max - v_min, 1e-6)
+
+    for poly in malha.polygons:
+        for loop_idx in poly.loop_indices:
+            vi = malha.loops[loop_idx].vertex_index
+            ux, vy = coords[vi]
+            uv_layer.data[loop_idx].uv = ((ux - u_min) / du, (vy - v_min) / dv)
+    malha.update()
+    return True

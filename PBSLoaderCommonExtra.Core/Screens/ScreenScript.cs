@@ -5,10 +5,54 @@ using PBSLoaderCommonExtra.Core.State;
 
 namespace PBSLoaderCommonExtra.Core.Screens;
 
+/// <summary>Dados da linha, paradas e passageiros lidos do jogo para as telas Lua (letreiro LED, TV de paradas).</summary>
+/// <param name="Name">Nome completo da linha escolhida (ex.: "100 CIRCULAR CENTRO").</param>
+/// <param name="CurrentStop">Nome do ponto em que o ônibus está parado agora, ou vazio.</param>
+/// <param name="NextStop">Nome do próximo ponto à frente, ou vazio.</param>
+/// <param name="NextStopDistanceM">Distância em metros até o próximo ponto, ou -1.</param>
+/// <param name="Passengers">Quantidade de passageiros a bordo.</param>
+/// <param name="DestinationIndex">Índice do letreiro no teclado do jogo, ou -1.</param>
+public readonly record struct RouteSnapshot(
+    string Name,
+    string CurrentStop,
+    string NextStop,
+    double NextStopDistanceM,
+    int Passengers,
+    int DestinationIndex)
+{
+    /// <summary>Sem dados de linha.</summary>
+    public static RouteSnapshot Empty => new("", "", "", -1, 0, -1);
+
+    /// <summary>Primeiro termo da linha quando parece código/número (ex.: "875P-10" em "875P-10 METRO BARRA FUNDA"), ou vazio.</summary>
+    public string Code
+    {
+        get
+        {
+            string trimmed = (Name ?? "").Trim();
+            int sep = trimmed.IndexOfAny(new[] { ' ', '\t', '/' });
+            if (sep <= 0) return "";
+            string first = trimmed[..sep].Trim();
+            return first.Any(char.IsDigit) ? first : "";
+        }
+    }
+
+    /// <summary>Destino sem o código inicial (ou o nome completo quando não há código).</summary>
+    public string Destination
+    {
+        get
+        {
+            string trimmed = (Name ?? "").Trim();
+            string code = Code;
+            if (code.Length == 0) return trimmed;
+            return trimmed[code.Length..].TrimStart(' ', '-', '/', '–');
+        }
+    }
+}
+
 /// <summary>
-/// Script Lua de uma tela do painel, em sandbox: só a API <c>tela</c> e <c>estado</c>, sem arquivo, rede ou processo.
-/// Cada chamada roda como corrotina com limite de instruções; erro ou estouro param o script e a mensagem vai para a
-/// tela.
+/// Script Lua de uma tela do painel, em sandbox: só a API <c>tela</c>, <c>estado</c> e <c>linha</c>, sem arquivo,
+/// rede ou processo. Cada chamada roda como corrotina com limite de instruções; erro ou estouro param o script e a
+/// mensagem vai para a tela.
 /// </summary>
 public sealed class ScreenScript
 {
@@ -24,18 +68,21 @@ public sealed class ScreenScript
     readonly Script _script;
     readonly ScreenCanvas _canvas;
     readonly StateRegistry _registry;
+    readonly Func<RouteSnapshot> _routeReader;
     readonly string _chunk;
 
     /// <summary>Prepara o script; nada roda até <see cref="Start"/>.</summary>
-    public ScreenScript(string chunkName, string code, ScreenCanvas canvas, StateRegistry registry)
+    public ScreenScript(string chunkName, string code, ScreenCanvas canvas, StateRegistry registry, Func<RouteSnapshot>? routeReader = null)
     {
         _chunk = chunkName;
         _canvas = canvas;
         _registry = registry;
+        _routeReader = routeReader ?? (() => RouteSnapshot.Empty);
         _script = new Script(CoreModules.Preset_SoftSandbox);
         _script.Options.DebugPrint = _ => { };
         _script.Globals["tela"] = ScreenTable();
         _script.Globals["estado"] = StateTable();
+        _script.Globals["linha"] = RouteTable();
         // O limite de instruções não pega uma alocação enorme numa só chamada: string.rep("x", 1e9) derrubaria o jogo.
         _script.Globals.Get("string").Table["rep"] = Callback(a =>
         {
@@ -170,6 +217,20 @@ public sealed class ScreenScript
             _registry.Set(index, value.Type == DataType.Boolean ? (value.Boolean ? 1 : 0) : a.AsType(1, "mudar", DataType.Number).Number);
             return DynValue.Nil;
         });
+        return table;
+    }
+
+    Table RouteTable()
+    {
+        var table = new Table(_script);
+        table["nome"] = Callback(_ => DynValue.NewString(_routeReader().Name ?? ""));
+        table["codigo"] = Callback(_ => DynValue.NewString(_routeReader().Code));
+        table["destino"] = Callback(_ => DynValue.NewString(_routeReader().Destination));
+        table["parada_atual"] = Callback(_ => DynValue.NewString(_routeReader().CurrentStop ?? ""));
+        table["proxima_parada"] = Callback(_ => DynValue.NewString(_routeReader().NextStop ?? ""));
+        table["distancia_proxima_m"] = Callback(_ => DynValue.NewNumber(_routeReader().NextStopDistanceM));
+        table["passageiros"] = Callback(_ => DynValue.NewNumber(_routeReader().Passengers));
+        table["letreiro"] = Callback(_ => DynValue.NewNumber(_routeReader().DestinationIndex));
         return table;
     }
 

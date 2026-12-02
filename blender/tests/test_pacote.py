@@ -5,7 +5,7 @@ import tomllib
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "extra_onibus"))
 import pacote  # noqa: E402
-from pacote import Animacao, Botao, Clipe, Onibus, Parte, Porta, Tela, Valor  # noqa: E402
+from pacote import Animacao, Botao, Clipe, Luz, Monitor, Onibus, Parte, Porta, Tela, Valor  # noqa: E402
 
 
 def onibus(**mudancas) -> Onibus:
@@ -124,12 +124,20 @@ def test_values_need_valid_unique_names():
 
 
 def test_buttons_are_checked():
-    botoes = [Botao("A", "Vazio", "alternar"), Botao("B", "Chave", "alternar", estado="nada"), Botao("C", "Partida", "alternar", acao="partida")]
+    botoes = [
+        Botao("A", "Vazio", "alternar"),
+        Botao("B", "Chave", "alternar", estado="nada"),
+        Botao("C", "Partida", "alternar", acao="partida"),
+        Botao("D", "Buzina", "pulso", acao="buzina"),
+        Botao("E", "Campainha", "pulso", acao="parada_solicitada"),
+    ]
     texto = frases(onibus(botoes=botoes))
 
     assert 'Botão "Vazio": escolha' in texto
     assert 'o estado "nada" não está na lista' in texto
     assert 'Botão "Partida": a partida precisa do tipo "pressionar"' in texto
+    assert 'Botão "Buzina": a buzina precisa do tipo "pressionar"' in texto
+    assert 'Botão "Campainha"' not in texto
 
 
 def test_animations_and_screens_are_checked():
@@ -151,6 +159,13 @@ def test_embutidos_batem_com_o_extra():
     assert set(re.findall(r'"([a-z_]+\.[a-z_0-9]+)"', trecho)) == set(pacote.EMBUTIDOS)
 
 
+def test_acoes_batem_com_o_extra():
+    import pathlib
+    fonte = (pathlib.Path(__file__).parents[2] / "PBSLoaderCommonExtra.Core" / "Interaction" / "InteractionSectionsReader.cs").read_text(encoding="utf-8")
+    trecho = fonte[fonte.index("GameAction> Actions"):fonte.index("AnimationKind> AnimationKinds")]
+    assert set(re.findall(r'\["([a-z0-9_]+)"\]', trecho)) == set(pacote.ACOES_BOTAO_VALIDAS)
+
+
 def test_expressoes_com_nomes_desconhecidos_sao_explicadas():
     bus = onibus()
     bus.valores.append(pacote.Valor("painel.luz", "estado", True))
@@ -166,3 +181,154 @@ def test_expressoes_com_nomes_desconhecidos_sao_explicadas():
     assert 'Clipe "Vazio": falta o "Toca quando"' in texto
     assert "o valor usa rpm_errado" in texto
     assert '"requer" usa chave_x' in texto
+
+
+def test_sound_mode_round_trips_and_rejects_mixing():
+    classic_default = tomllib.loads(pacote.pacote_toml(onibus(som_modo="classico", som_classico_arquivo="")))
+    assert classic_default["som"] == {"modo": "classico"}
+
+    classic_file = tomllib.loads(pacote.pacote_toml(onibus(som_modo="classico", som_classico_arquivo="sounds1.txt")))
+    assert classic_file["som"] == {"modo": "classico", "arquivo": "sounds1.txt"}
+
+    fmod = tomllib.loads(pacote.pacote_toml(onibus(som_modo="fmod", som_classico_arquivo="")))
+    assert fmod["som"] == {"modo": "fmod"}
+
+    assert "não os dois" in frases(onibus(som_modo="fmod", som_classico_arquivo="sounds1.txt"))
+    assert "precisa ser um .txt" in frases(onibus(som_modo="classico", som_classico_arquivo="som.wav"))
+    assert "dentro da pasta do pacote" in frases(onibus(som_modo="classico", som_classico_arquivo="../sounds1.txt"))
+    assert "desconhecido" in frases(onibus(som_modo="hibrido"))
+
+
+def test_lights_configurable_doors_and_skins_round_trip():
+    bus = onibus(
+        portas=[
+            Porta("direito", 1, 1, "entrada", "Porta1.A", animacao="deslizante", deslocamento_m=-0.75, tempo_s=1.1),
+            Porta("direito", 1, 2, "entrada", "Porta1.B", animacao="deslizante", deslocamento_m=0.75, tempo_s=1.1),
+            Porta("esquerdo", 1, 1, "saida", "PortaE", animacao="clipe"),
+        ],
+        luzes=[
+            Luz("FarolEsq", "spot", "jogo.farol", "#FFF4D6", 3.0, 35.0, 55.0, atmosfera=1.5),
+            Luz("LuzSalao", "ponto", "jogo.luz_interna_1 ou jogo.porta_d1", "#FFFFFF", 1.5, 5.0),
+        ],
+        pasta_skins="skins",
+    )
+    assert pacote.problemas(bus) == []
+    data = tomllib.loads(pacote.pacote_toml(bus))
+    assert data["skins"] == {"pasta": "skins"}
+    assert data["portas"][0]["animacao"] == "deslizante"
+    assert data["portas"][0]["deslocamento_1"] == -0.75 and data["portas"][0]["deslocamento_2"] == 0.75
+    assert data["portas"][1]["animacao"] == "clipe"
+    assert len(data["luz"]) == 2
+    assert data["luz"][0]["cor"] == "#FFF4D6" and data["luz"][0]["angulo"] == 55 and data["luz"][0]["atmosfera"] == 1.5
+    assert "angulo" not in data["luz"][1] and "atmosfera" not in data["luz"][1]
+
+    bad = frases(onibus(luzes=[Luz("L", "spot", "nao_existe", "azul", 0, 500, 200)], pasta_skins="../fora"))
+    assert "nao_existe" in bad and "inválida" in bad and "pasta de skins" in bad
+
+
+def test_cameras_monitors_and_weather_states_round_trip():
+    bus = onibus(
+        cameras={
+            "motorista": "CamMotorista",
+            "passageiro": "CamPassageiro",
+            "espelho_esquerdo": "EspelhoEsq",
+            "espelho_direito": "EspelhoDir",
+            "espelho_meio": "EspelhoMeio",
+        },
+        monitores=[
+            Monitor("TelaRe", "CamRe", "jogo.re ou clima.chuva > 0", 512, 256, 110.0, 20.0, True),
+            Monitor("TelaPortas", "CamPorta", "jogo.limpadores > 0 ou clima.molhado > 0.1"),
+        ],
+    )
+    assert pacote.problemas(bus) == []
+    data = tomllib.loads(pacote.pacote_toml(bus))
+    assert data["cameras"] == {
+        "motorista": "CamMotorista",
+        "passageiro": "CamPassageiro",
+        "espelho_esquerdo": "EspelhoEsq",
+        "espelho_direito": "EspelhoDir",
+        "espelho_meio": "EspelhoMeio",
+    }
+    assert len(data["monitor"]) == 2
+    assert data["monitor"][0]["espelhar"] is True
+    assert data["monitor"][0]["fov"] == 110
+    assert "espelhar" not in data["monitor"][1]
+
+    bad = frases(onibus(monitores=[Monitor("Tela", "", "estado_ruim", 32, 32, 180, 60)]))
+    assert "câmera" in bad and "estado_ruim" in bad and "resolução" in bad and "FOV" in bad and "Hz" in bad
+
+
+def test_rotary_and_rocker_switch_buttons_round_trip():
+    bus = onibus(
+        botoes=[
+            Botao("SeletorFarol", "Farol", "giratorio", acao="seletor_farol", curso_mm=0, giro_graus=45, giro_eixo="y", posicoes=3),
+            Botao("SeletorCustom", "Custom", "giratorio", estado="computador.km", curso_mm=0, giro_graus=30, giro_eixo="z", posicoes=4),
+            Botao("SwitchLuz", "Luz", "alternar", acao="luz_interna_1", curso_mm=2, curso_eixo="-y", giro_graus=16, giro_eixo="x"),
+        ],
+    )
+    assert pacote.problemas(bus) == []
+    data = tomllib.loads(pacote.pacote_toml(bus))
+    assert data["botao"][0]["tipo"] == "giratorio" and data["botao"][0]["posicoes"] == 3 and data["botao"][0]["giro_graus"] == 45
+    assert data["botao"][2]["giro_graus"] == 16 and data["botao"][2]["giro_eixo"] == "x" and "posicoes" not in data["botao"][2]
+
+    bad = frases(onibus(botoes=[
+        Botao("A", "A", "alternar", acao="seletor_farol"),
+        Botao("B", "B", "giratorio", estado="painel.chave", posicoes=20),
+    ]))
+    assert "giratorio" in bad and "parâmetro" in bad and "posições" in bad
+
+
+def test_multiaxle_and_superarticulated_chassis_round_trip():
+    base_rodas = {
+        "dianteira_esquerda": "Roda.DE", "dianteira_direita": "Roda.DD",
+        "traseira_esquerda": "Roda.TE", "traseira_direita": "Roda.TD",
+    }
+
+    trucado = onibus(
+        chassi="trucado", chassi_direcional=False,
+        rodas={**base_rodas, "traseira_2_esquerda": "Roda.T2E", "traseira_2_direita": "Roda.T2D"},
+    )
+    assert pacote.problemas(trucado) == []
+    d_trucado = tomllib.loads(pacote.pacote_toml(trucado))
+    assert d_trucado["chassi"] == {"tipo": "trucado", "massa_kg": 11000, "direcional": False}
+    assert d_trucado["rodas"]["traseira_2_esquerda"] == "Roda.T2E"
+
+    frontal = onibus(
+        chassi="trucado_frontal",
+        rodas={**base_rodas, "dianteira_2_esquerda": "Roda.D2E", "dianteira_2_direita": "Roda.D2D"},
+    )
+    assert pacote.problemas(frontal) == []
+    d_frontal = tomllib.loads(pacote.pacote_toml(frontal))
+    assert d_frontal["chassi"] == {"tipo": "trucado_frontal", "massa_kg": 11000}
+    assert d_frontal["rodas"]["dianteira_2_direita"] == "Roda.D2D"
+
+    duplo = onibus(
+        chassi="trucado_duplo",
+        rodas={
+            **base_rodas,
+            "dianteira_2_esquerda": "Roda.D2E", "dianteira_2_direita": "Roda.D2D",
+            "traseira_2_esquerda": "Roda.T2E", "traseira_2_direita": "Roda.T2D",
+        },
+    )
+    assert pacote.problemas(duplo) == []
+    d_duplo = tomllib.loads(pacote.pacote_toml(duplo))
+    assert d_duplo["chassi"] == {"tipo": "trucado_duplo", "massa_kg": 11000}
+    assert d_duplo["rodas"]["dianteira_2_esquerda"] == "Roda.D2E"
+    assert d_duplo["rodas"]["traseira_2_direita"] == "Roda.T2D"
+
+    super_art = onibus(
+        chassi="superarticulado", tracao="empurrador",
+        partes=[Parte(1, 8500, "ExtraParte1.", "Reboque.E", "Reboque.D", "Junta", "Reboque.E2", "Reboque.D2")],
+    )
+    assert pacote.problemas(super_art) == []
+    d_super = tomllib.loads(pacote.pacote_toml(super_art))
+    assert d_super["parte"][0]["roda_2_esquerda"] == "Reboque.E2"
+    assert d_super["parte"][0]["roda_2_direita"] == "Reboque.D2"
+
+    # Validação quando faltam as rodas extras
+    assert "traseira 2 esquerda" in frases(onibus(chassi="trucado"))
+    assert "dianteira 2 esquerda" in frases(onibus(chassi="trucado_frontal"))
+    assert "2ª roda esquerda" in frases(onibus(
+        chassi="superarticulado",
+        partes=[Parte(1, 8500, "ExtraParte1.", "Reboque.E", "Reboque.D", "Junta")],
+    ))

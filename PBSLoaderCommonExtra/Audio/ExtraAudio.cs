@@ -51,6 +51,7 @@ internal sealed class ExtraAudio
     bool _ready;
     PackageManifest? _manifest;
     SoundManifest? _sound;
+    float _nextMuteSweep;
 
     public ExtraAudio(MelonLogger.Instance log, ExtraBusState state, Physics.ExtraPowertrain powertrain)
     {
@@ -60,10 +61,10 @@ internal sealed class ExtraAudio
     }
 
     /// <summary>
-    /// O ônibus atual tem som de motor do Extra (evento de papel motor ou declarado no som.toml) e pediu para calar o
-    /// motor da casca. Sem som de motor próprio, a casca segue tocando.
+    /// O ônibus atual usa bancos do FMOD Studio; todos os sons clássicos do ônibus (motor, buzina, portas, setas,
+    /// freios...) ficam mudos para nunca misturar FMOD com o sistema clássico do jogo.
     /// </summary>
-    public bool MutesGameEngine { get; private set; }
+    public bool MutesGameAudio { get; private set; }
 
     /// <summary>Liga o FMOD; sem as DLLs nativas o Extra segue sem som próprio.</summary>
     public void Start()
@@ -90,16 +91,31 @@ internal sealed class ExtraAudio
 
     public void OnVehicleChanged() => Unload();
 
-    /// <summary>Depois de o jogo atualizar uma camada do som de motor da casca: cala se o som do Extra assumiu.</summary>
+    /// <summary>Depois de o jogo atualizar uma camada do som de motor da casca: cala se o ônibus usa FMOD.</summary>
     public void OnGameEngineSound(Il2Cpp.MepSomMotor layer)
     {
-        if (!MutesGameEngine || layer == null) return;
-        foreach (AudioSource source in layer.GetComponentsInChildren<AudioSource>(true)) source.volume = 0f;
+        if (!MutesGameAudio || layer == null) return;
+        foreach (AudioSource source in layer.GetComponentsInChildren<AudioSource>(true))
+        {
+            source.mute = true;
+            source.volume = 0f;
+        }
+    }
+
+    void MuteClassicBusSources()
+    {
+        _nextMuteSweep = Time.unscaledTime + 1f;
+        if (Veiculo.Raiz == null) return;
+        foreach (AudioSource source in Veiculo.Raiz.GetComponentsInChildren<AudioSource>(true))
+        {
+            if (source == null) continue;
+            source.mute = true;
+            source.volume = 0f;
+        }
     }
 
     public void Tick()
     {
-        if (!_ready) return;
         if (_state.Session is null || _state.Manifest is not { } manifest)
         {
             if (_manifest is not null) Unload();
@@ -108,8 +124,17 @@ internal sealed class ExtraAudio
         {
             Unload();
             _manifest = manifest;
-            Load(manifest);
+            if (_ready) Load(manifest);
+            else if (manifest.Sound?.Mode == SoundMode.Fmod)
+            {
+                MutesGameAudio = true;
+                MuteClassicBusSources();
+                _log.Error($"{manifest.Id}: [som] modo = \"fmod\", mas o FMOD não está disponível; sons clássicos do ônibus mantidos mudos.");
+            }
         }
+
+        if (MutesGameAudio && Time.unscaledTime >= _nextMuteSweep) MuteClassicBusSources();
+        if (!_ready) return;
 
         UpdateMixer();
         UpdateListener();
@@ -124,10 +149,29 @@ internal sealed class ExtraAudio
 
     void Load(PackageManifest manifest)
     {
+        if (manifest.Sound is { Mode: SoundMode.Classic } classic)
+        {
+            string source = classic.ClassicFile is { } file ? file : "padrão do jogo";
+            _log.Msg($"{manifest.Id}: som clássico ({source}); FMOD desativado");
+            return;
+        }
+
+        bool explicitFmod = manifest.Sound?.Mode == SoundMode.Fmod;
         string packageDirectory = Path.GetDirectoryName(Veiculo.Pasta.TrimEnd('/', '\\'))!;
         SoundReadResult read = SoundManifestReader.Read(packageDirectory, manifest.Values);
         foreach (PackageDiagnostic diagnostic in read.Diagnostics) _log.Error($"{manifest.Id}: {diagnostic}");
-        if (read.Manifest is not { } sound) return;
+        if (read.Manifest is not { } sound)
+        {
+            if (explicitFmod)
+            {
+                MutesGameAudio = true;
+                MuteClassicBusSources();
+                if (read.Missing)
+                    _log.Error($"{manifest.Id}: [som] modo = \"fmod\", mas não há {SoundManifestReader.FileName} nem bancos .bank em {SoundManifestReader.BankFolder}/; sons clássicos do ônibus mantidos mudos.");
+            }
+            return;
+        }
+
         _names = sound.Names ?? SoundNames.Empty;
         if (!sound.HasMasterBank)
             _log.Warning($"{manifest.Id}: falta o Master.bank em {SoundManifestReader.BankFolder}/; sem ele o FMOD carrega os bancos, mas nenhum evento toca. " +
@@ -138,6 +182,12 @@ internal sealed class ExtraAudio
             if (!Check(_studio.loadBankFile(Path.Combine(packageDirectory, bank), Studio.LOAD_BANK_FLAGS.NORMAL, out Studio.Bank loaded), $"carregar {bank}"))
             {
                 Unload();
+                if (explicitFmod)
+                {
+                    _manifest = manifest;
+                    MutesGameAudio = true;
+                    MuteClassicBusSources();
+                }
                 return;
             }
 
@@ -157,10 +207,11 @@ internal sealed class ExtraAudio
         AddRoleEvents(sound);
         if (sound.Automatic) AddConventionEvents();
         _sound = sound;
-        MutesGameEngine = sound.MuteGameEngine && _sounds.Any(s => s.Manual is not null || s.Auto?.Role == SoundRole.Engine);
-        _log.Msg($"{manifest.Id}: som do Extra com {_banks.Count} banco(s) e {_sounds.Count} evento(s): " +
+        MutesGameAudio = true;
+        MuteClassicBusSources();
+        _log.Msg($"{manifest.Id}: som FMOD com {_banks.Count} banco(s) e {_sounds.Count} evento(s): " +
                  string.Join(", ", _sounds.Select(s => s.Auto is { } auto ? $"{s.Path} ({auto.Role})" : s.Path)) +
-                 (MutesGameEngine ? "; motor do jogo calado" : "; sem som de motor próprio, o motor do jogo continua"));
+                 "; sons clássicos do ônibus calados");
     }
 
     // Com o Master.strings.bank o FMOD acha pelo caminho; sem ele, o caminho vira ID pelo arquivo de GUIDs.
@@ -363,7 +414,8 @@ internal sealed class ExtraAudio
         _master = default;
         _names = SoundNames.Empty;
         (_manifest, _sound) = (null, null);
-        MutesGameEngine = false;
+        MutesGameAudio = false;
+        _nextMuteSweep = 0f;
     }
 
     public void Stop()

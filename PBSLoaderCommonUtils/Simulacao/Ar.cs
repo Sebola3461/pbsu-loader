@@ -51,6 +51,7 @@ namespace PBSLoaderCommonUtils.Simulacao
         // Câmaras e linhas: 1,5 L por roda freada; molas ~0,5 L por roda traseira.
         const float CamaraPorRoda = 1.5f, MolaPorRoda = 0.5f;
         const float PressaoFreioCheio = 6.0f;          // câmara com o pedal no fundo (válvula de pedal)
+        const float PressaoEncosto = 0.35f;            // mola de retorno da sapata/pinça: abaixo disso a lona não encosta
         const float MolaSolta = 5.0f, MolaAplicada = 2.0f;
 
         public static bool Simulando => Ativo != null && Ativo.Value && Veiculo.Existe;
@@ -61,6 +62,16 @@ namespace PBSLoaderCommonUtils.Simulacao
         public static bool CompressorCarregando { get; private set; }
         /// <summary>Ar que o compressor está mandando agora (litros livres por minuto).</summary>
         public static float VazaoCompressor { get; private set; }
+        /// <summary>
+        /// Multiplicador da vazão do compressor (1 = normal). O dono do mod ajusta por veículo, pela seção
+        /// <c>[ar]</c> do <c>fisica.toml</c> (o Extra lê e seta aqui); sem essa seção, fica 1. Para veículos com
+        /// mais consumo do que o compressor único foi dimensionado pensando, como um articulado com suspensão a ar
+        /// em cada parte. Volta a 1 sozinho a cada veículo novo: quem precisa de outro valor seta de novo no
+        /// <c>VeiculoTrocou</c>.
+        /// </summary>
+        public static float MultiplicadorCompressor { get; set; } = 1f;
+        /// <summary>Multiplicador do volume do reservatório (1 = normal), pela mesma seção <c>[ar]</c>.</summary>
+        public static float MultiplicadorReservatorio { get; set; } = 1f;
         /// <summary>Pressão nas câmaras de freio de serviço (bar).</summary>
         public static float PressaoCamaras { get; private set; }
         /// <summary>Freio que chega às rodas, 0..1 (o que o VPP recebe no lugar do pedal).</summary>
@@ -75,7 +86,7 @@ namespace PBSLoaderCommonUtils.Simulacao
         /// <summary>Parte do <see cref="Escape"/> que vem da purga do secador (litros livres por segundo).</summary>
         public static float PurgaEnvelope => _purga;
         /// <summary>Reservatório em litros (para converter consumo).</summary>
-        public static float VolumeLitros => VolumeTanque?.Value ?? 100f;
+        public static float VolumeLitros => (VolumeTanque?.Value ?? 100f) * MultiplicadorReservatorio;
 
         /// <summary>"purga" (governador cortou), "molas" (freio de estacionamento aplicado), "alarme".</summary>
         public static event Action<string> Evento;
@@ -158,7 +169,7 @@ namespace PBSLoaderCommonUtils.Simulacao
             else if (Pressao <= Mathf.Min(Retorno.Value, PressaoCorte - 0.2f)) _descarregado = false;
             CompressorCarregando = !_descarregado && rpm > 100f;
             float ef = 0.85f * Mathf.Max(0f, 1f - Pressao / 13f);
-            float q = CompressorCarregando ? Cilindrada.Value * rpm / 60f * ef : 0f; // litros livres por segundo
+            float q = CompressorCarregando ? Cilindrada.Value * rpm / 60f * ef * MultiplicadorCompressor : 0f; // litros livres por segundo
             VazaoCompressor = q * 60f;
             Pressao += q * dt / V;
 
@@ -169,19 +180,21 @@ namespace PBSLoaderCommonUtils.Simulacao
             float pedal = PedalFresco ? PedalLido : Veiculo.Pedais.Freio;
             float vc = CamaraPorRoda * _rodas;
             float alvo = Mathf.Min(pedal * PressaoFreioCheio, Pressao);
-            float tau = alvo > PressaoCamaras ? 0.15f : 0.25f;
+            float tau = 0.15f; // válvula de descarga rápida no eixo esvazia a câmara no mesmo ritmo da aplicação
             float novo = PressaoCamaras + (alvo - PressaoCamaras) * (1f - Mathf.Exp(-dt / tau));
             float escape = 0f;
             if (novo > PressaoCamaras) Pressao = Mathf.Max(0f, Pressao - vc * (novo - PressaoCamaras) / V);
             else escape += vc * (PressaoCamaras - novo) / dt;
             PressaoCamaras = novo;
-            FreioEfetivo = FreioAAr.Value ? Mathf.Clamp01(PressaoCamaras / PressaoFreioCheio) : pedal;
+            FreioEfetivo = FreioAAr.Value
+                ? Mathf.Clamp01((PressaoCamaras - PressaoEncosto) / (PressaoFreioCheio - PressaoEncosto))
+                : pedal;
 
             // Freio de molas: com o freio de estacionamento solto, as câmaras de mola enchem do reservatório;
             // puxar o freio (ou faltar ar) esvazia e as molas aplicam.
             float vm = MolaPorRoda * _rodasTras;
             float alvoMolas = Veiculo.Pedais.FreioDeMaoPuxado ? 0f : Pressao;
-            float tauM = alvoMolas > PressaoMolas ? 0.6f : 0.3f;
+            float tauM = alvoMolas > PressaoMolas ? 0.35f : 0.25f;
             float novoM = PressaoMolas + (alvoMolas - PressaoMolas) * (1f - Mathf.Exp(-dt / tauM));
             if (novoM > PressaoMolas) Pressao = Mathf.Max(0f, Pressao - vm * (novoM - PressaoMolas) / V);
             else
@@ -256,6 +269,9 @@ namespace PBSLoaderCommonUtils.Simulacao
 
         internal static void LerPedal(float pedal)
         {
+            // Num articulado, Brakes.DoUpdate roda uma vez por vagão no mesmo passo físico; um vagão secundário sem
+            // VPStandardInputMep pode vir com brakeInput = 0 e não deve apagar o pedal lido do vagão principal.
+            if (Mathf.Approximately(_pedalEm, Time.fixedTime) && pedal < PedalLido) return;
             PedalLido = pedal;
             _pedalEm = Time.fixedTime;
         }

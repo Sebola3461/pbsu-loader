@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json.Nodes;
@@ -7,6 +8,7 @@ using PBSLoaderCommonExtra.Core.Conversion;
 using PBSLoaderCommonExtra.Core.Diagnostics;
 using PBSLoaderCommonExtra.Core.Gltf;
 using PBSLoaderCommonExtra.Core.Manifest;
+using PBSLoaderCommonExtra.Core.Shell;
 using PBSLoaderCommonExtra.Tests.Gltf;
 using Xunit;
 
@@ -163,4 +165,270 @@ public class ArticulatedConversionTests
     [InlineData(VehicleSide.Right, 4, "_wheel_rr3_")]
     public void ExtraWheelNamesFollowTheGame(VehicleSide side, int wheel, string expected) =>
         Assert.Equal(expected, GameNodeNames.ExtraWheel(side, wheel));
+
+    [Fact]
+    public void ArticulationBellowsMeshIsBakedToIdentityTransformAndSetsStartEndFromBounds()
+    {
+        TestGlb glb = ArticulatedBus();
+        // Sanfona com rotação de -90° em X e translação para a junta (como um nó importado no Blender).
+        float s = MathF.Sqrt(0.5f);
+        int bellows = glb.Node("_articulation1_ref007_", new[] { 0f, 0.6f, -5.8f }, rotation: new[] { 0f, s, -s, 0f });
+        int mesh = glb.Mesh(new[] { -1.2f, -0.8f, -2.5f }, new[] { 1.2f, 0.9f, 0.3f });
+        int posAccessor = glb.Accessor(new float[] { -1.2f, -0.8f, -2.5f, 1.2f, 0.9f, 0.3f }, "VEC3", 2);
+        int normAccessor = glb.Accessor(new float[] { 0f, 1f, 0f, 0f, 0f, 1f }, "VEC3", 2);
+        var attrs = (JsonObject)glb.Json["meshes"]![mesh]!["primitives"]![0]!["attributes"]!;
+        attrs["POSITION"] = posAccessor;
+        attrs["NORMAL"] = normAccessor;
+        glb.Json["nodes"]![bellows]!["mesh"] = mesh;
+
+        ConversionResult result = ModelConverter.Convert(Manifest(Trailer), glb.Build());
+
+        Assert.True(result.Succeeded, string.Join("\n", result.Diagnostics));
+        GltfDocument document = Reopen(result.Glb!);
+        int convertedNode = document.FindNodes("_articulation1_ref007_").Single();
+        Assert.Equal(Matrix4x4.Identity, document.LocalMatrix(convertedNode));
+
+        PartLayout part = Assert.Single(result.Layout!.Parts!);
+        Assert.NotNull(part.ArticulationStart);
+        Assert.NotNull(part.ArticulationEnd);
+        Assert.Equal(-5.0f, part.ArticulationStart!.Value.Z, 2);
+        Assert.Equal(-6.7f + 1.7f / 11f, part.ArticulationEnd!.Value.Z, 2);
+    }
+
+    static ManifestReadResult ParseWithDummyModel(string toml)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "extra-chassis-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(dir, "modelo.glb"), Array.Empty<byte>());
+            return PackageManifestReader.Parse(toml, dir);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, "6x2")]
+    [InlineData(false, "6x2_nodirectional")]
+    public void Trucado6x2MapsSecondRearAxleAndGeneratesTemplate(bool directional, string expectedTemplate)
+    {
+        TestGlb glb = SampleBus.Glb();
+        glb.Node("Roda.T2E", new[] { 0.95f, 0.52f, -4.4f }, withMesh: true);
+        glb.Node("Roda.T2D", new[] { -0.95f, 0.52f, -4.4f }, withMesh: true);
+
+        string toml = $"""
+            formato = 1
+            id = "teste-trucado"
+            nome = "Teste Trucado"
+            autor = "Autor"
+            versao = "1.0.0"
+
+            [modelo]
+            arquivo = "modelo.glb"
+
+            [chassi]
+            tipo = "trucado"
+            massa_kg = 14000
+            direcional = {(directional ? "true" : "false")}
+
+            [rodas]
+            raio_m = 0.52
+            dianteira_esquerda = "Roda.DE"
+            dianteira_direita = "Roda.DD"
+            traseira_esquerda = "Roda.TE"
+            traseira_direita = "Roda.TD"
+            traseira_2_esquerda = "Roda.T2E"
+            traseira_2_direita = "Roda.T2D"
+            """;
+
+        ManifestReadResult read = ParseWithDummyModel(toml);
+        Assert.True(read.Succeeded, string.Join("\n", read.Diagnostics));
+        Assert.Equal(ChassisType.Rigid6x2, read.Manifest!.Chassis.Type);
+        Assert.Equal(directional, read.Manifest.Chassis.DirectionalRear);
+
+        ConversionResult result = ModelConverter.Convert(read.Manifest, glb.Build());
+        Assert.True(result.Succeeded, string.Join("\n", result.Diagnostics));
+        string[] names = Reopen(result.Glb!).NodeNames().ToArray();
+        Assert.Contains("_wheel_fl_", names);
+        Assert.Contains("_wheel_rl_", names);
+        Assert.Contains("_wheel_rl2_", names);
+        Assert.Contains("_wheel_rr2_", names);
+
+        ShellFiles shell = ShellGenerator.Generate(read.Manifest, result.Layout!, "teste");
+        string wheelsText = shell.GeneratedFiles["rodas.txt"];
+        Assert.Contains($"template={expectedTemplate}", shell.IniText);
+        Assert.Contains("[leftwheel3]", wheelsText);
+        Assert.Contains("[rightwheel3]", wheelsText);
+        Assert.DoesNotContain("[leftwheel4]", wheelsText);
+    }
+
+    [Fact]
+    public void TrucadoFrontalMapsSecondFrontAxleToSlot3AndUsesNoDirectionalTemplate()
+    {
+        TestGlb glb = SampleBus.Glb();
+        glb.Node("Roda.D2E", new[] { 0.95f, 0.52f, 1.5f }, withMesh: true);
+        glb.Node("Roda.D2D", new[] { -0.95f, 0.52f, 1.5f }, withMesh: true);
+
+        string toml = """
+            formato = 1
+            id = "vw-26280"
+            nome = "VW 26.280"
+            autor = "Autor"
+            versao = "1.0.0"
+
+            [modelo]
+            arquivo = "modelo.glb"
+
+            [chassi]
+            tipo = "trucado_frontal"
+            massa_kg = 15000
+
+            [rodas]
+            raio_m = 0.52
+            dianteira_esquerda = "Roda.DE"
+            dianteira_direita = "Roda.DD"
+            dianteira_2_esquerda = "Roda.D2E"
+            dianteira_2_direita = "Roda.D2D"
+            traseira_esquerda = "Roda.TE"
+            traseira_direita = "Roda.TD"
+            """;
+
+        ManifestReadResult read = ParseWithDummyModel(toml);
+        Assert.True(read.Succeeded, string.Join("\n", read.Diagnostics));
+        Assert.Equal(ChassisType.TwinSteer6x2, read.Manifest!.Chassis.Type);
+
+        ConversionResult result = ModelConverter.Convert(read.Manifest, glb.Build());
+        Assert.True(result.Succeeded, string.Join("\n", result.Diagnostics));
+        string[] names = Reopen(result.Glb!).NodeNames().ToArray();
+        Assert.Contains("_wheel_rl2_", names);
+        Assert.Contains("_wheel_rr2_", names);
+
+        ShellFiles shell = ShellGenerator.Generate(read.Manifest, result.Layout!, "teste");
+        string wheelsText = shell.GeneratedFiles["rodas.txt"];
+        Assert.Contains("template=6x2_nodirectional", shell.IniText);
+        Assert.Contains("[leftwheel3]", wheelsText);
+        Assert.Contains("posZ=1.5", wheelsText);
+    }
+
+    [Theory]
+    [InlineData(true, "8x2")]
+    [InlineData(false, "8x2_nodirectional")]
+    public void TrucadoDuplo8x2MapsFourAxlesInOrder(bool directional, string expectedTemplate)
+    {
+        TestGlb glb = SampleBus.Glb();
+        glb.Node("Roda.D2E", new[] { 0.95f, 0.52f, 1.5f }, withMesh: true);
+        glb.Node("Roda.D2D", new[] { -0.95f, 0.52f, 1.5f }, withMesh: true);
+        glb.Node("Roda.T2E", new[] { 0.95f, 0.52f, -4.4f }, withMesh: true);
+        glb.Node("Roda.T2D", new[] { -0.95f, 0.52f, -4.4f }, withMesh: true);
+
+        string toml = $"""
+            formato = 1
+            id = "dd-8x2"
+            nome = "DD 8x2"
+            autor = "Autor"
+            versao = "1.0.0"
+
+            [modelo]
+            arquivo = "modelo.glb"
+
+            [chassi]
+            tipo = "trucado_duplo"
+            massa_kg = 18000
+            direcional = {(directional ? "true" : "false")}
+
+            [rodas]
+            raio_m = 0.52
+            dianteira_esquerda = "Roda.DE"
+            dianteira_direita = "Roda.DD"
+            dianteira_2_esquerda = "Roda.D2E"
+            dianteira_2_direita = "Roda.D2D"
+            traseira_esquerda = "Roda.TE"
+            traseira_direita = "Roda.TD"
+            traseira_2_esquerda = "Roda.T2E"
+            traseira_2_direita = "Roda.T2D"
+            """;
+
+        ManifestReadResult read = ParseWithDummyModel(toml);
+        Assert.True(read.Succeeded, string.Join("\n", read.Diagnostics));
+        Assert.Equal(ChassisType.Rigid8x2, read.Manifest!.Chassis.Type);
+
+        ConversionResult result = ModelConverter.Convert(read.Manifest, glb.Build());
+        Assert.True(result.Succeeded, string.Join("\n", result.Diagnostics));
+        string[] names = Reopen(result.Glb!).NodeNames().ToArray();
+        Assert.Contains("_wheel_fl_", names);
+        Assert.Contains("_wheel_rl_", names);
+        Assert.Contains("_wheel_rl2_", names);
+        Assert.Contains("_wheel_rl3_", names);
+        Assert.Contains("_wheel_rr3_", names);
+
+        ShellFiles shell = ShellGenerator.Generate(read.Manifest, result.Layout!, "teste");
+        string wheelsText = shell.GeneratedFiles["rodas.txt"];
+        Assert.Contains($"template={expectedTemplate}", shell.IniText);
+        Assert.Contains("[leftwheel4]", wheelsText);
+        Assert.Contains("[rightwheel4]", wheelsText);
+    }
+
+    [Fact]
+    public void SuperArticulatedMapsTwoTrailerAxlesAndUsesPusherDoubleTemplate()
+    {
+        TestGlb glb = ArticulatedBus();
+        int trailer = 0;
+        for (int i = 0; i < glb.Json["nodes"]!.AsArray().Count; i++)
+            if (glb.Json["nodes"]![i]!["name"]?.GetValue<string>() == "Reboque")
+                trailer = i;
+        glb.Node("Reboque.E2", new[] { 0.95f, 0.52f, -12.6f }, trailer, withMesh: true);
+        glb.Node("Reboque.D2", new[] { -0.95f, 0.52f, -12.6f }, trailer, withMesh: true);
+
+        string toml = """
+            formato = 1
+            id = "o500uda"
+            nome = "O-500UDA"
+            autor = "Autor"
+            versao = "1.0.0"
+
+            [modelo]
+            arquivo = "modelo.glb"
+
+            [chassi]
+            tipo = "superarticulado"
+            massa_kg = 11000
+
+            [rodas]
+            raio_m = 0.52
+            dianteira_esquerda = "Roda.DE"
+            dianteira_direita = "Roda.DD"
+            traseira_esquerda = "Roda.TE"
+            traseira_direita = "Roda.TD"
+
+            [[parte]]
+            massa_kg = 8500
+            prefixo = "Reboque"
+            roda_esquerda = "Reboque.E"
+            roda_direita = "Reboque.D"
+            roda_2_esquerda = "Reboque.E2"
+            roda_2_direita = "Reboque.D2"
+            junta = "Junta"
+            """;
+
+        ManifestReadResult read = ParseWithDummyModel(toml);
+        Assert.True(read.Succeeded, string.Join("\n", read.Diagnostics));
+        Assert.Equal(ChassisType.SuperArticulated, read.Manifest!.Chassis.Type);
+
+        ConversionResult result = ModelConverter.Convert(read.Manifest, glb.Build());
+        Assert.True(result.Succeeded, string.Join("\n", result.Diagnostics));
+        string[] names = Reopen(result.Glb!).NodeNames().ToArray();
+        Assert.Contains("_wheel_rl2_", names);
+        Assert.Contains("_wheel_rr2_", names);
+        Assert.Contains("_wheel_rl3_", names);
+        Assert.Contains("_wheel_rr3_", names);
+
+        ShellFiles shell = ShellGenerator.Generate(read.Manifest, result.Layout!, "teste");
+        string wheelsText = shell.GeneratedFiles["rodas.txt"];
+        Assert.Contains("template=articulated_pusher_double", shell.IniText);
+        Assert.Contains("[leftwheel4]", wheelsText);
+        Assert.Contains("posZ=-12.6", wheelsText);
+    }
 }

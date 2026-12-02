@@ -34,7 +34,7 @@ public static class PhysicsManifestReader
     static readonly string[] TableNames =
     {
         "motor", "cambio", "conversor", "embreagem", "retarder", "diferencial", "freios", "suspensao", "articulacao",
-        "arrefecimento", "eletrico", "combustivel",
+        "arrefecimento", "eletrico", "combustivel", "ar",
     };
     static readonly Dictionary<string, GearboxType> GearboxTypes = new()
     {
@@ -83,12 +83,13 @@ public static class PhysicsManifestReader
         CoolingSection? cooling = TomlFiles.Optional(tables, "arrefecimento") is { } c ? SystemsSectionsReader.ReadCooling(c, FileName, diagnostics) : null;
         ElectricalSection? electrical = TomlFiles.Optional(tables, "eletrico") is { } e ? SystemsSectionsReader.ReadElectrical(e, FileName, diagnostics) : null;
         FuelSection? fuel = TomlFiles.Optional(tables, "combustivel") is { } f ? SystemsSectionsReader.ReadFuel(f, FileName, diagnostics) : null;
+        AirSection? air = TomlFiles.Optional(tables, "ar") is { } ar ? SystemsSectionsReader.ReadAir(ar, FileName, diagnostics) : null;
 
         bool hasErrors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         if (hasErrors || format is null || engine is null || gearbox is null || finalDrive is null)
             return new PhysicsReadResult(null, diagnostics, false);
         var manifest = new PhysicsManifest(format.Value, engine, gearbox, converter, clutch, retarder, finalDrive.Value, brakes, suspension, articulation,
-            cooling, electrical, fuel);
+            cooling, electrical, fuel, air);
         return new PhysicsReadResult(manifest, diagnostics, false);
     }
 

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using PBSLoaderCommonExtra.Core.Audio;
 using PBSLoaderCommonExtra.Core.Conversion;
 using PBSLoaderCommonExtra.Core.Diagnostics;
 using PBSLoaderCommonExtra.Core.Gltf;
@@ -59,7 +60,7 @@ public static class PackageBuilder
     /// versão. Não usa o identificador do módulo compilado: ele muda entre Debug e Release, e o jogo e o ExtraTool
     /// ficariam refazendo as cascas um do outro.
     /// </summary>
-    public const int GeneratorRevision = 5;
+    public const int GeneratorRevision = 10;
 
     /// <summary>Versão do Extra e revisão do gerador, gravadas no registro do build.</summary>
     public static string BuildFingerprint { get; } = $"{ExtraVersion}+g{GeneratorRevision}";
@@ -104,7 +105,10 @@ public static class PackageBuilder
         ManifestReadResult manifestResult = PackageManifestReader.Read(packageDirectory);
         var diagnostics = new List<PackageDiagnostic>(manifestResult.Diagnostics);
         if (manifestResult.Manifest is not { } manifest) return (null, null, diagnostics);
-        return (manifest, ReadAndConvert(packageDirectory, manifest, diagnostics)?.Layout, diagnostics);
+        CheckSoundConfiguration(packageDirectory, manifest, diagnostics);
+        ModelLayout? layout = ReadAndConvert(packageDirectory, manifest, diagnostics)?.Layout;
+        if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)) return (null, null, diagnostics);
+        return (manifest, layout, diagnostics);
     }
 
     /// <summary>
@@ -144,6 +148,10 @@ public static class PackageBuilder
             return context.Failed(previous?.Id, null, manifestResult.Diagnostics);
 
         var diagnostics = new List<PackageDiagnostic>(manifestResult.Diagnostics);
+        CheckSoundConfiguration(packageDirectory, manifest, diagnostics);
+        if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+            return context.Failed(previous?.Id, manifest.Id, diagnostics);
+
         string? inputs = DescribeInputs(context, manifest, diagnostics);
         if (inputs is null) return context.Failed(previous?.Id, manifest.Id, diagnostics);
         if (!force && IsUpToDate(previous, manifest, inputs, context))
@@ -152,7 +160,12 @@ public static class PackageBuilder
         if (ReadAndConvert(packageDirectory, manifest, diagnostics) is not { Succeeded: true } conversion)
             return context.Failed(previous?.Id, manifest.Id, diagnostics);
 
-        ShellFiles shell = ShellGenerator.Generate(manifest, conversion.Layout!, context.FolderName, conversion.Materials);
+        string? classicSoundText = ReadClassicSound(packageDirectory, manifest, diagnostics);
+        if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+            return context.Failed(previous?.Id, manifest.Id, diagnostics);
+
+        string? skinsFolder = ResolveSkinsFolder(packageDirectory, manifest);
+        ShellFiles shell = ShellGenerator.Generate(manifest, conversion.Layout!, context.FolderName, conversion.Materials, classicSoundText, skinsFolder);
         var record = new BuildRecord(manifest.Id, BuildFingerprint, inputs, DateTime.UtcNow);
         if (WriteShell(context, shell, conversion.Glb!, record) is { } writeError)
         {
@@ -170,20 +183,90 @@ public static class PackageBuilder
         {
             var manifestFile = new FileInfo(Path.Combine(context.PackageDirectory, PackageManifestReader.FileName));
             var modelFile = new FileInfo(Path.Combine(context.PackageDirectory, manifest.Model.File));
+            string classicPart = "";
+            if (manifest.Sound is { Mode: SoundMode.Classic, ClassicFile: { } classicFile })
+            {
+                var soundFile = new FileInfo(Path.Combine(context.PackageDirectory, classicFile));
+                classicPart = $"|{classicFile}:{soundFile.Length}:{soundFile.LastWriteTimeUtc.Ticks}";
+            }
+
+            string skinsPart = ResolveSkinsFolder(context.PackageDirectory, manifest) is { } sk ? $"|skins:{sk}" : "";
             return $"{context.FolderName}|{manifestFile.Length}:{manifestFile.LastWriteTimeUtc.Ticks}|"
-                + $"{manifest.Model.File}:{modelFile.Length}:{modelFile.LastWriteTimeUtc.Ticks}";
+                + $"{manifest.Model.File}:{modelFile.Length}:{modelFile.LastWriteTimeUtc.Ticks}{classicPart}{skinsPart}";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            diagnostics.Add(Error(DiagnosticCodes.FileNotFound, manifest.Model.File, "Não foi possível ler o modelo: " + Reason(e)));
+            diagnostics.Add(Error(DiagnosticCodes.FileNotFound, manifest.Model.File, "Não foi possível ler o modelo ou os arquivos do pacote: " + Reason(e)));
             return null;
+        }
+    }
+
+    static string? ResolveSkinsFolder(string packageDirectory, PackageManifest manifest)
+    {
+        string candidate = manifest.Skins?.Folder ?? Rendering.SkinFile.DefaultFolder;
+        return Directory.Exists(Path.Combine(packageDirectory, candidate)) ? candidate : null;
+    }
+
+    static string? ReadClassicSound(string packageDirectory, PackageManifest manifest, ICollection<PackageDiagnostic> diagnostics)
+    {
+        if (manifest.Sound is not { Mode: SoundMode.Classic, ClassicFile: { } classicFile }) return null;
+        string path = Path.Combine(packageDirectory, classicFile);
+        try
+        {
+            if (new FileInfo(path).Length > ClassicSoundRewriter.MaxFileBytes)
+            {
+                diagnostics.Add(Error(DiagnosticCodes.FileTooLarge, classicFile, "O arquivo de som clássico passa de 10 MB."));
+                return null;
+            }
+            string raw = ClassicSoundRewriter.ReadText(path);
+            return ClassicSoundRewriter.RewriteForGeneratedFolder(raw, packageDirectory, classicFile);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            diagnostics.Add(Error(DiagnosticCodes.FileNotFound, classicFile, "Não foi possível ler o arquivo de som clássico: " + Reason(e)));
+            return null;
+        }
+    }
+
+    static void CheckSoundConfiguration(string packageDirectory, PackageManifest manifest, ICollection<PackageDiagnostic> diagnostics)
+    {
+        if (manifest.Sound is not { } sound) return;
+
+        if (sound.Mode == SoundMode.Fmod)
+        {
+            SoundReadResult read = SoundManifestReader.Read(packageDirectory, manifest.Values);
+            foreach (PackageDiagnostic diagnostic in read.Diagnostics) diagnostics.Add(diagnostic);
+            if (read.Missing)
+            {
+                diagnostics.Add(new PackageDiagnostic(DiagnosticCodes.FileNotFound, DiagnosticSeverity.Warning,
+                    PackageManifestReader.FileName, 0, 0,
+                    $"O pacote escolheu [som] modo = \"fmod\", mas não há {SoundManifestReader.FileName} nem .bank em {SoundManifestReader.BankFolder}/."));
+            }
+            else if (read.Manifest is { HasMasterBank: false })
+            {
+                diagnostics.Add(new PackageDiagnostic(DiagnosticCodes.FileNotFound, DiagnosticSeverity.Warning,
+                    SoundManifestReader.BankFolder, 0, 0,
+                    $"Falta o Master.bank em {SoundManifestReader.BankFolder}/; sem ele o FMOD carrega os bancos, mas nenhum evento toca."));
+            }
+            return;
+        }
+
+        bool hasFmodFiles = File.Exists(Path.Combine(packageDirectory, SoundManifestReader.FileName))
+            || SoundManifestReader.DiscoverBanks(packageDirectory).Count > 0;
+        if (hasFmodFiles)
+        {
+            diagnostics.Add(new PackageDiagnostic(DiagnosticCodes.InvalidValue, DiagnosticSeverity.Warning,
+                PackageManifestReader.FileName, 0, 0,
+                "O pacote está em modo de som clássico; som.toml e bancos em som/ serão ignorados (o Extra não mistura FMOD com som clássico)."));
         }
     }
 
     static bool IsUpToDate(BuildRecord? previous, PackageManifest manifest, string inputs, PackageContext context) =>
         previous is not null && previous.Id == manifest.Id && previous.Fingerprint == BuildFingerprint && previous.Inputs == inputs
         && File.Exists(context.IniPath(manifest.Id))
-        && File.Exists(Path.Combine(context.GeneratedDirectory, ShellGenerator.ModelFile));
+        && File.Exists(Path.Combine(context.GeneratedDirectory, ShellGenerator.ModelFile))
+        && (manifest.Sound is not { Mode: SoundMode.Classic, ClassicFile: not null }
+            || File.Exists(Path.Combine(context.GeneratedDirectory, ClassicSoundRewriter.GeneratedFileName)));
 
     static ConversionResult? ReadAndConvert(string packageDirectory, PackageManifest manifest, List<PackageDiagnostic> diagnostics)
     {

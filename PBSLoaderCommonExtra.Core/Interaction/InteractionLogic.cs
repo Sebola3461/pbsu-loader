@@ -12,24 +12,27 @@ public readonly record struct ButtonCheck(bool Allowed, string? Reason);
 
 /// <summary>Comando do jogo que um clique produziu.</summary>
 /// <param name="Action">Qual comando.</param>
-/// <param name="Active">Apertou (true) ou soltou (false); no tipo alternar vem sempre true.</param>
-public readonly record struct ButtonEffect(GameAction Action, bool Active);
+/// <param name="Active">Apertou (true) ou soltou (false); no tipo alternar/giratório vem sempre true.</param>
+/// <param name="Position">Posição segmentada alvo (0..N-1) no tipo <see cref="ButtonKind.Rotary"/>.</param>
+public readonly record struct ButtonEffect(GameAction Action, bool Active, int Position = 0);
 
 /// <summary>
-/// Um botão do painel: trava, mudança do estado do pacote, comando do jogo e quanto ele está afundado. O mod chama
-/// <see cref="Press"/> e <see cref="Release"/> com o mouse e aplica o comando devolvido.
+/// Um botão do painel: trava, mudança do estado do pacote, comando do jogo e quanto ele está afundado ou girado.
+/// O mod chama <see cref="Press"/> e <see cref="Release"/> com o mouse e aplica o comando devolvido.
 /// </summary>
 public sealed class ButtonLogic
 {
-    /// <summary>Tempo para afundar ou voltar por completo, em segundos.</summary>
+    /// <summary>Tempo para afundar ou voltar por completo (ou avançar 1 estágio giratório), em segundos.</summary>
     public const double TravelSeconds = 0.06;
 
-    /// <summary>Quanto tempo o botão de alternar fica afundado depois do clique.</summary>
+    /// <summary>Quanto tempo o botão de alternar/pulso fica afundado depois do clique.</summary>
     public const double ToggleFlashSeconds = 0.15;
 
     readonly StateRegistry _registry;
     readonly Expression? _requires;
     readonly int _state;
+    bool _latched;
+    int _position;
     double _flash;
 
     /// <summary>Liga o botão ao estado do ônibus.</summary>
@@ -42,6 +45,8 @@ public sealed class ButtonLogic
         if (section.State is not null && _state < 0) throw new ArgumentException($"Unknown state \"{section.State}\".", nameof(section));
         if (section.Requires is not null)
             _requires = Expression.Compile(section.Requires, registry, out _) ?? throw new ArgumentException("Invalid expression.", nameof(section));
+        if (section.Kind == ButtonKind.Rotary && _state >= 0)
+            _position = ClampPosition((int)Math.Round(_registry.Values[_state]));
     }
 
     /// <summary>A seção do <c>pacote.toml</c>.</summary>
@@ -50,11 +55,18 @@ public sealed class ButtonLogic
     /// <summary>Apertado agora (tipo pressionar).</summary>
     public bool Held { get; private set; }
 
-    /// <summary>Quanto está afundado, de 0 a 1.</summary>
+    /// <summary>Quanto está afundado (0..1) ou posição contínua no tipo giratório (0..Positions-1).</summary>
     public double Depth { get; private set; }
 
-    /// <summary>Estado do pacote ligado ao botão (false sem estado).</summary>
-    public bool On => _state >= 0 && _registry.GetFlag(_state);
+    /// <summary>Estado ligado do botão (do pacote quando há <c>estado</c>, ou trava interna no tipo alternar).</summary>
+    public bool On => Section.Kind == ButtonKind.Rotary
+        ? Position > 0
+        : (_state >= 0 ? _registry.GetFlag(_state) : _latched);
+
+    /// <summary>Posição segmentada atual (0..Positions-1) para botões giratórios.</summary>
+    public int Position => _state >= 0 && Section.Kind == ButtonKind.Rotary
+        ? ClampPosition((int)Math.Round(_registry.Values[_state]))
+        : _position;
 
     /// <summary>Confere a trava.</summary>
     public ButtonCheck Check() =>
@@ -63,18 +75,36 @@ public sealed class ButtonLogic
             : new ButtonCheck(false, Section.BlockedText ?? "Requer: " + Section.Requires);
 
     /// <summary>Clique: devolve o comando do jogo, ou null se a trava não deixa ou o botão não tem comando.</summary>
-    public ButtonEffect? Press()
+    /// <param name="delta">Sentido do passo em botões giratórios (+1 clique esquerdo, -1 clique direito).</param>
+    /// <param name="externalPosition">Posição atual vinda do jogo (quando o seletor controla uma ação do jogo).</param>
+    public ButtonEffect? Press(int delta = 1, int? externalPosition = null)
     {
         if (!Check().Allowed) return null;
+        if (Section.Kind == ButtonKind.Rotary)
+        {
+            int count = Math.Max(2, Section.Positions);
+            int current = externalPosition is { } ext ? ClampPosition(ext) : Position;
+            int step = delta < 0 ? -1 : 1;
+            int next = ((current + step) % count + count) % count;
+            _position = next;
+            if (_state >= 0) _registry.Set(_state, next);
+            return Section.Action == GameAction.None ? null : new ButtonEffect(Section.Action, true, next);
+        }
+
         if (Section.Kind == ButtonKind.Hold)
         {
             Held = true;
             if (_state >= 0) _registry.SetFlag(_state, true);
         }
-        else
+        else if (Section.Kind == ButtonKind.Pulse)
         {
             _flash = ToggleFlashSeconds;
             if (_state >= 0) _registry.SetFlag(_state, !_registry.GetFlag(_state));
+        }
+        else
+        {
+            if (_state >= 0) _registry.SetFlag(_state, !_registry.GetFlag(_state));
+            else _latched = !_latched;
         }
 
         return Section.Action == GameAction.None ? null : new ButtonEffect(Section.Action, true);
@@ -89,16 +119,34 @@ public sealed class ButtonLogic
         return Section.Action == GameAction.None ? null : new ButtonEffect(Section.Action, false);
     }
 
-    /// <summary>Avança a animação de afundar.</summary>
-    public double Step(double deltaSeconds)
+    /// <summary>Avança a animação de afundar/girar. Em <c>alternar</c>/<c>giratorio</c>, o valor externo sincroniza com o jogo.</summary>
+    public double Step(double deltaSeconds, bool? externalOn = null, int? externalPosition = null)
     {
         if (!(deltaSeconds > 0) || !double.IsFinite(deltaSeconds)) return Depth;
         _flash = Math.Max(0, _flash - deltaSeconds);
-        double target = Held || _flash > 0 ? 1 : 0;
+        double target;
+        if (Section.Kind == ButtonKind.Rotary)
+        {
+            int pos = externalPosition is { } ext ? ClampPosition(ext) : Position;
+            _position = pos;
+            target = pos;
+        }
+        else
+        {
+            target = Section.Kind switch
+            {
+                ButtonKind.Hold => Held ? 1 : 0,
+                ButtonKind.Pulse => _flash > 0 ? 1 : 0,
+                _ => (externalOn ?? On) ? 1 : 0,
+            };
+        }
+
         double move = deltaSeconds / TravelSeconds;
         Depth = target > Depth ? Math.Min(target, Depth + move) : Math.Max(target, Depth - move);
         return Depth;
     }
+
+    int ClampPosition(int value) => Math.Clamp(value, 0, Math.Max(2, Section.Positions) - 1);
 }
 
 /// <summary>Uma animação ligada a uma expressão: ponteiro, alavanca, luz que acende.</summary>

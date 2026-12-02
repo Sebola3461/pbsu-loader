@@ -24,18 +24,23 @@ public class SuspensionTests
         Assert.Empty(result.Diagnostics);
         AirSuspension air = result.Manifest!.Suspension!.Air!;
         Assert.Equal(new AirSuspension(1.2, 0.3, 15, 70, true, KneelAxles.Front, 60, 0), air);
-        Assert.Equal(new ArticulationSection(40000, 45), result.Manifest.Articulation);
+        ArticulationSection articulation = result.Manifest.Articulation!;
+        Assert.Equal(40000, articulation.DampingNmsPerRad);
+        Assert.Equal(45, articulation.LimitDegrees);
+        Assert.Equal(31.5, articulation.SoftLimitDegrees, 0.001);
+        Assert.Equal(40000, articulation.LateralDampingNmsPerRad);
     }
 
     [Fact]
     public void SpringSuspensionAndArticulationAreRead()
     {
         PhysicsReadResult result = Parse("[suspensao]\ntipo = \"mola\"\nrigidez_kn_m = 250\namortecedor_kns_m = 25\n\n" +
-                                         "[articulacao]\namortecimento_knms_rad = 80\nlimite_graus = 50\n");
+                                         "[articulacao]\namortecimento_knms_rad = 80\nlimite_graus = 50\n" +
+                                         "limite_suave_graus = 30\nlateral_amortecimento_knms_rad = 60\n");
 
         Assert.Empty(result.Diagnostics);
         Assert.Equal(new SpringSuspension(250000, 25000), result.Manifest!.Suspension!.Spring);
-        Assert.Equal(new ArticulationSection(80000, 50), result.Manifest.Articulation);
+        Assert.Equal(new ArticulationSection(80000, 50, 30, 60000), result.Manifest.Articulation);
     }
 
     [Theory]
@@ -47,12 +52,40 @@ public class SuspensionTests
     [InlineData("[suspensao]\ntipo = \"ar\"\najoelhar_lado = \"meio\"", "não aceita")]
     [InlineData("[suspensao]\ntipo = \"ar\"\nturbo = 1", "Chave desconhecida")]
     [InlineData("[articulacao]\nlimite_graus = 90", "fora da faixa")]
+    [InlineData("[articulacao]\nlimite_graus = 40\nlimite_suave_graus = 41", "fora da faixa")]
     public void InvalidSuspensionIsReported(string sections, string fragment)
     {
         PhysicsReadResult result = Parse(sections);
 
         Assert.False(result.Succeeded);
         Assert.Contains(result.Diagnostics, d => d.Message.Contains(fragment));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(31.5, 1)]
+    [InlineData(45, 3)]
+    [InlineData(38.25, 1.5)]
+    public void YawDamperGrowsPastSoftLimit(double angleDegrees, double expectedMultiplier)
+    {
+        var articulation = new ArticulationSection(40000, 45, 31.5, 40000);
+
+        double damper = ArticulationDynamics.YawDamperNmsPerRad(articulation, angleDegrees);
+
+        Assert.Equal(articulation.DampingNmsPerRad * expectedMultiplier, damper, 0.01);
+    }
+
+    [Theory]
+    [InlineData(31.5, 1)]
+    [InlineData(45, 0.35)]
+    [InlineData(-45, 0.35)]
+    public void TorqueFractionHasAFloorAtHardLimit(double angleDegrees, double expectedFraction)
+    {
+        var articulation = new ArticulationSection(40000, 45, 31.5, 40000);
+
+        double fraction = ArticulationDynamics.TorqueFraction(articulation, angleDegrees);
+
+        Assert.Equal(expectedFraction, fraction, 0.01);
     }
 
     [Fact]

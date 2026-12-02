@@ -51,6 +51,18 @@ internal sealed class SectionReader
         return null;
     }
 
+    public int? Integer(string key, bool required, int min, int max, int? fallback = null)
+    {
+        TomlEntry? entry = Find(key, required);
+        if (entry is null) return fallback;
+        if (entry.Kind != TomlValueKind.Integer) return WrongType<int?>(entry, "um número inteiro");
+
+        long value = (long)entry.Value!;
+        if (value >= min && value <= max) return (int)value;
+        Report(DiagnosticCodes.InvalidValue, entry, $"\"{key}\" {Where} vale {value}, fora da faixa de {min} a {max}.");
+        return null;
+    }
+
     public double? Number(string key, bool required, double min, double max, double? fallback = null)
     {
         TomlEntry? entry = Find(key, required);

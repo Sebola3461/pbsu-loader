@@ -378,6 +378,39 @@ public class ModelConverterTests
     }
 
     [Fact]
+    public void SteeringWheelUnderScaledParentGetsWorldScaleBakedAndDetached()
+    {
+        TestGlb glb = BlenderBus();
+        int mesh = glb.Mesh(new[] { -0.2f, 0f, -0.2f }, new[] { 0.2f, 0.1f, 0.2f });
+        int posAccessor = glb.Accessor(new float[] { -0.2f, 0f, -0.2f, 0.2f, 0.1f, 0.2f }, "VEC3", 2);
+        var attrs = (JsonObject)glb.Json["meshes"]![mesh]!["primitives"]![0]!["attributes"]!;
+        attrs["POSITION"] = posAccessor;
+
+        JsonObject wheel = (JsonObject)glb.Json["nodes"]![5]!;
+        wheel["mesh"] = mesh;
+        wheel["translation"] = new JsonArray(0f, 1f, 0f);
+        wheel["scale"] = new JsonArray(5.5f, 5.5f, 5.5f);
+        int parent = glb.Node("Empty.009", new[] { 0.7f, 1.3f, 5.6f });
+        glb.Json["nodes"]![parent]!["scale"] = new JsonArray(0.2f, 0.2f, 0.2f);
+        glb.Json["nodes"]![parent]!["children"] = new JsonArray(5);
+        JsonArray roots = (JsonArray)glb.Json["scenes"]![0]!["nodes"]!;
+        for (int i = roots.Count - 1; i >= 0; i--)
+            if (roots[i]!.GetValue<int>() == 5) roots.RemoveAt(i);
+
+        ConversionResult result = ModelConverter.Convert(Manifest(), glb.Build());
+
+        Assert.True(result.Succeeded, string.Join("\n", result.Diagnostics));
+        GltfDocument document = Reopen(result.Glb!);
+        int steering = document.FindNodes("_steering_wheel_").Single();
+        Assert.Contains(steering, document.SceneRoots());
+        Assert.Null(document.Json["nodes"]![steering]!["scale"]);
+        Near(new Vector3(-0.7f, 1.5f, 5.6f), result.Layout!.SteeringWheel!.Value);
+        (Vector3 min, Vector3 max) = document.MeshPositionBounds(document.MeshOf(steering)!.Value).Single();
+        Near(new Vector3(-0.22f, 0f, -0.22f), min);
+        Near(new Vector3(0.22f, 0.11f, 0.22f), max);
+    }
+
+    [Fact]
     public void InfiniteTransformIsRejected()
     {
         TestGlb glb = BlenderBus();

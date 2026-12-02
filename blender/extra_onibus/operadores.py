@@ -64,11 +64,16 @@ class EXTRA_OT_exportar(bpy.types.Operator):
             destino = os.path.join(destino_scripts, nome_script)
             if os.path.normcase(os.path.abspath(origem)) != os.path.normcase(os.path.abspath(destino)):
                 shutil.copyfile(origem, destino)
-        copiados, avisos = som.copiar_som(bpy.path.abspath(cena.extra_onibus.pasta_som), pasta, cena.extra_onibus.som_guids)
-        if copiados:
-            self.report({"INFO"}, f"{copiados} arquivo(s) de som copiados para som/.")
-        for aviso in avisos:
-            self.report({"WARNING"}, aviso)
+        if cena.extra_onibus.som_modo == "fmod":
+            copiados, avisos = som.copiar_som(bpy.path.abspath(cena.extra_onibus.pasta_som), pasta, cena.extra_onibus.som_guids)
+            if copiados:
+                self.report({"INFO"}, f"{copiados} arquivo(s) de som copiados para som/.")
+            for aviso in avisos:
+                self.report({"WARNING"}, aviso)
+        else:
+            pasta_fmod = os.path.join(pasta, "som")
+            if os.path.isdir(pasta_fmod) and any(n.lower().endswith(".bank") for n in os.listdir(pasta_fmod)):
+                self.report({"WARNING"}, "Som em modo clássico: os arquivos .bank em som/ serão ignorados.")
 
         resultado = validar(_preferencias(context), pasta)
         nivel = {"ERROR"} if resultado.startswith("ERRO") else {"INFO"}
@@ -88,7 +93,7 @@ def exportar_glb(cena, caminho):
                 originais[novo] = antigo
                 objeto.name = novo
         bpy.ops.export_scene.gltf(filepath=caminho, export_format="GLB", export_yup=True, export_apply=True, export_animations=True,
-                                  export_draco_mesh_compression_enable=False, use_selection=False)
+                                  export_lights=True, export_cameras=True, export_draco_mesh_compression_enable=False, use_selection=False)
     finally:
         for novo, antigo in originais.items():
             objeto = bpy.data.objects.get(novo)
@@ -152,6 +157,21 @@ class EXTRA_OT_previa_tela(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class EXTRA_OT_ajustar_uv_tela(bpy.types.Operator):
+    bl_idname = "extra_onibus.ajustar_uv_tela"
+    bl_label = "Ajustar UV da tela"
+    bl_description = "Mapeia a telinha inteira em 0..1 de frente, eliminando recortes de triângulos separados"
+    bl_options = {"UNDO"}
+
+    def execute(self, context):
+        objeto = context.object
+        if not materiais.ajustar_uv_tela(objeto):
+            self.report({"ERROR"}, "Selecione uma malha válida para ajustar a UV.")
+            return {"CANCELLED"}
+        self.report({"INFO"}, f'UV de "{objeto.name}" ajustada para tela inteira (confira com Prévia da orientação).')
+        return {"FINISHED"}
+
+
 def validar(preferencias, pasta) -> str:
     executavel = bpy.path.abspath(preferencias.extra_tool) if preferencias and preferencias.extra_tool else ""
     if not executavel or not os.path.exists(executavel):
@@ -164,4 +184,4 @@ def validar(preferencias, pasta) -> str:
     return texto if saida.returncode == 0 else "ERRO\n" + texto
 
 
-CLASSES = (EXTRA_OT_verificar, EXTRA_OT_exportar, EXTRA_OT_material, EXTRA_OT_clipes_da_selecao, EXTRA_OT_previa_tela)
+CLASSES = (EXTRA_OT_verificar, EXTRA_OT_exportar, EXTRA_OT_material, EXTRA_OT_clipes_da_selecao, EXTRA_OT_previa_tela, EXTRA_OT_ajustar_uv_tela)

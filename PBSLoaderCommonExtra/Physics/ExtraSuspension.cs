@@ -44,6 +44,7 @@ internal sealed class ExtraSuspension
     readonly List<Wheel> _stepWheels = new();
     readonly List<(WheelPrepared, double, int, double, double)> _valves = new();
     readonly Dictionary<int, (double Sum, int Count)> _axleLoads = new();
+    readonly List<(ConfigurableJoint Joint, Rigidbody Own, float StraightAngle)> _joints = new();
     SuspensionControl _control = new(null);
     SuspensionSection? _section;
     bool _jointsDone;
@@ -68,11 +69,18 @@ internal sealed class ExtraSuspension
     public void OnVehicleChanged()
     {
         RestoreWheels();
+        _joints.Clear();
         _jointsDone = false;
         _jointsSince = Time.unscaledTime;
         _nextJointTry = 0;
         _section = _powertrain.Physics?.Suspension;
         _control = new SuspensionControl(_section);
+        _powertrain.ArticulationTorqueFraction = 1;
+        // Sem [ar] no fisica.toml, fica 1 (o compressor/reservatório comum do jogo); o dono do mod ajusta por
+        // ônibus, não o Extra por conta própria — um articulado com ar em cada parte pode precisar de mais.
+        var air = _powertrain.Physics?.Air;
+        Ar.MultiplicadorCompressor = (float)(air?.CompressorFactor ?? 1);
+        Ar.MultiplicadorReservatorio = (float)(air?.ReservoirFactor ?? 1);
     }
 
     public void Tick()
@@ -164,6 +172,27 @@ internal sealed class ExtraSuspension
         }
 
         if (air > 0 && Ar.Simulando) Ar.Gastar(AirSource, (float)air);
+        if (_joints.Count > 0 && _powertrain.Physics?.Articulation is { } articulation) UpdateJoints(articulation);
+    }
+
+    // O drive da guinada precisa do ângulo atual a cada passo (amortecimento crescente perto do limite e corte de
+    // torque do empurrador); o das partes de trás (rolagem/arfagem) é constante e já ficou pronto em ConfigureJoint.
+    // O ângulo é a diferença para o "reto" medido quando a junta foi configurada, não o valor absoluto entre os
+    // "forward" das duas partes: o conversor pode girar a parte de trás 180° (ModelConverter.TurnHalfAroundY), e medir
+    // contra zero absoluto cortava o torque o tempo todo, mesmo andando reto (potência "fraca" no articulado).
+    void UpdateJoints(ArticulationSection articulation)
+    {
+        double worstAngle = 0;
+        foreach (var (joint, own, straightAngle) in _joints)
+        {
+            if (joint == null || own == null || joint.connectedBody == null) continue;
+            float raw = Vector3.SignedAngle(own.transform.forward, joint.connectedBody.transform.forward, own.transform.up);
+            float angle = Mathf.DeltaAngle(straightAngle, raw);
+            if (Math.Abs(angle) > Math.Abs(worstAngle)) worstAngle = angle;
+            joint.angularXDrive = joint.angularXDrive with { positionDamper = (float)ArticulationDynamics.YawDamperNmsPerRad(articulation, angle) };
+        }
+
+        _powertrain.ArticulationTorqueFraction = ArticulationDynamics.TorqueFraction(articulation, worstAngle);
     }
 
     // Nivelamento em três pontos na frente (válvula central no eixo dianteiro, uma por lado atrás) e uma válvula central
@@ -205,7 +234,7 @@ internal sealed class ExtraSuspension
 
     // As juntas do template ligam os corpos das partes do ônibus. O drive angular sem mola faz o papel do amortecedor
     // hidráulico da articulação.
-    static int ConfigureJoints(ArticulationSection articulation)
+    int ConfigureJoints(ArticulationSection articulation)
     {
         var bodies = new HashSet<IntPtr>();
         foreach (VPVehicleController vpp in Avancado.TodosVpp)
@@ -218,6 +247,8 @@ internal sealed class ExtraSuspension
             Rigidbody own = joint.GetComponent<Rigidbody>();
             if (own == null || !bodies.Contains(own.Pointer)) continue;
             ConfigureJoint(joint, articulation);
+            float straightAngle = Vector3.SignedAngle(own.transform.forward, joint.connectedBody.transform.forward, own.transform.up);
+            _joints.Add((joint, own, straightAngle));
             count++;
         }
 
@@ -246,7 +277,17 @@ internal sealed class ExtraSuspension
         joint.angularZLimit = joint.angularZLimit with { limit = limits[lateral] };
         joint.rotationDriveMode = RotationDriveMode.XYAndZ;
         joint.angularXDrive = new JointDrive { positionSpring = 0f, positionDamper = (float)articulation.DampingNmsPerRad, maximumForce = float.MaxValue };
-        joint.angularYZDrive = new JointDrive { maximumForce = float.MaxValue };
+        // Só amortecedor, sem mola: a "rotação reta" que o Unity usa de referência depende do instante em que axis e
+        // secondaryAxis foram reatribuídos acima, e pode não ser exatamente reto (o mesmo risco do ângulo de guinada,
+        // que já media errado contra zero absoluto). Mola nessa referência errada travava o ônibus (potência "fraca",
+        // 27/11). Amortecedor só resiste à velocidade da rolagem/arfagem — mata o "jogo lateral" sem depender de
+        // acertar essa referência, porque numa posição parada (mesmo que não seja zero) a força dele é zero.
+        joint.angularYZDrive = new JointDrive
+        {
+            positionSpring = 0f,
+            positionDamper = (float)articulation.LateralDampingNmsPerRad,
+            maximumForce = float.MaxValue,
+        };
     }
 
     static int MostAligned(Vector3[] axes, Vector3 direction, int skip)

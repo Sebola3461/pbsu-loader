@@ -24,10 +24,28 @@ Shader "Extra/Glass"
         Cull [_Cull]
         ZWrite Off
         CGPROGRAM
-        #pragma surface ExtraSurface ExtraStandard alpha:premul exclude_path:deferred exclude_path:prepass
+        #pragma surface ExtraGlassSurface ExtraStandard alpha:premul exclude_path:deferred exclude_path:prepass
         #pragma target 3.5
+        #define EXTRA_CUSTOM_INPUT
         #include "ExtraLighting.cginc"
         #include "ExtraSurface.cginc"
+        #include "ExtraRain.cginc"
+
+        struct Input
+        {
+            float2 uv_baseColorTexture;
+            float facing : VFACE;
+            float3 worldPos;
+            float3 worldNormal;
+            INTERNAL_DATA
+        };
+
+        void ExtraGlassSurface(Input IN, inout SurfaceOutputStandard o)
+        {
+            ExtraSurfaceCore(IN.uv_baseColorTexture, IN.facing, o);
+            float3 wn = WorldNormalVector(IN, float3(0, 0, 1));
+            ApplyExtraGlassRain(IN.worldPos, wn, o);
+        }
         ENDCG
     }
     FallBack "Transparent/Diffuse"

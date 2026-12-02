@@ -70,8 +70,12 @@ internal static class SuspensionSectionsReader
         var reader = new SectionReader(section, fileName, diagnostics);
         double? damping = reader.Number("amortecimento_knms_rad", required: false, 0, 300, 40);
         double? limit = reader.Number("limite_graus", required: false, 5, Shell.ShellGenerator.MaxArticulationDegrees, 45);
+        // Padrão a 70% do batente: sobra folga livre em manobra normal e ainda freia a dobra bem antes do limite duro.
+        double? softLimit = limit is { } l ? reader.Number("limite_suave_graus", required: false, 5, l, l * 0.7) : null;
+        double? lateralDamping = reader.Number("lateral_amortecimento_knms_rad", required: false, 0, 300, 40);
         reader.ReportUnknownKeys();
-        if (damping is null || limit is null) return null;
-        return new ArticulationSection(damping.Value * 1000, limit.Value);
+        if (damping is null || limit is null || softLimit is null || lateralDamping is null) return null;
+        // "limite_suave_graus" já não passa de "limite_graus": o Number() acima limita o máximo a ele.
+        return new ArticulationSection(damping.Value * 1000, limit.Value, softLimit.Value, lateralDamping.Value * 1000);
     }
 }

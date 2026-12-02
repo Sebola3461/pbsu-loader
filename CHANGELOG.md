@@ -2,6 +2,19 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonExtra 0.1.0 (2026-12-02)
+
+Primeira versão pública da **Fase Extra** de ônibus para Proton Bus Simulator (versão 307 + MelonLoader 0.7.3).
+
+- **Pacote de ônibus Extra (`pacote.toml` + `modelo.glb`):** carregamento direto de ônibus feitos no Blender com geração automática de casca (`.extra.ini`, `rodas.txt`, portas, bancos, câmeras, espelhos e materiais PBR).
+- **7 tipos de chassi suportados:**
+  - `rigido` (4x2), `trucado` (6x2, com opção `direcional` no último eixo), `trucado_frontal` (6x2 com 2 eixos dianteiros esterçantes no VPP, estilo VW 26.280), `trucado_duplo` (8x2 com opção `direcional`), `articulado` (6x2 empurrador ou puxador), `superarticulado` (8x2 `articulated_pusher_double` com 2 eixos no reboque) e `biarticulado` (8x2 puxador).
+- **Física customizada (`fisica.toml`):** curva de torque do motor, câmbio automático (com conversor de torque, kickdown e histerese) ou manual, retarder multi-nível, diferencial, freios, suspensão a ar (com nivelamento, ajoelhar e elevar) ou mola, amortecimento e limite da articulação, arrefecimento, sistema elétrico (12 V / 24 V) e combustível.
+- **Painel interativo e animações:** botões clicáveis em qualquer câmera (alternar, pressionar, pulso e chaves giratórias multi-posição com curso e giro), ponteiros e peças animadas por expressões (`jogo.*`, `ar.*`, `motor.*`, `eletrica.*`, `combustivel.*`, `clima.*` e estados/parâmetros próprios), clipes do Blender, portas giratórias/deslizantes/clipe e estado persistido entre sessões.
+- **Telas Lua, monitores ao vivo e luzes reais:** telas desenhadas por scripts Lua (MoonSharp), monitores de câmera ao vivo (ré, portas, salão) com espelhamento horizontal, luzes reais (ponto e spot) com feixe volumétrico configurável e shader de chuva/vidro/pintura com suporte a skins (`.png`/`.dds`).
+- **Som FMOD e som clássico:** suporte a bancos do FMOD Studio 2.04 (inclusive projetos no padrão SCS com `GUIDs.txt` / `.bank.guids`) e som clássico (`sounds1.txt` ou padrão do jogo).
+- **Plugin oficial do Blender (`extra_onibus` 0.1.0):** disponível como extensão para Blender 4.2+ e add-on para Blender 4.1, com verificação integrada via `extra.exe` e exportação direta para `mods/buses`.
+
 ## PBSLoaderCommonInterface 0.7.2 (não lançada)
 
 - Opção "Continuar rodando fora de foco" (`RodarForaDeFoco`, ligada por padrão): o jogo não pausa ao trocar de janela

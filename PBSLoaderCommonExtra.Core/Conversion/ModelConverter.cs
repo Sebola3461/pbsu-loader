@@ -59,12 +59,106 @@ public static class ModelConverter
         if (manifest.Model.Front == ModelFront.PositiveZ && TurnHalfAroundY(document) is { } animationError)
             return Fail(diagnostics, InvalidModel(file, animationError));
 
+        if (BakeArticulationMeshes(document) is { } bakeError)
+            return Fail(diagnostics, InvalidModel(file, bakeError));
+
         ModelLayout? layout = MeasureLayout(manifest, document, renames, parts, diagnostics);
         if (layout is null) return Fail(diagnostics);
 
+        if (NormalizeSteeringWheel(document, renames) is { } steeringError)
+            return Fail(diagnostics, InvalidModel(file, steeringError));
+
         foreach (Rename rename in renames) document.RenameNode(rename.Node, rename.GameName);
         MarkParts(document, manifest, renames);
+        CompleteEmissiveTextures(container.Json);
+        StripPunctualLights(container.Json);
+        StripGltfCameras(container.Json);
         return new ConversionResult(container.Write(), layout, diagnostics, MaterialPlanner.Plan(container.Json));
+    }
+
+    // O Blender exporta nós Camera com a propriedade glTF "camera"; removemos do GLB convertido para o Piglet manter
+    // só o Transform (posição/orientação exatas) sem criar uma Unity Camera ativa que sequestre a tela do jogo.
+    static void StripGltfCameras(JsonObject json)
+    {
+        json.Remove("cameras");
+        if (json["nodes"] is JsonArray nodes)
+            foreach (JsonObject node in nodes.OfType<JsonObject>()) node.Remove("camera");
+    }
+
+    // O Blender exporta os nós de Light com KHR_lights_punctual; removemos a extensão do GLB convertido para o Piglet
+    // manter só o Transform do nó (posição/rotação exatas) sem criar luzes duplicadas fora do controle do Extra.
+    static void StripPunctualLights(JsonObject json)
+    {
+        const string ext = "KHR_lights_punctual";
+        RemoveFromExtensionList(json, "extensionsUsed", ext);
+        RemoveFromExtensionList(json, "extensionsRequired", ext);
+        RemoveExtensionObject(json, ext);
+        if (json["nodes"] is JsonArray nodes)
+            foreach (JsonObject node in nodes.OfType<JsonObject>()) RemoveExtensionObject(node, ext);
+    }
+
+    static void RemoveFromExtensionList(JsonObject json, string property, string name)
+    {
+        if (json[property] is not JsonArray list) return;
+        for (int i = list.Count - 1; i >= 0; i--)
+            if (JsonRead.String(list[i]) == name) list.RemoveAt(i);
+        if (list.Count == 0) json.Remove(property);
+    }
+
+    static void RemoveExtensionObject(JsonObject obj, string name)
+    {
+        if (obj["extensions"] is not JsonObject exts) return;
+        exts.Remove(name);
+        if (exts.Count == 0) obj.Remove("extensions");
+    }
+
+    // Quando o volante tem escala não-unitária ou é filho de um nó escalado (ex.: Empty 0,2 -> volante 5,5),
+    // embutir a escala mundial na malha e promovê-lo à raiz impede distorção/shear quando o jogo o reparenta
+    // em Volante/VolanteQueGira.
+    static string? NormalizeSteeringWheel(GltfDocument document, List<Rename> renames)
+    {
+        Rename? steering = renames.FirstOrDefault(r => r.GameName == GameNodeNames.SteeringWheel);
+        if (steering is null || document.MeshOf(steering.Node) is null || document.Children(steering.Node).Count > 0)
+            return null;
+        IReadOnlyDictionary<int, Matrix4x4> world = document.WorldMatrices();
+        if (!world.TryGetValue(steering.Node, out Matrix4x4 matrix)) return null;
+        if (!Matrix4x4.Decompose(matrix, out Vector3 scale, out Quaternion rotation, out Vector3 translation)) return null;
+        if (scale.X <= 1e-6f || scale.Y <= 1e-6f || scale.Z <= 1e-6f) return null;
+
+        bool isRoot = document.SceneRoots().Contains(steering.Node);
+        bool unitScale = MathF.Abs(scale.X - 1f) < 1e-4f && MathF.Abs(scale.Y - 1f) < 1e-4f && MathF.Abs(scale.Z - 1f) < 1e-4f;
+        if (isRoot && unitScale) return null;
+
+        return document.BakeScaleAndDetach(steering.Node, translation, rotation, scale);
+    }
+
+    // Quando um material com textura na cor base é marcado como emissivo sem ligar uma segunda textura na emissão,
+    // o glTF sai com emissiveFactor > 0 e sem emissiveTexture; o Piglet preencheria _emissiveTexture com branco puro.
+    static void CompleteEmissiveTextures(JsonObject json)
+    {
+        if (json["materials"] is not JsonArray materials) return;
+        foreach (JsonObject material in materials.OfType<JsonObject>())
+        {
+            if (material["emissiveTexture"] is not null) continue;
+            if (material["emissiveFactor"] is not JsonArray factor || !factor.Any(c => (JsonRead.Float(c) ?? 0f) > 0f)) continue;
+            if (JsonRead.Get(material["pbrMetallicRoughness"], "baseColorTexture") is JsonNode baseTex)
+                material["emissiveTexture"] = JsonNode.Parse(baseTex.ToJsonString());
+        }
+    }
+
+    // O jogo zera a posição e a rotação do nó da sanfona em CriaSanfonaAgora e reconstrói os ossos pelo espaço local
+    // da malha: embutir a matriz do nó nos vértices deixa a sanfona na posição e orientação certas na origem do ônibus.
+    static string? BakeArticulationMeshes(GltfDocument document)
+    {
+        IReadOnlyDictionary<int, Matrix4x4> world = document.WorldMatrices();
+        for (int node = 0; node < document.NodeCount; node++)
+        {
+            if (!GameNodeNames.IsArticulation(document.NodeName(node)) || !world.TryGetValue(node, out Matrix4x4 matrix))
+                continue;
+            if (document.BakeWorldTransformIntoMesh(node, matrix) is { } error) return error;
+        }
+
+        return null;
     }
 
     static string? CheckFeatures(JsonObject json)
@@ -89,10 +183,19 @@ public static class ModelConverter
         if (manifest.Seats is { } seats)
             renames.AddRange(FindSeats(document, seats.Prefix, renames, manifest.Model.File, diagnostics));
 
-        // Botões e animações ficam com o nome do criador (o mod os acha por ele); só precisam existir e ser únicos.
+        // Botões, animações, telas, monitores, câmeras e luzes ficam com o nome do criador (o mod os acha por ele); só precisam existir e ser únicos.
+        IEnumerable<string> cameraNodes = manifest.Cameras is { } cam
+            ? new[] { cam.DriverHead, cam.PassengerCam, cam.LeftMirror, cam.RightMirror, cam.MiddleMirror }.OfType<string>()
+            : Enumerable.Empty<string>();
+        IEnumerable<string> monitorNodes = (manifest.Monitors ?? Array.Empty<MonitorSection>())
+            .SelectMany(m => new[] { m.ScreenNode, m.CameraNode });
         foreach (string node in (manifest.Buttons ?? Array.Empty<Interaction.ButtonSection>()).Select(b => b.Node)
                      .Concat((manifest.Animations ?? Array.Empty<Interaction.AnimationSection>()).Select(a => a.Node))
-                     .Concat((manifest.Screens ?? Array.Empty<Screens.ScreenSection>()).Select(s => s.Node)))
+                     .Concat((manifest.Screens ?? Array.Empty<Screens.ScreenSection>()).Select(s => s.Node))
+                     .Concat((manifest.Lights ?? Array.Empty<Interaction.LightSection>()).Select(l => l.Node))
+                     .Concat(cameraNodes)
+                     .Concat(monitorNodes)
+                     .Distinct(StringComparer.Ordinal))
             FindSingle(document, node, manifest.Model.File, diagnostics);
         CheckClips(manifest, document, diagnostics);
 
@@ -105,14 +208,47 @@ public static class ModelConverter
         WheelsSection w = manifest.Wheels;
         yield return (w.FrontLeft, GameNodeNames.WheelFrontLeft);
         yield return (w.FrontRight, GameNodeNames.WheelFrontRight);
-        yield return (w.RearLeft, GameNodeNames.WheelRearLeft);
-        yield return (w.RearRight, GameNodeNames.WheelRearRight);
+        if (manifest.Chassis.Type == ChassisType.Rigid8x2)
+        {
+            // 8x2: eixo 1 dianteiro, eixo 2 segundo dianteiro (_wheel_rl_), eixo 3 tração (_wheel_rl2_), eixo 4 truck (_wheel_rl3_).
+            yield return (w.Front2Left!, GameNodeNames.WheelRearLeft);
+            yield return (w.Front2Right!, GameNodeNames.WheelRearRight);
+            yield return (w.RearLeft, GameNodeNames.ExtraWheel(VehicleSide.Left, 3));
+            yield return (w.RearRight, GameNodeNames.ExtraWheel(VehicleSide.Right, 3));
+            yield return (w.Rear2Left!, GameNodeNames.ExtraWheel(VehicleSide.Left, 4));
+            yield return (w.Rear2Right!, GameNodeNames.ExtraWheel(VehicleSide.Right, 4));
+        }
+        else
+        {
+            yield return (w.RearLeft, GameNodeNames.WheelRearLeft);
+            yield return (w.RearRight, GameNodeNames.WheelRearRight);
+            if (manifest.Chassis.Type == ChassisType.Rigid6x2 && w.Rear2Left is not null && w.Rear2Right is not null)
+            {
+                yield return (w.Rear2Left, GameNodeNames.ExtraWheel(VehicleSide.Left, 3));
+                yield return (w.Rear2Right, GameNodeNames.ExtraWheel(VehicleSide.Right, 3));
+            }
+            else if (manifest.Chassis.Type == ChassisType.TwinSteer6x2 && w.Front2Left is not null && w.Front2Right is not null)
+            {
+                // 6x2 frontal: eixo 1 dianteiro, eixo 2 traseiro (tração do 6x2_nodirectional), eixo 3 segundo dianteiro (esterçante em runtime).
+                yield return (w.Front2Left, GameNodeNames.ExtraWheel(VehicleSide.Left, 3));
+                yield return (w.Front2Right, GameNodeNames.ExtraWheel(VehicleSide.Right, 3));
+            }
+        }
+
         if (manifest.SteeringWheel is { } steering) yield return (steering.Node, GameNodeNames.SteeringWheel);
         IReadOnlyList<PartSection> parts = manifest.Parts ?? Array.Empty<PartSection>();
+        int nextWheel = 3;
         for (int i = 0; i < parts.Count; i++)
         {
-            yield return (parts[i].LeftWheel, GameNodeNames.ExtraWheel(VehicleSide.Left, i + 3));
-            yield return (parts[i].RightWheel, GameNodeNames.ExtraWheel(VehicleSide.Right, i + 3));
+            yield return (parts[i].LeftWheel, GameNodeNames.ExtraWheel(VehicleSide.Left, nextWheel));
+            yield return (parts[i].RightWheel, GameNodeNames.ExtraWheel(VehicleSide.Right, nextWheel));
+            nextWheel++;
+            if (parts[i].LeftWheel2 is not null && parts[i].RightWheel2 is not null)
+            {
+                yield return (parts[i].LeftWheel2!, GameNodeNames.ExtraWheel(VehicleSide.Left, nextWheel));
+                yield return (parts[i].RightWheel2!, GameNodeNames.ExtraWheel(VehicleSide.Right, nextWheel));
+                nextWheel++;
+            }
         }
 
         foreach ((DoorSection door, int number) in NumberDoors(manifest.Doors))
@@ -167,7 +303,8 @@ public static class ModelConverter
             var nodes = new HashSet<int>();
             foreach (int root in roots) CollectSubtree(document, root, nodes);
             // As rodas da parte podem estar fora dos nós com prefixo; a caixa da frente não pode alcançá-las.
-            foreach (Rename wheel in renames.Where(r => r.SourceName == parts[i].LeftWheel || r.SourceName == parts[i].RightWheel))
+            foreach (Rename wheel in renames.Where(r => r.SourceName == parts[i].LeftWheel || r.SourceName == parts[i].RightWheel
+                || r.SourceName == parts[i].LeftWheel2 || r.SourceName == parts[i].RightWheel2))
                 CollectSubtree(document, wheel.Node, nodes);
             foreach (int node in nodes)
             {
@@ -341,16 +478,68 @@ public static class ModelConverter
 
         List<DoorLayout> doors = NumberDoors(manifest.Doors)
             .Select(d => new DoorLayout(d.Door.Side, d.Number, d.Door.Use,
-                Enumerable.Range(1, d.Door.Leaves.Count).Select(leaf => positions[GameNodeNames.DoorLeaf(d.Door.Side, d.Number, leaf)]).ToList()))
+                Enumerable.Range(1, d.Door.Leaves.Count).Select(leaf => positions[GameNodeNames.DoorLeaf(d.Door.Side, d.Number, leaf)]).ToList(),
+                d.Door.Animation, d.Door.Angle1, d.Door.Angle2, d.Door.Time1, d.Door.Time2))
             .ToList();
 
+        Vector3? driverHead = MeasureOptionalPosition(document, world, manifest.Cameras?.DriverHead);
+        Vector3? passengerCam = MeasureOptionalPosition(document, world, manifest.Cameras?.PassengerCam);
+        PoseLayout? leftMirror = MeasureOptionalPose(document, world, manifest.Cameras?.LeftMirror);
+        PoseLayout? rightMirror = MeasureOptionalPose(document, world, manifest.Cameras?.RightMirror);
+        PoseLayout? middleMirror = MeasureOptionalPose(document, world, manifest.Cameras?.MiddleMirror);
+
+        Vector3 frontLeft = positions[GameNodeNames.WheelFrontLeft];
+        Vector3 frontRight = positions[GameNodeNames.WheelFrontRight];
+        Vector3 rearLeft, rearRight;
+        Vector3? front2Left = null, front2Right = null, rear2Left = null, rear2Right = null;
+        if (manifest.Chassis.Type == ChassisType.Rigid8x2)
+        {
+            front2Left = positions[GameNodeNames.WheelRearLeft];
+            front2Right = positions[GameNodeNames.WheelRearRight];
+            rearLeft = positions[GameNodeNames.ExtraWheel(VehicleSide.Left, 3)];
+            rearRight = positions[GameNodeNames.ExtraWheel(VehicleSide.Right, 3)];
+            rear2Left = positions[GameNodeNames.ExtraWheel(VehicleSide.Left, 4)];
+            rear2Right = positions[GameNodeNames.ExtraWheel(VehicleSide.Right, 4)];
+        }
+        else
+        {
+            rearLeft = positions[GameNodeNames.WheelRearLeft];
+            rearRight = positions[GameNodeNames.WheelRearRight];
+            if (manifest.Chassis.Type == ChassisType.Rigid6x2)
+            {
+                rear2Left = positions[GameNodeNames.ExtraWheel(VehicleSide.Left, 3)];
+                rear2Right = positions[GameNodeNames.ExtraWheel(VehicleSide.Right, 3)];
+            }
+            else if (manifest.Chassis.Type == ChassisType.TwinSteer6x2)
+            {
+                front2Left = positions[GameNodeNames.ExtraWheel(VehicleSide.Left, 3)];
+                front2Right = positions[GameNodeNames.ExtraWheel(VehicleSide.Right, 3)];
+            }
+        }
+
         return new ModelLayout(
-            positions[GameNodeNames.WheelFrontLeft], positions[GameNodeNames.WheelFrontRight],
-            positions[GameNodeNames.WheelRearLeft], positions[GameNodeNames.WheelRearRight],
+            frontLeft, frontRight, rearLeft, rearRight,
             positions.TryGetValue(GameNodeNames.SteeringWheel, out Vector3 steering) ? steering : null,
             steeringRotation,
             doors, renames.Count(r => GameNodeNames.IsSeat(r.GameName)),
-            bounds!.Value.Min, bounds.Value.Max, partLayouts.Count > 0 ? partLayouts : null);
+            bounds!.Value.Min, bounds.Value.Max, partLayouts.Count > 0 ? partLayouts : null,
+            driverHead, passengerCam, leftMirror, rightMirror, middleMirror,
+            front2Left, front2Right, rear2Left, rear2Right);
+    }
+
+    static Vector3? MeasureOptionalPosition(GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world, string? nodeName) =>
+        MeasureOptionalPose(document, world, nodeName)?.Position;
+
+    static PoseLayout? MeasureOptionalPose(GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world, string? nodeName)
+    {
+        if (string.IsNullOrEmpty(nodeName)) return null;
+        for (int n = 0; n < document.NodeCount; n++)
+        {
+            if (document.NodeName(n) != nodeName || !world.TryGetValue(n, out Matrix4x4 matrix)) continue;
+            Quaternion rot = Matrix4x4.Decompose(matrix, out _, out Quaternion q, out _) ? ToGame(q) : Quaternion.Identity;
+            return new PoseLayout(ToGame(matrix.Translation), rot);
+        }
+        return null;
     }
 
     static List<PartLayout> MeasureParts(PackageManifest manifest, GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world,
@@ -358,6 +547,8 @@ public static class ModelConverter
     {
         var layouts = new List<PartLayout>();
         string file = manifest.Model.File;
+        IReadOnlyList<PartSection> partSections = manifest.Parts ?? Array.Empty<PartSection>();
+        int nextWheel = 3;
         for (int i = 0; i < parts.Count; i++)
         {
             if (!world.TryGetValue(parts[i].Joint, out Matrix4x4 joint))
@@ -374,9 +565,37 @@ public static class ModelConverter
                 continue;
             }
 
-            layouts.Add(new PartLayout(
-                positions[GameNodeNames.ExtraWheel(VehicleSide.Left, i + 3)], positions[GameNodeNames.ExtraWheel(VehicleSide.Right, i + 3)],
-                ToGame(joint.Translation), bounds.Value.Min, bounds.Value.Max));
+            Vector3 jointPos = ToGame(joint.Translation);
+            string artMarker = $"_articulation{i + 1}_";
+            (Vector3 Min, Vector3 Max)? artBounds = MeasureBounds(document, world,
+                n => document.NodeName(n).Contains(artMarker, StringComparison.OrdinalIgnoreCase));
+            // CriaBonesSanfonaRuntime.FazAPorra divide [end.Z, start.Z] (comprimento L) em 10 faixas de 0.1*L:
+            // - [start.Z - 0.1*L, start.Z]: peso 1.0 no osso 0 (frente) e 0.0 no osso 1 (traseira)
+            // - 9 faixas intermediárias (0.9/0.1 até 0.1/0.9) cobrindo (end.Z, start.Z - 0.1*L]
+            // - Somente vértices com z <= end.Z caem no último else-if e recebem peso 0.0 no osso 0 e 1.0 no osso 1!
+            // Se end.Z for ab.Min.Z, quase toda a moldura traseira tem z > end.Z, recebe 10% de peso no vagão da frente
+            // e abre um vão na curva. Avançando end.Z em 1/11 do comprimento da malha (ab.Min.Z + length / 11f),
+            // a faixa traseira [ab.Min.Z, end.Z] passa a ter largura 0.1*L (simétrica à faixa frontal) e peso 100% no osso 1.
+            Vector3? artStart = null, artEnd = null;
+            if (artBounds is { } ab && ab.Max.Z > ab.Min.Z)
+            {
+                float length = ab.Max.Z - ab.Min.Z;
+                artStart = new Vector3(jointPos.X, jointPos.Y, ab.Max.Z);
+                artEnd = new Vector3(jointPos.X, jointPos.Y, ab.Min.Z + length / 11f);
+            }
+
+            Vector3 wLeft = positions[GameNodeNames.ExtraWheel(VehicleSide.Left, nextWheel)];
+            Vector3 wRight = positions[GameNodeNames.ExtraWheel(VehicleSide.Right, nextWheel)];
+            nextWheel++;
+            Vector3? w2Left = null, w2Right = null;
+            if (i < partSections.Count && partSections[i].LeftWheel2 is not null && partSections[i].RightWheel2 is not null)
+            {
+                w2Left = positions[GameNodeNames.ExtraWheel(VehicleSide.Left, nextWheel)];
+                w2Right = positions[GameNodeNames.ExtraWheel(VehicleSide.Right, nextWheel)];
+                nextWheel++;
+            }
+
+            layouts.Add(new PartLayout(wLeft, wRight, jointPos, bounds.Value.Min, bounds.Value.Max, artStart, artEnd, w2Left, w2Right));
         }
 
         return layouts;

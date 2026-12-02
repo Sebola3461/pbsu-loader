@@ -93,7 +93,7 @@ internal sealed class BusReflection : IDisposable
         for (int i = 0; i < _busRenderers.Length; i++)
         {
             Renderer renderer = _busRenderers[i];
-            if (renderer == null) continue;
+            if (renderer == null || renderer.WasCollected) continue;
             _wasHidden[i] = renderer.forceRenderingOff;
             renderer.forceRenderingOff = true;
         }
@@ -102,7 +102,10 @@ internal sealed class BusReflection : IDisposable
     void RestoreBus()
     {
         for (int i = 0; i < _busRenderers.Length; i++)
-            if (_busRenderers[i] != null) _busRenderers[i].forceRenderingOff = _wasHidden[i];
+        {
+            Renderer renderer = _busRenderers[i];
+            if (renderer != null && !renderer.WasCollected) renderer.forceRenderingOff = _wasHidden[i];
+        }
     }
 
     public void Dispose()

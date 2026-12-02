@@ -61,11 +61,14 @@ public static class ShellGenerator
 
     /// <summary>
     /// Gera a casca do pacote que está na pasta <paramref name="packageFolderName"/> de <c>buses</c>; com
-    /// <paramref name="materials"/>, grava também o plano de materiais que o mod aplica no jogo.
+    /// <paramref name="materials"/>, grava também o plano de materiais que o mod aplica no jogo. Quando o pacote usa
+    /// som clássico com arquivo próprio (<paramref name="classicSoundText"/>), grava o arquivo em <c>_gerado/</c> e
+    /// aponta <c>sounds1</c> para ele.
     /// </summary>
     public static ShellFiles Generate(PackageManifest manifest, ModelLayout layout, string packageFolderName,
-        IReadOnlyList<MaterialPlan>? materials = null)
+        IReadOnlyList<MaterialPlan>? materials = null, string? classicSoundText = null, string? skinsFolder = null)
     {
+        bool useClassicFile = manifest.Sound?.Mode == SoundMode.Classic && classicSoundText is not null;
         var files = new Dictionary<string, string>
         {
             ["modelo.txt"] = ModelText(manifest, layout),
@@ -73,13 +76,14 @@ public static class ShellGenerator
             ["motor.txt"] = EngineText(layout, EngineDefaults.Automatic),
             ["motor_manual.txt"] = EngineText(layout, EngineDefaults.Manual),
         };
+        if (useClassicFile) files[ClassicSoundRewriter.GeneratedFileName] = classicSoundText!;
         foreach (DoorLayout door in layout.Doors) files[DoorFileName(door)] = DoorText(door, GroundY(manifest, layout));
         if (materials is not null) files[ExtraShaders.PlanFile] = JsonSerializer.Serialize(materials);
 
-        return new ShellFiles(manifest.Id + IniSuffix, IniText(manifest, layout, packageFolderName), files);
+        return new ShellFiles(manifest.Id + IniSuffix, IniText(manifest, layout, packageFolderName, useClassicFile, skinsFolder), files);
     }
 
-    static string IniText(PackageManifest manifest, ModelLayout layout, string packageFolderName)
+    static string IniText(PackageManifest manifest, ModelLayout layout, string packageFolderName, bool useClassicFile, string? skinsFolder)
     {
         var ini = new IniWriter()
             .Section("mod").Key("name", manifest.Name).Key("busModVersion", "2")
@@ -87,6 +91,8 @@ public static class ShellGenerator
             .Key("baseDir", packageFolderName + "/" + GeneratedFolder)
             .Key("engine1auto", "motor.txt").Key("engine1manual", "motor_manual.txt")
             .Key("wheels1", "rodas.txt").Key("models1", "modelo.txt");
+        if (useClassicFile) ini.Key("sounds1", ClassicSoundRewriter.GeneratedFileName);
+        if (!string.IsNullOrWhiteSpace(skinsFolder)) ini.Key("skins", "../" + skinsFolder.Replace('\\', '/').Trim('/'));
 
         ini.Section("doors");
         foreach (DoorLayout door in layout.Doors) ini.Key(DoorSectionName(door), DoorFileName(door));
@@ -105,24 +111,47 @@ public static class ShellGenerator
         for (int i = 0; i < parts.Count; i++)
         {
             PartLayout part = parts[i];
-            float axleZ = (part.WheelLeft.Z + part.WheelRight.Z) / 2;
+            float axleZ = part.Wheel2Left is Vector3 w2l && part.Wheel2Right is Vector3 w2r
+                ? (part.WheelLeft.Z + part.WheelRight.Z + w2l.Z + w2r.Z) / 4
+                : (part.WheelLeft.Z + part.WheelRight.Z) / 2;
             float share = manifest.Chassis.Traction == Traction.Pusher ? PusherTrailerAxleShare : PartAxleShare;
             ini.Section($"posCenterOfMass{i + 2}").Position(new Vector3(0, centerOfMassY, part.Joint.Z + (axleZ - part.Joint.Z) * share));
             CollisionBox(ini, i + 2, boxes[i + 1]);
+            Vector3 artStart = part.ArticulationStart ?? (part.Joint + new Vector3(0, 0, ArticulationHalfLengthM));
+            Vector3 artEnd = part.ArticulationEnd ?? (part.Joint - new Vector3(0, 0, ArticulationHalfLengthM));
             ini.Section($"posJoint{i + 1}").Position(part.Joint)
-                .Section($"articulation{i + 1}_start").Position(part.Joint + new Vector3(0, 0, ArticulationHalfLengthM))
-                .Section($"articulation{i + 1}_end").Position(part.Joint - new Vector3(0, 0, ArticulationHalfLengthM));
+                .Section($"articulation{i + 1}_start").Position(artStart)
+                .Section($"articulation{i + 1}_end").Position(artEnd);
         }
 
-        if (layout.SteeringWheel is Vector3 steering)
+        if (layout.DriverHead is Vector3 driverHead)
+            ini.Section("posDriverHead").Position(driverHead);
+        else if (layout.SteeringWheel is Vector3 steering)
             ini.Section("posDriverHead").Position(steering + new Vector3(0, 0.4f, -0.4f));
+
+        if (layout.PassengerCam is Vector3 passengerCam)
+            ini.Section("posPassengerCam1").Position(passengerCam);
+        WriteMirror(ini, "leftMirror", layout.LeftMirror);
+        WriteMirror(ini, "rightMirror", layout.RightMirror);
+        WriteMirror(ini, "middleMirror", layout.MiddleMirror);
         return ini.ToString();
     }
 
-    /// <summary>Template do jogo para o chassi: o número de partes e qual delas tem o motor.</summary>
+    static void WriteMirror(IniWriter ini, string section, PoseLayout? mirror)
+    {
+        if (mirror is not { } m) return;
+        Vector3 euler = UnityEuler.FromQuaternion(m.Rotation);
+        ini.Section(section).Position(m.Position).Key("rotX", euler.X).Key("rotY", euler.Y).Key("rotZ", euler.Z);
+    }
+
+    /// <summary>Template do jogo para o chassi: eixos, partes e tração.</summary>
     internal static string Template(ChassisSection chassis) => chassis.Type switch
     {
+        ChassisType.Rigid6x2 => chassis.DirectionalRear ? "6x2" : "6x2_nodirectional",
+        ChassisType.TwinSteer6x2 => "6x2_nodirectional",
+        ChassisType.Rigid8x2 => chassis.DirectionalRear ? "8x2" : "8x2_nodirectional",
         ChassisType.Articulated => chassis.Traction == Traction.Puller ? "articulated_puller" : "articulated_pusher",
+        ChassisType.SuperArticulated => "articulated_pusher_double",
         ChassisType.BiArticulated => "biarticulated",
         _ => "4x2",
     };
@@ -189,13 +218,47 @@ public static class ShellGenerator
         var text = new IniWriter();
         Wheel(text, "leftwheel1", layout.WheelFrontLeft, manifest, -WheelCenterOffsetM);
         Wheel(text, "rightwheel1", layout.WheelFrontRight, manifest, WheelCenterOffsetM);
-        Wheel(text, "leftwheel2", layout.WheelRearLeft, manifest, -WheelCenterOffsetM);
-        Wheel(text, "rightwheel2", layout.WheelRearRight, manifest, WheelCenterOffsetM);
-        IReadOnlyList<PartLayout> parts = layout.Parts ?? Array.Empty<PartLayout>();
-        for (int i = 0; i < parts.Count; i++)
+        if (manifest.Chassis.Type == ChassisType.Rigid8x2 && layout.WheelFront2Left is Vector3 f2l && layout.WheelFront2Right is Vector3 f2r)
         {
-            Wheel(text, $"leftwheel{i + 3}", parts[i].WheelLeft, manifest, -WheelCenterOffsetM);
-            Wheel(text, $"rightwheel{i + 3}", parts[i].WheelRight, manifest, WheelCenterOffsetM);
+            Wheel(text, "leftwheel2", f2l, manifest, -WheelCenterOffsetM);
+            Wheel(text, "rightwheel2", f2r, manifest, WheelCenterOffsetM);
+            Wheel(text, "leftwheel3", layout.WheelRearLeft, manifest, -WheelCenterOffsetM);
+            Wheel(text, "rightwheel3", layout.WheelRearRight, manifest, WheelCenterOffsetM);
+            if (layout.WheelRear2Left is Vector3 r2l && layout.WheelRear2Right is Vector3 r2r)
+            {
+                Wheel(text, "leftwheel4", r2l, manifest, -WheelCenterOffsetM);
+                Wheel(text, "rightwheel4", r2r, manifest, WheelCenterOffsetM);
+            }
+        }
+        else
+        {
+            Wheel(text, "leftwheel2", layout.WheelRearLeft, manifest, -WheelCenterOffsetM);
+            Wheel(text, "rightwheel2", layout.WheelRearRight, manifest, WheelCenterOffsetM);
+            if (manifest.Chassis.Type == ChassisType.Rigid6x2 && layout.WheelRear2Left is Vector3 r2l && layout.WheelRear2Right is Vector3 r2r)
+            {
+                Wheel(text, "leftwheel3", r2l, manifest, -WheelCenterOffsetM);
+                Wheel(text, "rightwheel3", r2r, manifest, WheelCenterOffsetM);
+            }
+            else if (manifest.Chassis.Type == ChassisType.TwinSteer6x2 && layout.WheelFront2Left is Vector3 tf2l && layout.WheelFront2Right is Vector3 tf2r)
+            {
+                Wheel(text, "leftwheel3", tf2l, manifest, -WheelCenterOffsetM);
+                Wheel(text, "rightwheel3", tf2r, manifest, WheelCenterOffsetM);
+            }
+
+            IReadOnlyList<PartLayout> parts = layout.Parts ?? Array.Empty<PartLayout>();
+            int nextWheel = 3;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                Wheel(text, $"leftwheel{nextWheel}", parts[i].WheelLeft, manifest, -WheelCenterOffsetM);
+                Wheel(text, $"rightwheel{nextWheel}", parts[i].WheelRight, manifest, WheelCenterOffsetM);
+                nextWheel++;
+                if (parts[i].Wheel2Left is Vector3 p2l && parts[i].Wheel2Right is Vector3 p2r)
+                {
+                    Wheel(text, $"leftwheel{nextWheel}", p2l, manifest, -WheelCenterOffsetM);
+                    Wheel(text, $"rightwheel{nextWheel}", p2r, manifest, WheelCenterOffsetM);
+                    nextWheel++;
+                }
+            }
         }
 
         return text.ToString();
@@ -218,12 +281,14 @@ public static class ShellGenerator
     static string DoorText(DoorLayout door, float ground)
     {
         Vector3 floor = new(door.Leaves.Average(l => l.X), ground + 0.26f, door.Leaves.Average(l => l.Z));
+        double rotate1 = door.Animation == DoorAnimation.Rotate ? door.Angle1 : 0;
+        double rotate2 = door.Animation == DoorAnimation.Rotate ? door.Angle2 : 0;
         var text = new IniWriter().Section(DoorSectionName(door)).Position(floor)
             .Key("isEntrance", door.Use is DoorUse.Entrance or DoorUse.Both ? "1" : "0")
             .Key("isExit", door.Use is DoorUse.Exit or DoorUse.Both ? "1" : "0")
             .Key("getPathsFromModel", "1").Key("maxPathsToCheck", "30")
-            .Key("anim_type", "1").Key("anim_rotate_1", "-90").Key("anim_rotate_2", "90")
-            .Key("anim_time_1", "1.5").Key("anim_time_2", "0.8");
+            .Key("anim_type", "1").Key("anim_rotate_1", rotate1).Key("anim_rotate_2", rotate2)
+            .Key("anim_time_1", door.Time1).Key("anim_time_2", door.Time2);
         for (int leaf = 0; leaf < door.Leaves.Count; leaf++)
             text.Section($"anim1_door{leaf + 1}").Position(door.Leaves[leaf]);
         return text.ToString();

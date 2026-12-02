@@ -11,8 +11,11 @@ using PBSLoaderCommonExtra.Physics;
 using PBSLoaderCommonExtra.Rendering;
 using PBSLoaderCommonExtra.State;
 using PBSLoaderCommonUtils;
+using PBSLoaderCommonUtils.Entrada;
 using PBSLoaderCommonUtils.Interface;
 using PBSLoaderCommonUtils.Partida;
+using PBSLoaderCommonUtils.Veiculos;
+using UnityEngine;
 
 [assembly: MelonInfo(typeof(PBSLoaderCommonExtra.PBSLoaderCommonExtraMod), "PBSLoaderCommonExtra", "0.1.0", "nzrn")]
 [assembly: MelonGame(null, "Proton Bus Simulator")]
@@ -32,6 +35,8 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
 
     bool _enabled;
     bool _built;
+    (DateTime WriteUtc, long Length) _loadedSourceGlbStamp;
+    string? _loadedIniContent;
     ExtraBusRenderer? _busRenderer;
     ExtraBusState? _busState;
     ExtraPowertrain? _powertrain;
@@ -48,15 +53,17 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
     {
         _enabled = Sdk.Requer("2.2", ModName);
         if (!_enabled) return;
-        _busRenderer = new ExtraBusRenderer(new ShaderLibrary(LoggerInstance), LoggerInstance);
+        var shaders = new ShaderLibrary(LoggerInstance);
+        _busRenderer = new ExtraBusRenderer(shaders, LoggerInstance);
         _busState = new ExtraBusState(ModName, LoggerInstance);
         _powertrain = new ExtraPowertrain(LoggerInstance);
         _suspension = new ExtraSuspension(ModName, LoggerInstance, _powertrain);
         _systemsState = new ExtraSystemsState(_busState, _powertrain);
-        _interaction = new Interaction.ExtraInteraction(LoggerInstance, _busState);
+        _interaction = new Interaction.ExtraInteraction(LoggerInstance, _busState, shaders);
         _powertrain.StartLock = _interaction.StartLockReason;
         _screens = new Screens.ExtraScreens(LoggerInstance, _busState);
         _interaction.ButtonEvent += _screens.OnButtonEvent;
+        Sdk.VeiculoTrocou += OnVehicleChangedMod;
         Sdk.VeiculoTrocou += _busRenderer.OnVehicleChanged;
         Sdk.VeiculoTrocou += _busState.OnVehicleChanged;
         Sdk.VeiculoTrocou += _powertrain.OnVehicleChanged;
@@ -77,6 +84,140 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         Sdk.QuadroTardio += _audio.Tick;
         Ganchos.DepoisDoSomDoMotor += _audio.OnGameEngineSound;
 #endif
+        Atalhos.Registrar(ModName, "Recarregar", "Recarregar pacote Extra", "Ctrl+Alt+R", ReloadCurrentBus,
+            "Recarrega modelo.glb, pacote.toml, fisica.toml, som.toml, skins e telas Lua sem fechar o jogo");
+    }
+
+    void OnVehicleChangedMod()
+    {
+        _loadedSourceGlbStamp = default;
+        _loadedIniContent = null;
+        if (!Veiculo.Existe || string.IsNullOrEmpty(Veiculo.Pasta)) return;
+        string? packageDir = Path.GetDirectoryName(Veiculo.Pasta.TrimEnd('/', '\\'));
+        if (string.IsNullOrEmpty(packageDir) || !File.Exists(Path.Combine(packageDir, "pacote.toml"))) return;
+        _loadedSourceGlbStamp = ReadSourceModelStamp(packageDir);
+        _loadedIniContent = ReadGeneratedIni(packageDir);
+    }
+
+    void ReloadCurrentBus()
+    {
+        if (_busState?.BusId is not { } id || string.IsNullOrEmpty(Veiculo.Pasta))
+        {
+            Avisos.Notificar(ModName, "reload", Gravidade.Aviso, "Fase Extra: hot-reload", "Nenhum ônibus Extra em uso no momento");
+            return;
+        }
+
+        string? packageDir = Path.GetDirectoryName(Veiculo.Pasta.TrimEnd('/', '\\'));
+        if (string.IsNullOrEmpty(packageDir)) return;
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        (DateTime WriteUtc, long Length) currentGlbStamp = ReadSourceModelStamp(packageDir);
+        bool sourceGlbChanged = currentGlbStamp != _loadedSourceGlbStamp;
+
+        PackageBuildResult build;
+        try
+        {
+            build = PackageBuilder.Build(packageDir);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            LoggerInstance.Error($"{id}: erro ao reconstruir pacote no hot-reload: {e.Message}");
+            Avisos.Notificar(ModName, "reload", Gravidade.Falha, "Fase Extra: erro ao recarregar", e.Message);
+            return;
+        }
+
+        if (build.Status == BuildStatus.Failed)
+        {
+            string firstError = build.Diagnostics.FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error)?.Message
+                ?? "Pacote inválido; veja o log.";
+            foreach (PackageDiagnostic d in build.Diagnostics)
+            {
+                if (d.Severity == DiagnosticSeverity.Error) LoggerInstance.Error($"{id}: {d}");
+                else LoggerInstance.Warning($"{id}: {d}");
+            }
+            Avisos.Notificar(ModName, "reload", Gravidade.Falha, "Fase Extra: erro no pacote", firstError);
+            return;
+        }
+
+        string? currentIni = ReadGeneratedIni(packageDir);
+        bool iniChanged = !string.Equals(currentIni, _loadedIniContent, StringComparison.Ordinal);
+
+        if (sourceGlbChanged || iniChanged)
+        {
+            var loader = UnityEngine.Object.FindObjectOfType<Il2Cpp.CarregaBusNoInicio>();
+            if (loader != null)
+            {
+                if (loader.tahRecarregando)
+                {
+                    Avisos.Notificar(ModName, "reload", Gravidade.Aviso, "Fase Extra: aguarde", "O modelo já está sendo recarregado...");
+                    return;
+                }
+
+                _busState.Save();
+                Salvos.GravarAgora();
+                _loadedSourceGlbStamp = currentGlbStamp;
+                _loadedIniContent = currentIni;
+                clock.Stop();
+                LoggerInstance.Msg($"{id}: modelo/casca reconstruído em {clock.ElapsedMilliseconds} ms; recarregando ônibus na cena");
+                Avisos.Notificar(ModName, "reload", Gravidade.Info, "Fase Extra: recarregando modelo 3D",
+                    $"{id} reconstruído em {clock.ElapsedMilliseconds} ms; recarregando ônibus...");
+                loader.RecarregaBusaoAtualAgora(true);
+                return;
+            }
+
+            LoggerInstance.Warning($"{id}: CarregaBusNoInicio não encontrado; aplicando apenas hot-reload de configuração");
+        }
+
+        if (!_busState.Reload(out string? error))
+        {
+            Avisos.Notificar(ModName, "reload", Gravidade.Falha, "Fase Extra: erro ao recarregar", error ?? "Veja o log");
+            return;
+        }
+
+        _interaction?.OnVehicleChanged();
+        _screens?.Reload();
+        _powertrain?.OnVehicleChanged();
+        _suspension?.OnVehicleChanged();
+#if FMOD
+        _audio?.OnVehicleChanged();
+#endif
+        _busRenderer?.ReloadSkin();
+        clock.Stop();
+        LoggerInstance.Msg($"{id}: hot-reload concluído em {clock.ElapsedMilliseconds} ms");
+        Avisos.Notificar(ModName, "reload", Gravidade.Info, "Fase Extra: pacote recarregado",
+            $"{id} atualizado em {clock.ElapsedMilliseconds} ms (TOML, física, telas, som e skin)");
+    }
+
+    static (DateTime WriteUtc, long Length) ReadSourceModelStamp(string packageDir)
+    {
+        try
+        {
+            var read = Core.Manifest.PackageManifestReader.Read(packageDir);
+            string file = read.Manifest?.Model.File ?? "modelo.glb";
+            var info = new FileInfo(Path.Combine(packageDir, file));
+            return info.Exists ? (info.LastWriteTimeUtc, info.Length) : default;
+        }
+        catch
+        {
+            return default;
+        }
+    }
+
+    static string? ReadGeneratedIni(string packageDir)
+    {
+        try
+        {
+            var read = Core.Manifest.PackageManifestReader.Read(packageDir);
+            string? id = read.Manifest?.Id;
+            string? busesDir = Path.GetDirectoryName(packageDir);
+            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(busesDir)) return null;
+            string iniPath = Path.Combine(busesDir, id + ShellGenerator.IniSuffix);
+            return File.Exists(iniPath) ? File.ReadAllText(iniPath) : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <inheritdoc />

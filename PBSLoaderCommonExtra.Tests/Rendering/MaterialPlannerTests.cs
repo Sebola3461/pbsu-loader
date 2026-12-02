@@ -152,4 +152,21 @@ public sealed class MaterialPlannerTests : IDisposable
 
         Assert.Equal(ExtraShaders.Glass, Assert.Single(result.Materials!).Shader);
     }
+
+    [Fact]
+    public void ConversionCopiesBaseColorTextureToEmissiveWhenEmissiveTextureIsMissing()
+    {
+        File.WriteAllText(Path.Combine(_folder, "pacote.toml"), PackageFolder.ValidManifest);
+        File.WriteAllBytes(Path.Combine(_folder, "modelo.glb"), new byte[] { 1 });
+        var manifest = Core.Manifest.PackageManifestReader.Read(_folder).Manifest!;
+        TestGlb glb = SampleBus.Glb();
+        glb.Json["materials"] = JsonNode.Parse("[{\"name\":\"luz\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":3}},\"emissiveFactor\":[1,1,1]}]");
+
+        ConversionResult result = ModelConverter.Convert(manifest, glb.Build());
+        var converted = Core.Gltf.GlbContainer.Read(result.Glb!, "modelo.glb", new System.Collections.Generic.List<Core.Diagnostics.PackageDiagnostic>());
+        JsonNode? emissiveTex = converted!.Json["materials"]![0]!["emissiveTexture"];
+
+        Assert.NotNull(emissiveTex);
+        Assert.Equal(3, emissiveTex!["index"]!.GetValue<int>());
+    }
 }

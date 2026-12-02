@@ -208,7 +208,11 @@ public sealed class GltfDocument
     }
 
     /// <summary>Grava floats no fim do buffer, cria um acessor para eles e devolve o índice.</summary>
-    public int AppendFloatAccessor(float[] values, string type, int count)
+    public int AppendFloatAccessor(float[] values, string type, int count) =>
+        AppendFloatAccessor(values, type, count, min: null, max: null);
+
+    /// <summary>Grava floats no fim do buffer, cria um acessor com <c>min</c>/<c>max</c> opcionais e devolve o índice.</summary>
+    public int AppendFloatAccessor(float[] values, string type, int count, Vector3? min, Vector3? max)
     {
         byte[] bytes = new byte[values.Length * 4];
         for (int i = 0; i < values.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * 4), values[i]);
@@ -217,11 +221,126 @@ public sealed class GltfDocument
         JsonArray views = ArrayProperty("bufferViews");
         views.Add(new JsonObject { ["buffer"] = 0, ["byteOffset"] = offset, ["byteLength"] = bytes.Length });
         JsonArray accessors = ArrayProperty("accessors");
-        accessors.Add(new JsonObject
+        var accessor = new JsonObject
         {
             ["bufferView"] = views.Count - 1, ["componentType"] = FloatComponent, ["count"] = count, ["type"] = type,
-        });
+        };
+        if (min is Vector3 a) accessor["min"] = new JsonArray(a.X, a.Y, a.Z);
+        if (max is Vector3 b) accessor["max"] = new JsonArray(b.X, b.Y, b.Z);
+        accessors.Add(accessor);
         return accessors.Count - 1;
+    }
+
+    /// <summary>
+    /// Aplica <paramref name="world"/> aos vértices e normais da malha do nó <paramref name="index"/> (em cópia própria
+    /// da malha) e zera a transformação local dele. Necessário para nós de sanfona (<c>_articulationN_</c>), cuja
+    /// transformação o jogo zera ao montar os ossos em runtime (<c>CarregaModBusV1.CriaSanfonaAgora</c>).
+    /// </summary>
+    public string? BakeWorldTransformIntoMesh(int index, Matrix4x4 world)
+    {
+        if (TransformMesh(index, world) is { } error) return error;
+        JsonObject node = Node(index);
+        node.Remove("matrix");
+        node.Remove("translation");
+        node.Remove("rotation");
+        node.Remove("scale");
+        return null;
+    }
+
+    /// <summary>
+    /// Embute <paramref name="worldScale"/> na malha do nó <paramref name="index"/> e o promove à raiz da cena com
+    /// <paramref name="worldPos"/>, <paramref name="worldRot"/> e escala unitária, removendo dependência de pais
+    /// escalados (como um Empty de 0,2 sobre um volante de 5,5) antes do jogo reparentá-lo em <c>VolanteQueGira</c>.
+    /// </summary>
+    public string? BakeScaleAndDetach(int index, Vector3 worldPos, Quaternion worldRot, Vector3 worldScale)
+    {
+        if (TransformMesh(index, Matrix4x4.CreateScale(worldScale)) is { } error) return error;
+        DetachToSceneRoot(index);
+        JsonObject node = Node(index);
+        node.Remove("matrix");
+        node.Remove("scale");
+        node["translation"] = new JsonArray(worldPos.X, worldPos.Y, worldPos.Z);
+        node["rotation"] = new JsonArray(worldRot.X, worldRot.Y, worldRot.Z, worldRot.W);
+        return null;
+    }
+
+    void DetachToSceneRoot(int index)
+    {
+        for (int i = 0; i < _nodes.Count; i++)
+        {
+            if (Node(i)["children"] is not JsonArray children) continue;
+            for (int c = children.Count - 1; c >= 0; c--)
+                if (JsonRead.Int(children[c]) == index) children.RemoveAt(c);
+        }
+
+        int scene = JsonRead.Int(_glb.Json["scene"]) ?? 0;
+        if (JsonRead.At(_glb.Json["scenes"], scene) is not JsonObject sceneObject) return;
+        if (sceneObject["nodes"] is not JsonArray roots)
+        {
+            roots = new JsonArray();
+            sceneObject["nodes"] = roots;
+        }
+
+        if (!roots.Any(r => JsonRead.Int(r) == index)) roots.Add(index);
+    }
+
+    string? TransformMesh(int index, Matrix4x4 transform)
+    {
+        if (MeshOf(index) is not int meshIndex) return null;
+        JsonArray meshes = ArrayProperty("meshes");
+        if (JsonRead.At(meshes, meshIndex) is not JsonObject sourceMesh || sourceMesh["primitives"] is not JsonArray sourcePrimitives)
+            return null;
+
+        Matrix4x4.Invert(transform, out Matrix4x4 invTransform);
+        Matrix4x4 normalMatrix = Matrix4x4.Transpose(invTransform);
+        var clonedPrimitives = new JsonArray();
+        foreach (JsonNode? item in sourcePrimitives)
+        {
+            if (item is not JsonObject primitive || primitive["attributes"] is not JsonObject attributes)
+            {
+                clonedPrimitives.Add(item is null ? null : JsonNode.Parse(item.ToJsonString()));
+                continue;
+            }
+
+            if (JsonRead.Int(attributes["POSITION"]) is not int posIndex || ReadFloatAccessor(posIndex, 3) is not { } positions)
+                return $"a malha de \"{NodeName(index)}\" não tem POSITION em float.";
+
+            Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+            for (int i = 0; i < positions.Length; i += 3)
+            {
+                Vector3 v = Vector3.Transform(new Vector3(positions[i], positions[i + 1], positions[i + 2]), transform);
+                (positions[i], positions[i + 1], positions[i + 2]) = (v.X, v.Y, v.Z);
+                min = Vector3.Min(min, v);
+                max = Vector3.Max(max, v);
+            }
+
+            var clonedPrimitive = (JsonObject)JsonNode.Parse(primitive.ToJsonString())!;
+            var clonedAttributes = (JsonObject)clonedPrimitive["attributes"]!;
+            clonedAttributes["POSITION"] = AppendFloatAccessor(positions, "VEC3", positions.Length / 3, min, max);
+
+            if (JsonRead.Int(attributes["NORMAL"]) is int normIndex)
+            {
+                if (ReadFloatAccessor(normIndex, 3) is not { } normals)
+                    return $"a malha de \"{NodeName(index)}\" não tem NORMAL em float.";
+                for (int i = 0; i < normals.Length; i += 3)
+                {
+                    Vector3 n = Vector3.TransformNormal(new Vector3(normals[i], normals[i + 1], normals[i + 2]), normalMatrix);
+                    float len = n.Length();
+                    if (len > 1e-6f) n /= len;
+                    (normals[i], normals[i + 1], normals[i + 2]) = (n.X, n.Y, n.Z);
+                }
+
+                clonedAttributes["NORMAL"] = AppendFloatAccessor(normals, "VEC3", normals.Length / 3);
+            }
+
+            clonedPrimitives.Add(clonedPrimitive);
+        }
+
+        var clonedMesh = (JsonObject)JsonNode.Parse(sourceMesh.ToJsonString())!;
+        clonedMesh["primitives"] = clonedPrimitives;
+        meshes.Add(clonedMesh);
+        Node(index)["mesh"] = meshes.Count - 1;
+        return null;
     }
 
     JsonObject Node(int index) => (JsonObject)_nodes[index]!;

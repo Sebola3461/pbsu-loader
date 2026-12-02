@@ -71,11 +71,21 @@ class EXTRA_PT_pacote(bpy.types.Panel):
             layout.prop(extra, campo)
         if extra.chassi == "articulado":
             layout.prop(extra, "tracao")
+        elif extra.chassi in ("trucado", "trucado_duplo"):
+            layout.prop(extra, "chassi_direcional")
+        if extra.chassi in ("articulado", "superarticulado", "biarticulado"):
+            for indice, parte in enumerate(extra.partes, start=1):
+                layout.prop(parte, "massa_kg", text=f"Massa da parte {indice} (kg)")
         layout.prop(extra, "raio_m")
         layout.prop(extra, "pasta")
-        layout.prop(extra, "pasta_som")
-        if extra.pasta_som:
-            layout.prop(extra, "som_guids")
+        layout.prop(extra, "pasta_skins")
+        layout.prop(extra, "som_modo")
+        if extra.som_modo == "fmod":
+            layout.prop(extra, "pasta_som")
+            if extra.pasta_som:
+                layout.prop(extra, "som_guids")
+        else:
+            layout.prop(extra, "som_classico_arquivo")
         linha = layout.row()
         linha.operator("extra_onibus.verificar", icon="CHECKMARK")
         linha.operator("extra_onibus.exportar", icon="EXPORT")
@@ -90,12 +100,23 @@ class EXTRA_PT_objeto(bpy.types.Panel):
     CAMPOS = {
         "RODA": ("roda_posicao", "parte"),
         "VOLANTE": ("voltas",),
-        "PORTA": ("porta_lado", "porta_numero", "porta_folha", "porta_uso"),
+        "PORTA": ("porta_lado", "porta_numero", "porta_folha", "porta_uso", "porta_animacao", "porta_angulo", "porta_deslocamento", "porta_tempo"),
         "JUNTA": ("parte",),
-        "BOTAO": ("botao_nome", "botao_tipo", "botao_estado", "botao_acao", "botao_requer", "botao_bloqueado", "botao_evento",
-                  "botao_curso_mm", "botao_curso_eixo"),
-        "ANIMAR": ("anim_tipo", "anim_valor", "anim_eixo", "anim_de", "anim_para", "anim_suavizar"),
+        "SANFONA": ("parte", "sanfona_miolo"),
+        "BOTAO": ("botao_nome", "botao_tipo", "botao_estado", "botao_acao", "botao_requer_predef", "botao_requer", "botao_bloqueado", "botao_evento",
+                  "botao_posicoes", "botao_curso_mm", "botao_curso_eixo", "botao_giro_graus", "botao_giro_eixo"),
+        "ANIMAR": ("anim_tipo", "anim_valor_predef", "anim_valor", "anim_eixo", "anim_de", "anim_para", "anim_suavizar"),
         "TELA": ("tela_largura", "tela_altura", "tela_script", "tela_hz"),
+        "MONITOR": ("monitor_camera", "monitor_quando_predef", "monitor_quando", "monitor_largura", "monitor_altura", "monitor_fov", "monitor_hz", "monitor_espelhar"),
+        "LUZ": ("luz_quando_predef", "luz_quando", "luz_intensidade", "luz_alcance_m", "luz_atmosfera", "luz_tipo", "luz_cor", "luz_angulo", "luz_direcao"),
+        "CAMERA": ("camera_funcao",),
+    }
+
+    CAMPOS_EXPRESSAO = {
+        "botao_requer": "botao_requer_predef",
+        "anim_valor": "anim_valor_predef",
+        "monitor_quando": "monitor_quando_predef",
+        "luz_quando": "luz_quando_predef",
     }
 
     @classmethod
@@ -103,16 +124,46 @@ class EXTRA_PT_objeto(bpy.types.Panel):
         return context.object is not None
 
     def draw(self, context):
-        dados = context.object.extra_onibus
+        from .propriedades import CUSTOM_ID
+        objeto = context.object
+        dados = objeto.extra_onibus
         layout = self.layout
         layout.prop(dados, "papel")
-        if dados.papel == "TELA":
-            layout.operator("extra_onibus.previa_tela", icon="IMAGE_DATA")
+        if dados.papel in ("TELA", "MONITOR"):
+            linha = layout.row(align=True)
+            linha.operator("extra_onibus.ajustar_uv_tela", icon="UV")
+            linha.operator("extra_onibus.previa_tela", icon="IMAGE_DATA")
+        if dados.papel == "LUZ" and objeto.type == "LIGHT":
+            layout.label(text="Tipo, cor e cone vêm da própria Light do Blender", icon="LIGHT")
         for campo in self.CAMPOS.get(dados.papel, ()):
+            predef = self.CAMPOS_EXPRESSAO.get(campo)
+            if predef is not None and getattr(dados, predef) != CUSTOM_ID:
+                continue
+            if campo == "botao_bloqueado" and not dados.botao_requer.strip():
+                continue
             if campo == "parte" and dados.papel == "RODA" and not dados.roda_posicao.startswith("parte"):
                 continue
+            if dados.papel == "PORTA":
+                if campo == "porta_angulo" and dados.porta_animacao != "girar":
+                    continue
+                if campo == "porta_deslocamento" and dados.porta_animacao != "deslizante":
+                    continue
+                if campo == "porta_tempo" and dados.porta_animacao == "clipe":
+                    continue
+            if dados.papel == "BOTAO":
+                if campo == "botao_posicoes" and dados.botao_tipo != "giratorio":
+                    continue
+                if campo == "botao_giro_graus":
+                    rotulo = "Gira por posição (°)" if dados.botao_tipo == "giratorio" else "Gira / Switch (°)"
+                    layout.prop(dados, campo, text=rotulo)
+                    continue
             if dados.papel == "ANIMAR" and dados.anim_tipo == "mostrar" and campo in ("anim_eixo", "anim_de", "anim_para", "anim_suavizar"):
                 continue
+            if dados.papel == "LUZ":
+                if objeto.type == "LIGHT" and campo in ("luz_tipo", "luz_cor", "luz_angulo", "luz_direcao"):
+                    continue
+                if objeto.type != "LIGHT" and dados.luz_tipo == "ponto" and campo in ("luz_angulo", "luz_direcao"):
+                    continue
             layout.prop(dados, campo)
 
 
@@ -129,11 +180,13 @@ class EXTRA_PT_estado(bpy.types.Panel):
         layout.label(text="Estados e parâmetros")
         _lista(layout, cena, "valores", "EXTRA_UL_valores", "valores", "valor_ativo",
                lambda v: ("tipo", "salvar", "inicial_ligado") if v.tipo == "estado" else ("tipo", "unidade", "inicial", "salvar"))
-        if cena.extra_onibus.chassi != "rigido":
+        if cena.extra_onibus.chassi in ("articulado", "superarticulado", "biarticulado"):
             layout.label(text="Partes do articulado (depois da frente)")
             _lista(layout, cena, "partes", "EXTRA_UL_partes", "partes", "parte_ativa", lambda p: ("colecao", "massa_kg"))
+        from .propriedades import CUSTOM_ID
         layout.label(text="Clipes do Blender")
-        _lista(layout, cena, "clipes", "EXTRA_UL_clipes", "clipes", "clipe_ativo", lambda c: ("acao", "quando", "velocidade"))
+        _lista(layout, cena, "clipes", "EXTRA_UL_clipes", "clipes", "clipe_ativo",
+               lambda c: ("acao", "quando_predef", "quando", "velocidade") if c.quando_predef == CUSTOM_ID else ("acao", "quando_predef", "velocidade"))
         layout.operator("extra_onibus.clipes_da_selecao", icon="ADD")
 
 
@@ -181,7 +234,7 @@ class EXTRA_PT_fisica(bpy.types.Panel):
                   ("Suspensão", ("suspensao",) + {"mola": ("mola_rigidez_kn_m", "mola_amortecedor_kns_m"),
                                                   "ar": ("ar_frequencia_hz", "ar_amortecimento", "ar_nivelamento_mm_s", "ajoelhar_mm",
                                                          "ajoelhar_lado", "ajoelhar_eixos", "elevar_mm")}.get(f.suspensao, ()))]
-        if extra.chassi != "rigido":
+        if extra.chassi in ("articulado", "superarticulado", "biarticulado"):
             grupos.append(("Articulação", ("articulacao_amortecimento_knms_rad", "articulacao_limite_graus")))
         grupos += [("Sistemas", ("arrefecimento",) + (("radiador_kw_c", "ambiente_c") if f.arrefecimento else ())
                     + ("eletrico",) + (("tensao_v", "bateria_ah", "alternador_a") if f.eletrico else ())

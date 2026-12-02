@@ -26,24 +26,22 @@ Primeira versão pública da **Fase Extra** de ônibus para Proton Bus Simulator
 - **Som FMOD e som clássico:** suporte a bancos do FMOD Studio 2.04 (inclusive projetos no padrão SCS com `GUIDs.txt` / `.bank.guids`) e som clássico (`sounds1.txt` ou padrão do jogo).
 - **Plugin oficial do Blender (`extra_onibus` 0.1.0):** disponível como extensão para Blender 4.2+ e add-on para Blender 4.1, com verificação integrada via `extra.exe` e exportação direta para `mods/buses`.
 
-## PBSLoaderCommonInterface 0.7.2 (não lançada)
+## PBSLoaderCommonInterface 0.7.2 (2026-12-02)
 
 - Opção "Continuar rodando fora de foco" (`RodarForaDeFoco`, ligada por padrão): o jogo não pausa ao trocar de janela
   com Alt+Tab. Teclado e volante só respondem com o jogo em foco.
 
-## PBSLoaderCommonUtils 2.2.0 (não lançada)
+## PBSLoaderCommonUtils 2.2.0 (2026-12-02)
 
 - `Sdk.Atende(instalada, minima)`: compara versões ("2", "2.1", "2.1.3") sem mostrar aviso. `Sdk.Requer` e o
   carregador de scripts de conteúdo passam a usá-la; um `sdkMinimo` ilegível num pacote de script agora conta como
   não atendido.
 - Corrige o volante desenhado parado quando um mod dirige por `Conducao.Direcao`: as rodas esterçavam e o volante não.
-
-## PBSLoaderCommonUtils 2.1.0 (não lançada)
-
 - `Midia.Carregar.Modelo(caminho, pronto)`: abre `.glb`/`.gltf` pelo Piglet do jogo (o mesmo das peças `part{N}_gltf` e dos tiles), em vários quadros, com callback. Também aceita `.3ds`/`.c1`.
 - `Ganchos.ModeloGlbPedido`: troca o arquivo glTF que o jogo vai abrir.
 - `Ganchos.ModeloGlbCarregou`: o modelo glTF importado e o caminho, antes de o jogo usá-lo.
 - Script de conteúdo: `Modelo(relativo, pronto)`.
+- Ajustes na simulação de ar comprimido (`Simulacao.Ar`) para compatibilidade com a Fase Extra.
 
 ## PBSLoaderCommonInterface 0.7.1 (2026-11-10)
 

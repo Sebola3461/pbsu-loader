@@ -28,19 +28,20 @@ FUNCOES_CAMERA = [
     ("espelho_direito", "Retrovisor direito", "Posição e rotação do espelho direito"),
     ("espelho_meio", "Retrovisor interno", "Posição e rotação do espelho interno"),
 ]
+# Mantemos os números 0..5 das posições originais para não deslocar .blend salvos antes dos novos eixos.
 POSICOES_RODA = [
-    ("dianteira_esquerda", "Dianteira esquerda", "1º eixo dianteiro (esquerdo)"),
-    ("dianteira_direita", "Dianteira direita", "1º eixo dianteiro (direito)"),
-    ("dianteira_2_esquerda", "2ª dianteira esquerda", "2º eixo dianteiro esterçante (trucado frontal / trucado duplo)"),
-    ("dianteira_2_direita", "2ª dianteira direita", "2º eixo dianteiro esterçante (trucado frontal / trucado duplo)"),
-    ("traseira_esquerda", "Traseira esquerda", "1º eixo traseiro / tração (esquerdo)"),
-    ("traseira_direita", "Traseira direita", "1º eixo traseiro / tração (direito)"),
-    ("traseira_2_esquerda", "2ª traseira esquerda", "2º eixo traseiro / truck (trucado / trucado duplo)"),
-    ("traseira_2_direita", "2ª traseira direita", "2º eixo traseiro / truck (trucado / trucado duplo)"),
-    ("parte_esquerda", "Parte: esquerda", "1º eixo de uma parte do articulado"),
-    ("parte_direita", "Parte: direita", "1º eixo de uma parte do articulado"),
-    ("parte_2_esquerda", "Parte: 2ª esquerda", "2º eixo da parte traseira (superarticulado)"),
-    ("parte_2_direita", "Parte: 2ª direita", "2º eixo da parte traseira (superarticulado)"),
+    ("dianteira_esquerda", "Dianteira esquerda", "1º eixo dianteiro (esquerdo)", "NONE", 0),
+    ("dianteira_direita", "Dianteira direita", "1º eixo dianteiro (direito)", "NONE", 1),
+    ("dianteira_2_esquerda", "2ª dianteira esquerda", "2º eixo dianteiro esterçante (trucado frontal / trucado duplo)", "NONE", 6),
+    ("dianteira_2_direita", "2ª dianteira direita", "2º eixo dianteiro esterçante (trucado frontal / trucado duplo)", "NONE", 7),
+    ("traseira_esquerda", "Traseira esquerda", "1º eixo traseiro / tração (esquerdo)", "NONE", 2),
+    ("traseira_direita", "Traseira direita", "1º eixo traseiro / tração (direito)", "NONE", 3),
+    ("traseira_2_esquerda", "2ª traseira esquerda", "2º eixo traseiro / truck (trucado / trucado duplo)", "NONE", 8),
+    ("traseira_2_direita", "2ª traseira direita", "2º eixo traseiro / truck (trucado / trucado duplo)", "NONE", 9),
+    ("parte_esquerda", "Parte: esquerda", "1º eixo de uma parte do articulado", "NONE", 4),
+    ("parte_direita", "Parte: direita", "1º eixo de uma parte do articulado", "NONE", 5),
+    ("parte_2_esquerda", "Parte: 2ª esquerda", "2º eixo da parte traseira (superarticulado)", "NONE", 10),
+    ("parte_2_direita", "Parte: 2ª direita", "2º eixo da parte traseira (superarticulado)", "NONE", 11),
 ]
 EIXOS = [(e, e, "") for e in ("x", "y", "z", "-x", "-y", "-z")]
 CUSTOM_ID = "__CUSTOM__"
@@ -348,16 +349,17 @@ class ExtraCena(bpy.types.PropertyGroup):
     nome: StringProperty(name="Nome", default="Meu ônibus")
     autor: StringProperty(name="Autor")
     versao: StringProperty(name="Versão", default="1.0.0")
+    # Números 0..2 preservados para compatibilidade com .blend antigos (rigido=0, articulado=1, biarticulado=2).
     chassi: EnumProperty(
         name="Chassi",
         items=[
-            ("rigido", "Rígido (4x2)", "2 eixos: 1 dianteiro + 1 traseiro"),
-            ("trucado", "Trucado (6x2)", "3 eixos: 1 dianteiro + 2 traseiros (ex.: O-500RS/RSD)"),
-            ("trucado_frontal", "Trucado frontal (6x2)", "3 eixos: 2 dianteiros esterçantes + 1 traseiro (ex.: VW 26.280)"),
-            ("trucado_duplo", "Trucado duplo (8x2)", "4 eixos: 2 dianteiros esterçantes + 2 traseiros (ex.: DD)"),
-            ("articulado", "Articulado (6x2)", "2 partes, 3 eixos (1 eixo no reboque)"),
-            ("superarticulado", "Superarticulado (8x2)", "2 partes, 4 eixos (2 eixos no reboque)"),
-            ("biarticulado", "Biarticulado (8x2)", "3 partes, 4 eixos (puxador)"),
+            ("rigido", "Rígido (4x2)", "2 eixos: 1 dianteiro + 1 traseiro", "NONE", 0),
+            ("trucado", "Trucado (6x2)", "3 eixos: 1 dianteiro + 2 traseiros (ex.: O-500RS/RSD)", "NONE", 3),
+            ("trucado_frontal", "Trucado frontal (6x2)", "3 eixos: 2 dianteiros esterçantes + 1 traseiro (ex.: VW 26.280)", "NONE", 4),
+            ("trucado_duplo", "Trucado duplo (8x2)", "4 eixos: 2 dianteiros esterçantes + 2 traseiros (ex.: DD)", "NONE", 5),
+            ("articulado", "Articulado (6x2)", "2 partes, 3 eixos (1 eixo no reboque)", "NONE", 1),
+            ("superarticulado", "Superarticulado (8x2)", "2 partes, 4 eixos (2 eixos no reboque)", "NONE", 6),
+            ("biarticulado", "Biarticulado (8x2)", "3 partes, 4 eixos (puxador)", "NONE", 2),
         ],
     )
     chassi_direcional: BoolProperty(

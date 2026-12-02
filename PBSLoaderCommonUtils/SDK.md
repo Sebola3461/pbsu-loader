@@ -6,7 +6,7 @@ expõe esses dados em classes estáticas simples, com nomes em português. Tamb�
 
 Um mod comum não precisa tocar em nenhuma classe `Il2Cpp*` do jogo nem escrever patch Harmony.
 
-Versão da API: `Sdk.Versao` (hoje 2.0.0). Mudança no primeiro número quebra mods. Testado no jogo versão 307 com
+Versão da API: `Sdk.Versao` (hoje 2.2.0). Mudança no primeiro número quebra mods. Testado no jogo versão 307 com
 MelonLoader 0.7.3.
 
 ## Sumário
@@ -104,7 +104,7 @@ Cada área é um namespace:
 |---|---|
 | `Sdk.Fase` | `Menu`, `Selecao` (telas de escolha de ônibus, pintura, mapa e linha), `Carregando`, `Dirigindo` |
 | `Sdk.Cena` | nome da cena ativa da Unity |
-| `Sdk.Versao`, `Sdk.Requer(versao, mod)` | versão da API e checagem |
+| `Sdk.Versao`, `Sdk.Requer(versao, mod)`, `Sdk.Atende(instalada, minima)` | versão da API e checagem (`Atende` só compara, sem aviso; 2.2.0) |
 | `Sdk.VersaoDoJogo`, `Sdk.JogoTestado`, `Sdk.ModoSeguro` | versão do jogo pelo SHA-256 do `GameAssembly.dll` e o modo seguro (veja abaixo) |
 | `FaseMudou(Fase)` | a fase mudou |
 | `CenaCarregou(string)` | uma cena terminou de carregar, incluindo os tiles dos mapas |
@@ -325,7 +325,14 @@ texturas (e o CarregamentoRapido) valem igual:
 Texture2D t = Carregar.Textura(caminho);   // PNG ou JPG
 AudioClip s = Carregar.Som(caminho);       // os formatos de som dos mods (WAV, OGG)
 GameObject m = Carregar.Modelo(caminho);   // .3ds ou .c1 (o .c1 é aberto pelo próprio jogo), com materiais e texturas da pasta
+Carregar.Modelo(caminhoGlb, m => { if (m != null) m.transform.SetParent(pai, false); });   // .glb/.gltf (2.1.0)
 ```
+
+glTF (`.glb`/`.gltf`) é importado pelo Piglet do jogo, o mesmo caminho das peças `part{N}_gltf` dos ônibus e dos tiles do
+mapa. O Piglet trabalha um pouco por quadro, então só existe a versão com callback: `pronto` roda num quadro seguinte, na
+thread principal, com o objeto raiz ou com null (arquivo inválido, falha do Piglet, cena trocada no meio). A versão sem
+callback devolve null para glTF. A versão com callback também aceita `.3ds`/`.c1`, que chamam `pronto` na hora. O
+Piglet do jogo não tem Draco nem KTX2: use PNG ou JPG.
 
 O que é carregado não some quando o jogo troca de ônibus (ele limpa os recursos sem uso nessa hora); destrua você mesmo
 o que não precisar mais. Erros voltam null e uma linha no log.
@@ -348,6 +355,8 @@ inscrição, e a PBSLoaderCommonUtils vem antes de todos.
 | `DepoisDaRodaVisual(VPWheelCollider)` | depois de o VPP posicionar a roda desenhada |
 | `DepoisDoSomDoMotor(MepSomMotor)` | depois de o jogo atualizar uma camada do som do motor (pitch e volume do `asOn`) |
 | `PortaPedida(PedidoDePorta)` | alguém pediu para abrir ou fechar uma porta. `Lado`, `Numero`, `Porta`, `Abrindo`; `Cancelar(mod)` impede o comando e o som |
+| `ModeloGlbPedido(PedidoDeModeloGlb)` (2.1.0) | o jogo vai abrir um `.glb`/`.gltf` (peça de ônibus, tile, `Carregar.Modelo`). `Original` e `Caminho`; trocar `Caminho` faz o jogo abrir outro arquivo, que precisa existir (senão fica o original) |
+| `ModeloGlbCarregou(GameObject, string)` (2.1.0) | o Piglet terminou de importar: o objeto raiz e o caminho aberto. No ônibus, vem antes de o jogo ligar as peças pelo nome dos nós e trocar os shaders: não renomeie nem remova nós, e material trocado aqui pode ser sobrescrito (use `Sdk.VeiculoTrocou` para isso) |
 
 ```csharp
 Ganchos.PortaPedida += p =>
@@ -355,6 +364,10 @@ Ganchos.PortaPedida += p =>
     if (p.Abrindo && Veiculo.VelocidadeKmh > 3f) p.Cancelar("MeuMod");
 };
 ```
+
+Os dois ganchos de glTF são exceção à regra do veículo do jogador: disparam para todo modelo glTF que o jogo abre,
+inclusive cada tile do mapa carregado durante a direção. Trabalho pesado ou alocação neles vira travada. O `Caminho`
+trocado em `ModeloGlbPedido` deve ser absoluto (relativo vale a partir da pasta do jogo).
 
 Os argumentos são componentes do jogo, e os campos deles podem mudar entre versões do jogo. Ganchos de física rodam
 dezenas de vezes por segundo: não aloque memória neles.
@@ -556,7 +569,7 @@ parâmetros vira uma instância. Métodos: `Ativar`, `Desativar`, `Quadro`, `Pas
 |---|---|
 | `Id`, `Nome`, `Autor`, `Versao`, `Origem`, `Pasta`, `Sha256`, `Estado` | o pacote |
 | `Caminho(rel)`, `LerTexto(rel)`, `LerBytes(rel)`, `Existe(rel)` | arquivos do pacote (não saem da pasta dele) |
-| `Textura(rel)`, `Som(rel)`, `Modelo(rel)` | o mesmo que `Midia.Carregar`, para arquivos do pacote |
+| `Textura(rel)`, `Som(rel)`, `Modelo(rel)`, `Modelo(rel, pronto)` | o mesmo que `Midia.Carregar`, para arquivos do pacote |
 | `Config` | preferências próprias, em `UserData/PBSLoaderCommonUtils/Conteudo/<id>.cfg` |
 | `Harmony` | Harmony próprio. Tudo que ele aplicar é desfeito quando o pacote desativa |
 | `Log` | log com o nome do pacote |

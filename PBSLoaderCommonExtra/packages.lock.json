@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net6.0": {
+      "MoonSharp": {
+        "type": "Transitive",
+        "resolved": "2.0.0",
+        "contentHash": "uiAcRh7d+53k3xW9pFDJfAFVw4RnjHVCJG05M3oPAVEVwPtFavhg1H/IpC6So4X1j9kJlzuLlA3OghhPcIvc5A=="
+      },
+      "Tomlyn": {
+        "type": "Transitive",
+        "resolved": "0.20.0",
+        "contentHash": "Z8TmFcz6oeULVSVGDvbF1h+gnCoy/6NbWrlsQg9f2i+lzqXtUoU4+2RJIm8/s/14uSu0OqTv6JcSngTw3tlkTQ=="
+      },
+      "pbsloadercommonextra.core": {
+        "type": "Project",
+        "dependencies": {
+          "MoonSharp": "[2.0.0, 2.0.0]",
+          "Tomlyn": "[0.20.0, 0.20.0]"
+        }
+      },
+      "pbsloadercommonextra.fmod": {
+        "type": "Project"
+      },
+      "pbsloadercommoninterface": {
+        "type": "Project",
+        "dependencies": {
+          "PBSLoaderCommonUtils": "[1.0.0, )"
+        }
+      },
+      "pbsloadercommonutils": {
+        "type": "Project"
+      }
+    }
+  }
+}

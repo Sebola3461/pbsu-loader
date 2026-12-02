@@ -81,8 +81,15 @@ namespace PBSLoaderCommonUtils.Conteudo
         public UnityEngine.Texture2D Textura(string relativo) => Midia.Carregar.Textura(Caminho(relativo));
         /// <summary>Som da pasta do pacote (ver <see cref="Midia.Carregar.Som"/>).</summary>
         public UnityEngine.AudioClip Som(string relativo) => Midia.Carregar.Som(Caminho(relativo));
-        /// <summary>Modelo .3ds/.c1 da pasta do pacote (ver <see cref="Midia.Carregar.Modelo"/>).</summary>
+        /// <summary>Modelo .3ds/.c1 da pasta do pacote (ver <see cref="Midia.Carregar.Modelo(string)"/>).</summary>
         public UnityEngine.GameObject Modelo(string relativo) => Midia.Carregar.Modelo(Caminho(relativo));
+        /// <summary>Modelo .glb/.gltf, .3ds ou .c1 da pasta do pacote, em vários quadros (ver <see cref="Midia.Carregar.Modelo(string, System.Action{UnityEngine.GameObject})"/>).</summary>
+        public void Modelo(string relativo, System.Action<UnityEngine.GameObject> pronto)
+        {
+            if (pronto == null) throw new System.ArgumentNullException(nameof(pronto));
+            // A carga pode terminar depois de o pacote ser desligado: o modelo não fica órfão na cena.
+            Midia.Carregar.Modelo(Caminho(relativo), m => { if (Ativo) pronto(m); else if (m != null) UnityEngine.Object.Destroy(m); });
+        }
         public byte[] LerBytes(string relativo) => File.ReadAllBytes(Caminho(relativo));
         public bool Existe(string relativo) { try { return File.Exists(Caminho(relativo)); } catch { return false; } }
 

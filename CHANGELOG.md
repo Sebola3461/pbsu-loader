@@ -2,6 +2,65 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonInterface 0.8.0 (2026-12-02)
+
+Grande revisão de fluxo, clareza e usabilidade em toda a interface dos menus e da partida:
+
+- **Seleção de veículo, pintura, mapa, linha e carga:**
+  - Nomes limpos (sem prefixos `MOD ` nem sufixos `.extra.ini`, `.map.txt`, `.ini` ou `.txt`), lendo nome real, autor, versão, chassi, massa, portas, comandos do painel e contagem de pinturas diretamente de `pacote.toml` (Fase Extra) e `.ini`.
+  - Remoção das métricas genéricas (`Origem` / `Formato`), exibindo selo de categoria (`FASE EXTRA`, `MOD CLÁSSICO`, `PADRÃO`) e dados reais do item, além de ficha central dedicada para pacotes Fase Extra (`.glb`) sem prévia 3D `.3ds`.
+  - Chips de filtro por categoria (`Todos`, `Extra`, `Mods`, `Padrão`), botão limpar na busca (`×`), navegação por teclado (`↑`/`↓`, `PageUp`/`PageDown`, `Enter`, `Esc`), duplo clique para avançar e ações da lista rotuladas (`Atualizar`, `Instalar`, `Otimizar`, `Remover`).
+  - Seletor direto de transmissão (`Automático` / `Manual`), pedal de embreagem, motor ligado na partida e freio de estacionamento na seleção de ônibus, com modais de opções agrupados e explicados em português simples.
+- **Configurações e menu principal (`TelaOpcoes`, `TelaMenu`):**
+  - Perfis e opções exclusivos de celular ocultados no PC, descrições explicativas adicionadas aos ajustes técnicos (`XFrame`, `Radiant GI`, `GC`, shaders, física, assistências), correção de corte no cabeçalho `CONFIGURAÇÕES` e agrupamento em `Condições da viagem` com fechamento por `Esc`.
+- **Dentro da partida (`F4`, Clima, Sidebars, Radar/GPS e Espelhos):**
+  - **Radar / GPS e espelhos virtuais estilizados (`HudRadar`):** quadros alinhados que desviam automaticamente das sidebars esquerda/direita e respeitam o atalho `Ctrl+Alt+F2`.
+  - **Menu rápido `F4` (`TelaMaisOpcoes`):** reorganizado em duas colunas com controles de HUD (`Radar / GPS`, `FPS`, `Info`), sliders de áudio/FOV, velocidade do tempo (`×2`, `×5`, céu) e grade de atalhos dos sub-painéis.
+  - **Hora e clima (`TelaClima`):** traduzido e reorganizado em dois cartões (`Horário e ciclo do dia` e `Condições climáticas e nuvens`).
+  - **Sub-painéis dedicados e explicados:** `TelaEspelhos`, `TelaLuzDia`, `TelaEfeitos` e `TelaTerreno`, além de suporte global a `Esc` para fechar painéis modais.
+  - **Sidebar esquerda (`TelaAlt`):** nova faixa de acesso rápido no topo (`Clima`, `Menu F4`, `Radar`, `Painel HUD`) e `Neblina` reorganizada em `Ambiente e interface`.
+
+## Instalador 0.3.0 (2026-12-02)
+
+- **Novo visual escuro (tema moderno):** cabeçalho unificado com chips de status do jogo e do MelonLoader, tabela customizada de alto contraste, cartão de detalhes do mod selecionado, barra de rodapé fixa com contagem de ações pendentes no botão **Aplicar** e botão **▶ Jogar** em destaque.
+- **Busca e filtros rápidos:** campo de busca instantânea e filtros por abas (**Todos**, **Instalados**, **Atualizações** e **Comunidade**) com contadores em tempo real, mantendo as marcações ao filtrar.
+- **Novo sistema de avisos de atualização:**
+  - Banner dedicado no topo quando há nova versão do **PBSLoader**, com ação direta **Atualizar launcher** e opção **Mais tarde** (que mantém um atalho discreto no cabeçalho).
+  - Banner dedicado quando há atualizações de mods marcados ou do MelonLoader, com botão **Atualizar tudo** em 1 clique.
+  - Banner de alerta contextual quando a pasta do jogo não é encontrada ou a versão do jogo é desconhecida.
+- **Log recolhível:** fica oculto por padrão (acessível em **▸ Log**) com resumo em tempo real no rodapé, e abre automaticamente se ocorrer algum erro.
+- **Catálogo oficial:** inclui o **PBSLoaderCommonExtra** (Fase Extra de ônibus) como mod oficial padrão do catálogo.
+
+## PBSLoaderCommonExtra 0.1.0 (2026-12-02)
+
+Primeira versão pública da **Fase Extra** de ônibus para Proton Bus Simulator (versão 307 + MelonLoader 0.7.3).
+
+- **Pacote de ônibus Extra (`pacote.toml` + `modelo.glb`):** carregamento direto de ônibus feitos no Blender com geração automática de casca (`.extra.ini`, `rodas.txt`, portas, bancos, câmeras, espelhos e materiais PBR).
+- **7 tipos de chassi suportados:**
+  - `rigido` (4x2), `trucado` (6x2, com opção `direcional` no último eixo), `trucado_frontal` (6x2 com 2 eixos dianteiros esterçantes no VPP, estilo VW 26.280), `trucado_duplo` (8x2 com opção `direcional`), `articulado` (6x2 empurrador ou puxador), `superarticulado` (8x2 `articulated_pusher_double` com 2 eixos no reboque) e `biarticulado` (8x2 puxador).
+- **Física customizada (`fisica.toml`):** curva de torque do motor, câmbio automático (com conversor de torque, kickdown e histerese) ou manual, retarder multi-nível, diferencial, freios, suspensão a ar (com nivelamento, ajoelhar e elevar) ou mola, amortecimento e limite da articulação, arrefecimento, sistema elétrico (12 V / 24 V) e combustível.
+- **Painel interativo e animações:** botões clicáveis em qualquer câmera (alternar, pressionar, pulso e chaves giratórias multi-posição com curso e giro), ponteiros e peças animadas por expressões (`jogo.*`, `ar.*`, `motor.*`, `eletrica.*`, `combustivel.*`, `clima.*` e estados/parâmetros próprios), clipes do Blender, portas giratórias/deslizantes/clipe e estado persistido entre sessões.
+- **Telas Lua, monitores ao vivo e luzes reais:** telas desenhadas por scripts Lua (MoonSharp), monitores de câmera ao vivo (ré, portas, salão) com espelhamento horizontal, luzes reais (ponto e spot) com feixe volumétrico configurável e shader de chuva/vidro/pintura com suporte a skins (`.png`/`.dds`).
+- **Som FMOD e som clássico:** suporte a bancos do FMOD Studio 2.04 (inclusive projetos no padrão SCS com `GUIDs.txt` / `.bank.guids`) e som clássico (`sounds1.txt` ou padrão do jogo).
+- **Plugin oficial do Blender (`extra_onibus` 0.1.0):** disponível como extensão para Blender 4.2+ e add-on para Blender 4.1, com verificação integrada via `extra.exe` e exportação direta para `mods/buses`.
+
+## PBSLoaderCommonInterface 0.7.2 (2026-12-02)
+
+- Opção "Continuar rodando fora de foco" (`RodarForaDeFoco`, ligada por padrão): o jogo não pausa ao trocar de janela
+  com Alt+Tab. Teclado e volante só respondem com o jogo em foco.
+
+## PBSLoaderCommonUtils 2.2.0 (2026-12-02)
+
+- `Sdk.Atende(instalada, minima)`: compara versões ("2", "2.1", "2.1.3") sem mostrar aviso. `Sdk.Requer` e o
+  carregador de scripts de conteúdo passam a usá-la; um `sdkMinimo` ilegível num pacote de script agora conta como
+  não atendido.
+- Corrige o volante desenhado parado quando um mod dirige por `Conducao.Direcao`: as rodas esterçavam e o volante não.
+- `Midia.Carregar.Modelo(caminho, pronto)`: abre `.glb`/`.gltf` pelo Piglet do jogo (o mesmo das peças `part{N}_gltf` e dos tiles), em vários quadros, com callback. Também aceita `.3ds`/`.c1`.
+- `Ganchos.ModeloGlbPedido`: troca o arquivo glTF que o jogo vai abrir.
+- `Ganchos.ModeloGlbCarregou`: o modelo glTF importado e o caminho, antes de o jogo usá-lo.
+- Script de conteúdo: `Modelo(relativo, pronto)`.
+- Ajustes na simulação de ar comprimido (`Simulacao.Ar`) para compatibilidade com a Fase Extra.
+
 ## PBSLoaderCommonInterface 0.7.1 (2026-11-10)
 
 - Corrige os painéis de mod abrindo só com o título desde a 0.6.1: o corpo com rolagem ficava com altura zero.

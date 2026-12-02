@@ -10,125 +10,464 @@ using System.Windows.Forms;
 namespace PbsuLoader
 {
     /// <summary>
-    /// Janela única: pasta do jogo, MelonLoader e a lista de mods do catálogo. Marcar = quero instalado; "Aplicar"
-    /// instala, atualiza e remove para a pasta ficar igual à lista.
+    /// Janela principal do PBSLoader: cabeçalho com status do jogo/MelonLoader, banners inteligentes de atualização,
+    /// busca e filtros de mods, lista com dependências automáticas, cartão de detalhes, log recolhível e barra de ações.
     /// </summary>
     class Janela : Form
     {
+        enum FiltroLista { Todos, Instalados, Atualizacoes, Comunidade }
+
         readonly string[] _args;
         readonly string _modDoSite; // id vindo de pbsloader://mod/<id>: pré-selecionado na primeira lista
         bool _escolhidoDoSite;
         readonly Queue<string> _pendentes = new Queue<string>(); // ids chegando pelo pipe, para a próxima lista
+
         Catalogo _cat;
         string _jogo, _versaoJogo, _versaoMelon;
         Registro _reg;
         List<EstadoMod> _estados = new List<EstadoMod>();
+        readonly HashSet<string> _marcados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         Lancamento _novoInstalador;
-        bool _ocupado, _marcando, _aceitarPre;
-        List<string> _pastasDev; // modo desenvolvedor ligado (lido na thread da janela antes de verificar)
+        bool _avisoInstaladorDispensado;
+        bool _ocupado, _marcando, _aceitarPre, _logAberto;
+        FiltroLista _filtro = FiltroLista.Todos;
+        List<string> _pastasDev;
 
-        readonly TextBox _pasta = new TextBox { ReadOnly = true, Dock = DockStyle.Fill };
-        readonly Button _escolher = new Button { Text = "Escolher...", AutoSize = true };
-        readonly Label _infoJogo = new Label { AutoSize = true, Padding = new Padding(0, 4, 0, 4) };
-        readonly Label _infoMelon = new Label { AutoSize = true, Anchor = AnchorStyles.Left };
-        readonly LinkLabel _avisoInstalador = new LinkLabel { AutoSize = true, Visible = false, Padding = new Padding(0, 4, 0, 4) };
+        // Cabeçalho
+        readonly Label _chipJogo = new Label { AutoSize = true, Font = Tema.FontePequena, Padding = new Padding(8, 3, 8, 3) };
+        readonly Label _chipMelon = new Label { AutoSize = true, Font = Tema.FontePequena, Padding = new Padding(8, 3, 8, 3) };
+        readonly LinkLabel _chipUpdateDispensado = new LinkLabel { AutoSize = true, Visible = false, Font = Tema.FontePequena, Padding = new Padding(4, 3, 4, 3), LinkColor = Tema.InfoTexto, ActiveLinkColor = Tema.Texto };
+        readonly TextBox _pasta = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, BackColor = Tema.Campo, ForeColor = Tema.TextoSecundario, BorderStyle = BorderStyle.FixedSingle };
+        readonly Button _escolher = Tema.CriarBotao("Escolher...", Tema.BotaoSecundario, Tema.BotaoSecundarioHover);
+        readonly Button _abrirMods = Tema.CriarBotao("Pasta Mods", Tema.BotaoSecundario, Tema.BotaoSecundarioHover);
+        readonly Button _verificar = Tema.CriarBotao("Verificar", Tema.BotaoSecundario, Tema.BotaoSecundarioHover);
+
+        // Banners inteligentes de atualização / alerta
+        readonly Panel _bannerInstalador = new Panel { Dock = DockStyle.Top, Height = 44, Visible = false, BackColor = Tema.BannerInfoFundo, Padding = new Padding(14, 0, 12, 0) };
+        readonly Label _lblBannerInstalador = new Label { Dock = DockStyle.Fill, ForeColor = Tema.Texto, Font = Tema.FonteCorpo, TextAlign = ContentAlignment.MiddleLeft };
+        readonly Button _btnAtualizarInstalador = Tema.CriarBotao("Atualizar launcher", Tema.Primario, Tema.PrimarioHover, negrito: true);
+        readonly Button _btnDispensarInstalador = Tema.CriarBotao("Mais tarde", Tema.BotaoSecundario, Tema.BotaoSecundarioHover, Tema.TextoSecundario);
+
+        readonly Panel _bannerUpdates = new Panel { Dock = DockStyle.Top, Height = 44, Visible = false, BackColor = Tema.BannerAvisoFundo, Padding = new Padding(14, 0, 12, 0) };
+        readonly Label _lblBannerUpdates = new Label { Dock = DockStyle.Fill, ForeColor = Tema.AvisoTexto, Font = Tema.FonteCorpo, TextAlign = ContentAlignment.MiddleLeft };
+        readonly Button _btnAtualizarTudo = Tema.CriarBotao("Atualizar tudo", Color.FromArgb(180, 83, 9), Color.FromArgb(217, 119, 6), negrito: true);
+
+        readonly Panel _bannerJogo = new Panel { Dock = DockStyle.Top, Height = 44, Visible = false, BackColor = Tema.BannerErroFundo, Padding = new Padding(14, 0, 12, 0) };
+        readonly Label _lblBannerJogo = new Label { Dock = DockStyle.Fill, ForeColor = Tema.ErroTexto, Font = Tema.FonteCorpo, TextAlign = ContentAlignment.MiddleLeft };
+        readonly Button _btnEscolherBanner = Tema.CriarBotao("Escolher pasta...", Tema.BotaoSecundario, Tema.BotaoSecundarioHover);
+
+        // Barra de busca e filtros
+        readonly TextBox _busca = new TextBox { Width = 220, BackColor = Tema.Campo, ForeColor = Tema.Texto, BorderStyle = BorderStyle.FixedSingle, Font = Tema.FonteCorpo };
+        readonly Button _fTodos = Tema.CriarBotao("Todos", Tema.Primario, Tema.PrimarioHover);
+        readonly Button _fInstalados = Tema.CriarBotao("Instalados", Tema.BotaoSecundario, Tema.BotaoSecundarioHover);
+        readonly Button _fAtualizacoes = Tema.CriarBotao("Atualizações", Tema.BotaoSecundario, Tema.BotaoSecundarioHover);
+        readonly Button _fComunidade = Tema.CriarBotao("Comunidade", Tema.BotaoSecundario, Tema.BotaoSecundarioHover);
+        readonly CheckBox _beta = new CheckBox { Text = "Versões de teste", AutoSize = true, ForeColor = Tema.TextoSecundario, Font = Tema.FontePequena };
+        readonly CheckBox _dev = new CheckBox { Text = "Modo dev", AutoSize = true, ForeColor = Tema.TextoSecundario, Font = Tema.FontePequena };
+        readonly LinkLabel _editarPastasDev = new LinkLabel { Text = "pastas...", AutoSize = true, Font = Tema.FontePequena, LinkColor = Tema.InfoTexto, ActiveLinkColor = Tema.Texto };
+
+        // Lista de mods (OwnerDraw escuro)
         readonly ListView _lista = new ListView
         {
-            View = View.Details, CheckBoxes = true, FullRowSelect = true, MultiSelect = false, HideSelection = false,
-            Dock = DockStyle.Fill, HeaderStyle = ColumnHeaderStyle.Nonclickable,
+            View = View.Details,
+            CheckBoxes = true,
+            FullRowSelect = true,
+            MultiSelect = false,
+            HideSelection = false,
+            OwnerDraw = true,
+            BorderStyle = BorderStyle.None,
+            BackColor = Tema.Superficie,
+            ForeColor = Tema.Texto,
+            Dock = DockStyle.Fill,
+            HeaderStyle = ColumnHeaderStyle.Nonclickable,
         };
-        readonly LinkLabel _detalhe = new LinkLabel { Dock = DockStyle.Fill, Padding = new Padding(0, 4, 0, 0) };
-        readonly CheckBox _beta = new CheckBox { Text = "Incluir versões de teste (pré-lançamento)", AutoSize = true };
-        readonly CheckBox _dev = new CheckBox { Text = "Modo desenvolvedor", AutoSize = true };
-        readonly LinkLabel _editarPastasDev = new LinkLabel { Text = "pastas...", AutoSize = true };
-        readonly Button _aplicar = new Button { Text = "Aplicar", AutoSize = true };
-        readonly Button _verificar = new Button { Text = "Verificar de novo", AutoSize = true };
-        readonly Button _abrirMods = new Button { Text = "Abrir pasta Mods", AutoSize = true };
-        readonly Button _jogar = new Button { Text = "Jogar", AutoSize = true };
-        readonly Button _removerTudo = new Button { Text = "Desinstalar tudo...", AutoSize = true };
-        readonly TextBox _log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill };
+
+        // Cartão de detalhes do mod selecionado
+        readonly Panel _cardDetalhe = new Panel { Dock = DockStyle.Bottom, Height = 74, BackColor = Tema.Superficie, Padding = new Padding(14, 10, 14, 10) };
+        readonly Label _detalheTitulo = new Label { AutoSize = true, ForeColor = Tema.Texto, Font = Tema.FonteSubtitulo };
+        readonly LinkLabel _detalheLink = new LinkLabel { AutoSize = true, Visible = false, Text = "Abrir página do mod ↗", Font = Tema.FontePequena, LinkColor = Tema.InfoTexto, ActiveLinkColor = Tema.Texto };
+        readonly Label _detalheTexto = new Label { Dock = DockStyle.Fill, ForeColor = Tema.TextoSecundario, Font = Tema.FonteCorpo };
+
+        // Log recolhível
+        readonly Panel _painelLog = new Panel { Dock = DockStyle.Bottom, Height = 128, Visible = false, BackColor = Tema.Campo, Padding = new Padding(12, 6, 12, 8) };
+        readonly TextBox _log = new TextBox
+        {
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            Dock = DockStyle.Fill,
+            BackColor = Tema.Campo,
+            ForeColor = Tema.TextoSecundario,
+            BorderStyle = BorderStyle.None,
+            Font = Tema.FonteMono,
+        };
+
+        // Rodapé fixo
+        readonly Button _toggleLog = Tema.CriarBotao("▸ Log", Tema.BotaoSecundario, Tema.BotaoSecundarioHover, Tema.TextoSecundario);
+        readonly Label _statusRodape = new Label { AutoSize = true, ForeColor = Tema.TextoSecundario, Font = Tema.FontePequena, Padding = new Padding(8, 7, 8, 0) };
+        readonly ProgressBar _progresso = new ProgressBar { Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 24, Width = 110, Height = 14, Visible = false, Margin = new Padding(6, 8, 6, 0) };
+        readonly Button _removerTudo = Tema.CriarBotao("Desinstalar tudo...", Tema.BotaoPerigoFundo, Tema.BotaoPerigoHover, Tema.ErroTexto);
+        readonly Button _aplicar = Tema.CriarBotao("Aplicar", Tema.Primario, Tema.PrimarioHover, negrito: true);
+        readonly Button _jogar = Tema.CriarBotao("▶ Jogar", Tema.Sucesso, Tema.SucessoHover, negrito: true);
+
+        const string PlaceholderBusca = "Buscar mods...";
 
         public Janela(string[] args)
         {
             _args = args;
             _modDoSite = args.Select(Protocolo.IdDoArgumento).FirstOrDefault(id => id != null);
+
             Text = "PBSLoader " + Programa.Versao;
-            Font = new Font("Segoe UI", 9f);
+            Font = Tema.FonteCorpo;
+            BackColor = Tema.Fundo;
+            ForeColor = Tema.Texto;
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(860, 640);
-            MinimumSize = new Size(640, 480);
+            ClientSize = new Size(960, 680);
+            MinimumSize = new Size(760, 520);
             StartPosition = FormStartPosition.CenterScreen;
+            DoubleBuffered = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            _lista.Columns.Add("Mod", 190);
-            _lista.Columns.Add("Estado", 90);
-            _lista.Columns.Add("Instalado", 80);
-            _lista.Columns.Add("Disponível", 80);
-            _lista.Columns.Add("Situação", 380);
+            HandleCreated += (s, e) => Tema.AplicarBarraEscura(this);
 
-            var raiz = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10), ColumnCount = 1 };
-            raiz.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // pasta
-            raiz.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // versão do jogo
-            raiz.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // MelonLoader
-            raiz.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // instalador novo
-            raiz.RowStyles.Add(new RowStyle(SizeType.Percent, 65));  // lista
-            raiz.RowStyles.Add(new RowStyle(SizeType.Absolute, 64)); // detalhe
-            raiz.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // botões
-            raiz.RowStyles.Add(new RowStyle(SizeType.Percent, 35));  // log
+            MontarLayout();
+            ConfigurarEventos();
+        }
 
-            var linhaPasta = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3 };
+        void MontarLayout()
+        {
+            // 1. Cabeçalho
+            var cabecalho = new Panel { Dock = DockStyle.Top, Height = 96, BackColor = Tema.Superficie, Padding = new Padding(16, 12, 16, 10) };
+            cabecalho.Paint += (s, e) => Tema.PintarBorda(s, e, Tema.Borda, baseBorda: true);
+
+            var linhaTopo = new TableLayoutPanel { Dock = DockStyle.Top, Height = 34, ColumnCount = 2 };
+            linhaTopo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            linhaTopo.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            var tituloFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
+            var lblMarca = new Label { Text = "PBSLoader", AutoSize = true, Font = Tema.FonteTitulo, ForeColor = Tema.Texto, Margin = new Padding(0, 2, 6, 0) };
+            var lblVersao = new Label
+            {
+                Text = "v" + Programa.Versao,
+                AutoSize = true,
+                Font = Tema.FontePequena,
+                ForeColor = Tema.TextoSecundario,
+                BackColor = Tema.Campo,
+                Padding = new Padding(6, 3, 6, 3),
+                Margin = new Padding(0, 5, 12, 0),
+            };
+            _chipJogo.Margin = new Padding(0, 4, 6, 0);
+            _chipMelon.Margin = new Padding(0, 4, 6, 0);
+            _chipUpdateDispensado.Margin = new Padding(4, 4, 0, 0);
+            tituloFlow.Controls.AddRange(new Control[] { lblMarca, lblVersao, _chipJogo, _chipMelon, _chipUpdateDispensado });
+
+            var acoesTopo = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
+            _verificar.Margin = new Padding(6, 2, 0, 0);
+            _abrirMods.Margin = new Padding(6, 2, 0, 0);
+            acoesTopo.Controls.AddRange(new Control[] { _verificar, _abrirMods });
+
+            linhaTopo.Controls.Add(tituloFlow, 0, 0);
+            linhaTopo.Controls.Add(acoesTopo, 1, 0);
+
+            var linhaPasta = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 30, ColumnCount = 3 };
             linhaPasta.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             linhaPasta.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             linhaPasta.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            linhaPasta.Controls.Add(new Label { Text = "Pasta do jogo:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+            var lblPasta = new Label { Text = "Pasta do jogo:", AutoSize = true, ForeColor = Tema.TextoSecundario, Anchor = AnchorStyles.Left, Margin = new Padding(0, 5, 8, 0) };
+            _pasta.Margin = new Padding(0, 3, 8, 0);
+            _escolher.Margin = new Padding(0, 1, 0, 0);
+            linhaPasta.Controls.Add(lblPasta, 0, 0);
             linhaPasta.Controls.Add(_pasta, 1, 0);
             linhaPasta.Controls.Add(_escolher, 2, 0);
 
-            var linhaMelon = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-            linhaMelon.Controls.Add(_infoMelon);
+            cabecalho.Controls.Add(linhaPasta);
+            cabecalho.Controls.Add(linhaTopo);
 
-            var botoes = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
-            botoes.Controls.AddRange(new Control[] { _aplicar, _jogar, _abrirMods, _verificar, _removerTudo });
-            var opcoes = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Anchor = AnchorStyles.Left };
-            var linhaDev = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-            _editarPastasDev.Padding = new Padding(0, 4, 0, 0);
-            linhaDev.Controls.AddRange(new Control[] { _dev, _editarPastasDev });
-            opcoes.Controls.AddRange(new Control[] { _beta, linhaDev });
-            var linhaBotoes = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2 };
-            linhaBotoes.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            linhaBotoes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            linhaBotoes.Controls.Add(opcoes, 0, 0);
-            linhaBotoes.Controls.Add(botoes, 1, 0);
+            // 2. Banners de atualização e alertas
+            ConfigurarBanner(_bannerInstalador, Tema.BannerInfoBorda, _lblBannerInstalador, _btnAtualizarInstalador, _btnDispensarInstalador);
+            ConfigurarBanner(_bannerUpdates, Tema.BannerAvisoBorda, _lblBannerUpdates, _btnAtualizarTudo);
+            ConfigurarBanner(_bannerJogo, Tema.BannerErroBorda, _lblBannerJogo, _btnEscolherBanner);
 
-            raiz.Controls.Add(linhaPasta, 0, 0);
-            raiz.Controls.Add(_infoJogo, 0, 1);
-            raiz.Controls.Add(linhaMelon, 0, 2);
-            raiz.Controls.Add(_avisoInstalador, 0, 3);
-            raiz.Controls.Add(_lista, 0, 4);
-            raiz.Controls.Add(_detalhe, 0, 5);
-            raiz.Controls.Add(linhaBotoes, 0, 6);
-            raiz.Controls.Add(_log, 0, 7);
-            Controls.Add(raiz);
+            // 3. Corpo central (toolbar + lista + detalhe)
+            var centro = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Fundo, Padding = new Padding(16, 12, 16, 10) };
+
+            var toolbar = new TableLayoutPanel { Dock = DockStyle.Top, Height = 36, ColumnCount = 2, Margin = Padding.Empty };
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            var barraEsquerda = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
+            _busca.Text = PlaceholderBusca;
+            _busca.ForeColor = Tema.TextoDesabilitado;
+            _busca.Margin = new Padding(0, 4, 10, 0);
+            foreach (var b in new[] { _fTodos, _fInstalados, _fAtualizacoes, _fComunidade })
+            {
+                b.Font = Tema.FontePequena;
+                b.Padding = new Padding(8, 3, 8, 3);
+                b.Margin = new Padding(0, 2, 6, 0);
+            }
+            barraEsquerda.Controls.AddRange(new Control[] { _busca, _fTodos, _fInstalados, _fAtualizacoes, _fComunidade });
+
+            var barraDireita = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+            _beta.Margin = new Padding(8, 7, 8, 0);
+            _dev.Margin = new Padding(0, 7, 2, 0);
+            _editarPastasDev.Margin = new Padding(0, 7, 0, 0);
+            barraDireita.Controls.AddRange(new Control[] { _beta, _dev, _editarPastasDev });
+
+            toolbar.Controls.Add(barraEsquerda, 0, 0);
+            toolbar.Controls.Add(barraDireita, 1, 0);
+
+            // Container da lista com borda sutil
+            var boxLista = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Superficie, Padding = new Padding(1) };
+            boxLista.Paint += (s, e) => Tema.PintarBorda(s, e, Tema.Borda, completa: true);
+
+            _lista.Columns.Add("Mod", 290);
+            _lista.Columns.Add("Origem", 105);
+            _lista.Columns.Add("Instalado", 80);
+            _lista.Columns.Add("Disponível", 90);
+            _lista.Columns.Add("Situação", 340);
+            ConfigurarOwnerDrawLista();
+            boxLista.Controls.Add(_lista);
+
+            // Espaçador entre toolbar e lista
+            var espaco1 = new Panel { Dock = DockStyle.Top, Height = 8, BackColor = Tema.Fundo };
+            var espaco2 = new Panel { Dock = DockStyle.Bottom, Height = 10, BackColor = Tema.Fundo };
+
+            // Cartão de detalhes
+            _cardDetalhe.Paint += (s, e) => Tema.PintarBorda(s, e, Tema.Borda, completa: true);
+            var topoDetalhe = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 22, WrapContents = false, Margin = Padding.Empty };
+            _detalheTitulo.Margin = new Padding(0, 0, 10, 0);
+            _detalheLink.Margin = new Padding(0, 2, 0, 0);
+            topoDetalhe.Controls.AddRange(new Control[] { _detalheTitulo, _detalheLink });
+            _cardDetalhe.Controls.Add(_detalheTexto);
+            _cardDetalhe.Controls.Add(topoDetalhe);
+
+            centro.Controls.Add(boxLista);
+            centro.Controls.Add(espaco1);
+            centro.Controls.Add(toolbar);
+            centro.Controls.Add(espaco2);
+            centro.Controls.Add(_cardDetalhe);
+
+            // 4. Painel de log recolhível
+            _painelLog.Paint += (s, e) => Tema.PintarBorda(s, e, Tema.Borda, topo: true);
+            _painelLog.Controls.Add(_log);
+
+            // 5. Rodapé fixo
+            var rodape = new Panel { Dock = DockStyle.Bottom, Height = 56, BackColor = Tema.Superficie, Padding = new Padding(16, 10, 16, 10) };
+            rodape.Paint += (s, e) => Tema.PintarBorda(s, e, Tema.Borda, topo: true);
+
+            var gridRodape = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
+            gridRodape.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            gridRodape.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            var rodapeEsq = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
+            _toggleLog.Margin = new Padding(0, 2, 6, 0);
+            _removerTudo.Margin = new Padding(0, 2, 6, 0);
+            rodapeEsq.Controls.AddRange(new Control[] { _toggleLog, _removerTudo, _progresso, _statusRodape });
+
+            var rodapeDir = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
+            _jogar.Padding = new Padding(16, 5, 16, 5);
+            _aplicar.Padding = new Padding(14, 5, 14, 5);
+            _jogar.Margin = new Padding(8, 1, 0, 0);
+            _aplicar.Margin = new Padding(0, 1, 0, 0);
+            rodapeDir.Controls.AddRange(new Control[] { _jogar, _aplicar });
+
+            gridRodape.Controls.Add(rodapeEsq, 0, 0);
+            gridRodape.Controls.Add(rodapeDir, 1, 0);
+            rodape.Controls.Add(gridRodape);
+
+            // Ordem de Dock no Form: Fill primeiro, depois Bottoms (de cima pra baixo), depois Tops (de baixo pra cima)
+            Controls.Add(centro);
+            Controls.Add(_painelLog);
+            Controls.Add(rodape);
+            Controls.Add(_bannerJogo);
+            Controls.Add(_bannerUpdates);
+            Controls.Add(_bannerInstalador);
+            Controls.Add(cabecalho);
+
             AcceptButton = _aplicar;
+        }
 
+        static void ConfigurarBanner(Panel banner, Color corBorda, Label texto, params Button[] botoes)
+        {
+            banner.Paint += (s, e) => Tema.PintarBorda(s, e, corBorda, baseBorda: true);
+            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            var dir = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Anchor = AnchorStyles.Right, Margin = Padding.Empty };
+            foreach (var b in botoes)
+            {
+                b.Font = Tema.FontePequena;
+                b.Padding = new Padding(10, 3, 10, 3);
+                b.Margin = new Padding(6, 7, 0, 0);
+                dir.Controls.Add(b);
+            }
+            grid.Controls.Add(texto, 0, 0);
+            grid.Controls.Add(dir, 1, 0);
+            banner.Controls.Add(grid);
+        }
+
+        void ConfigurarOwnerDrawLista()
+        {
+            _lista.DrawColumnHeader += (s, e) =>
+            {
+                using (var bg = new SolidBrush(Tema.SuperficieAlt)) e.Graphics.FillRectangle(bg, e.Bounds);
+                using (var pen = new Pen(Tema.Borda)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+                var rect = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 12), e.Bounds.Height);
+                TextRenderer.DrawText(e.Graphics, e.Header.Text, Tema.FontePequena, rect, Tema.TextoSecundario, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            };
+            _lista.DrawItem += (s, e) =>
+            {
+                Color fundo = e.Item.Selected ? Tema.Selecao : (e.ItemIndex % 2 == 0 ? Tema.Superficie : Tema.SuperficieAlt);
+                using (var bg = new SolidBrush(fundo)) e.Graphics.FillRectangle(bg, e.Bounds);
+            };
+            _lista.DrawSubItem += (s, e) =>
+            {
+                Color fundo = e.Item.Selected ? Tema.Selecao : (e.ItemIndex % 2 == 0 ? Tema.Superficie : Tema.SuperficieAlt);
+                using (var bg = new SolidBrush(fundo)) e.Graphics.FillRectangle(bg, e.Bounds);
+
+                var estado = e.Item.Tag as EstadoMod;
+                Color cor = Tema.Texto;
+                if (e.ColumnIndex == 1) cor = Tema.TextoSecundario;
+                else if (e.ColumnIndex == 2) cor = Tema.TextoSecundario;
+                else if (e.ColumnIndex == 3) cor = estado?.Remoto?.PreLancamento == true ? Tema.InfoTexto : Tema.Texto;
+                else if (e.ColumnIndex == 4 && estado != null) cor = CorDaSituacao(estado.Situacao);
+
+                var rect = e.Bounds;
+                if (e.ColumnIndex == 0)
+                {
+                    int boxSize = 14;
+                    int bx = rect.X + 8;
+                    int by = rect.Y + (rect.Height - boxSize) / 2;
+                    var boxRect = new Rectangle(bx, by, boxSize, boxSize);
+                    bool marcado = e.Item.Checked;
+                    using (var bBg = new SolidBrush(marcado ? Tema.Primario : Tema.Campo)) e.Graphics.FillRectangle(bBg, boxRect);
+                    using (var pen = new Pen(marcado ? Tema.PrimarioHover : Tema.Borda)) e.Graphics.DrawRectangle(pen, boxRect);
+                    if (marcado)
+                    {
+                        using (var pen = new Pen(Color.White, 1.8f))
+                        {
+                            e.Graphics.DrawLine(pen, bx + 3, by + 7, bx + 6, by + 10);
+                            e.Graphics.DrawLine(pen, bx + 6, by + 10, bx + 11, by + 4);
+                        }
+                    }
+                    rect = new Rectangle(bx + boxSize + 8, rect.Y, Math.Max(0, rect.Width - boxSize - 20), rect.Height);
+                }
+                else
+                {
+                    rect = new Rectangle(rect.X + 8, rect.Y, Math.Max(0, rect.Width - 12), rect.Height);
+                }
+
+                Font fonte = (e.ColumnIndex == 0 && estado?.Mod.Obrigatorio == true) ? Tema.FonteSubtitulo : Tema.FonteCorpo;
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, fonte, rect, cor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            };
+            _lista.Resize += (s, e) => AjustarUltimaColuna();
+        }
+
+        static Color CorDaSituacao(Situacao sit)
+        {
+            switch (sit)
+            {
+                case Situacao.Atualizado: return Tema.SucessoTexto;
+                case Situacao.Atualizacao:
+                case Situacao.Diferente:
+                case Situacao.LocalNovo: return Tema.AvisoTexto;
+                case Situacao.LocalAtualizado: return Tema.InfoTexto;
+                case Situacao.Erro: return Tema.ErroTexto;
+                default: return Tema.TextoSecundario;
+            }
+        }
+
+        void AjustarUltimaColuna()
+        {
+            if (_lista.Columns.Count < 5) return;
+            int fixas = _lista.Columns[0].Width + _lista.Columns[1].Width + _lista.Columns[2].Width + _lista.Columns[3].Width;
+            int restante = _lista.ClientSize.Width - fixas;
+            if (restante > 180) _lista.Columns[4].Width = restante;
+        }
+
+        void ConfigurarEventos()
+        {
             _beta.Checked = Config.Ler("beta") == "1";
             _dev.Checked = Local.Ativo;
             _editarPastasDev.Visible = _dev.Checked;
+
             _dev.CheckedChanged += (s, e) => AoTrocarDev();
             _editarPastasDev.LinkClicked += (s, e) => { if (EditarPastasDev()) Verificar(false); };
             _escolher.Click += (s, e) => EscolherPasta();
+            _btnEscolherBanner.Click += (s, e) => EscolherPasta();
             _verificar.Click += (s, e) => Verificar(true);
             _aplicar.Click += (s, e) => Aplicar();
+            _btnAtualizarTudo.Click += (s, e) => Aplicar();
             _jogar.Click += (s, e) => Jogar();
             _removerTudo.Click += (s, e) => RemoverTudo();
             _abrirMods.Click += (s, e) => { if (_jogo != null) AbrirPasta(Path.Combine(_jogo, "Mods")); };
             _beta.CheckedChanged += (s, e) => { Config.Gravar("beta", _beta.Checked ? "1" : "0"); Verificar(false); };
+
+            _btnAtualizarInstalador.Click += (s, e) => AtualizarInstalador();
+            _chipUpdateDispensado.LinkClicked += (s, e) => AtualizarInstalador();
+            _btnDispensarInstalador.Click += (s, e) =>
+            {
+                _avisoInstaladorDispensado = true;
+                AtualizarBanners();
+            };
+
+            _toggleLog.Click += (s, e) => AlternarLog(!_logAberto);
+
+            _busca.GotFocus += (s, e) =>
+            {
+                if (_busca.Text == PlaceholderBusca) { _busca.Text = ""; _busca.ForeColor = Tema.Texto; }
+            };
+            _busca.LostFocus += (s, e) =>
+            {
+                if (string.IsNullOrWhiteSpace(_busca.Text)) { _busca.Text = PlaceholderBusca; _busca.ForeColor = Tema.TextoDesabilitado; }
+            };
+            _busca.TextChanged += (s, e) => { if (_busca.Focused || _busca.Text != PlaceholderBusca) RepopularListaVisual(); };
+
+            _fTodos.Click += (s, e) => DefinirFiltro(FiltroLista.Todos);
+            _fInstalados.Click += (s, e) => DefinirFiltro(FiltroLista.Instalados);
+            _fAtualizacoes.Click += (s, e) => DefinirFiltro(FiltroLista.Atualizacoes);
+            _fComunidade.Click += (s, e) => DefinirFiltro(FiltroLista.Comunidade);
+
             _lista.ItemCheck += AoMarcar;
             _lista.ItemChecked += AoMarcado;
             _lista.SelectedIndexChanged += (s, e) => MostrarDetalhe();
-            _detalhe.LinkClicked += (s, e) => AbrirUrl(e.Link.LinkData as string);
-            _avisoInstalador.LinkClicked += (s, e) => AtualizarInstalador();
-            Shown += (s, e) => Verificar(true);
+            _detalheLink.LinkClicked += (s, e) => AbrirUrl(_detalheLink.Tag as string);
+
+            Shown += (s, e) => { ActiveControl = _lista; AjustarUltimaColuna(); Verificar(true); };
+        }
+
+        void AlternarLog(bool abrir)
+        {
+            _logAberto = abrir;
+            _painelLog.Visible = abrir;
+            _toggleLog.Text = abrir ? "▾ Log" : "▸ Log";
+        }
+
+        void DefinirFiltro(FiltroLista f)
+        {
+            _filtro = f;
+            AtualizarEstiloFiltros();
+            RepopularListaVisual();
+        }
+
+        void AtualizarEstiloFiltros()
+        {
+            var mapa = new[]
+            {
+                (_fTodos, FiltroLista.Todos),
+                (_fInstalados, FiltroLista.Instalados),
+                (_fAtualizacoes, FiltroLista.Atualizacoes),
+                (_fComunidade, FiltroLista.Comunidade),
+            };
+            foreach (var (btn, tipo) in mapa)
+            {
+                bool ativo = _filtro == tipo;
+                btn.BackColor = ativo ? Tema.Primario : Tema.BotaoSecundario;
+                btn.FlatAppearance.BorderColor = ativo ? Tema.Primario : Tema.Borda;
+                btn.FlatAppearance.MouseOverBackColor = ativo ? Tema.PrimarioHover : Tema.BotaoSecundarioHover;
+                btn.ForeColor = ativo ? Color.White : Tema.Texto;
+            }
         }
 
         // ---------------------------------------------------------------- consulta
@@ -138,7 +477,7 @@ namespace PbsuLoader
             if (_ocupado) return;
             _aceitarPre = _beta.Checked;
             _pastasDev = _dev.Checked ? Local.Pastas : null;
-            Rodar("Verificando...", () =>
+            Rodar("Verificando catálogo e atualizações...", () =>
             {
                 if (releerCatalogo || _cat == null)
                 {
@@ -158,7 +497,6 @@ namespace PbsuLoader
             });
         }
 
-        // Roda em segundo plano: o hash do GameAssembly.dll e a API do GitHub demoram.
         void Avaliar()
         {
             _estados = new List<EstadoMod>();
@@ -178,7 +516,6 @@ namespace PbsuLoader
                 builds.Remove(nome);
                 _estados.Add(Instalacao.Avaliar(m, _jogo, _reg, _aceitarPre, local));
             }
-            // O que sobrou são mods fora do catálogo: aparecem no fim da lista, só no modo desenvolvedor.
             foreach (var b in builds.OrderBy(b => b.Key))
                 _estados.Add(Instalacao.Avaliar(Local.ForaDoCatalogo(b.Key, b.Value), _jogo, _reg, _aceitarPre, b.Value));
         }
@@ -187,7 +524,7 @@ namespace PbsuLoader
         {
             if (_dev.Checked && Local.Pastas.Count == 0 && !EditarPastasDev())
             {
-                _dev.Checked = false; // cancelou sem pasta nenhuma
+                _dev.Checked = false;
                 return;
             }
             Local.Ativo = _dev.Checked;
@@ -207,57 +544,199 @@ namespace PbsuLoader
         {
             bool valido = _cat != null && Jogo.Valida(_jogo, _cat);
             _pasta.Text = _jogo ?? "";
+
+            // Chips do cabeçalho
             if (!valido)
             {
-                _infoJogo.Text = "Não achei o jogo. Clique em \"Escolher...\" e aponte o " + (_cat?.Executavel ?? "executável do jogo") + ".";
-                _infoJogo.ForeColor = Color.DarkRed;
-            }
-            else if (_versaoJogo != null)
-            {
-                _infoJogo.Text = "Versão do jogo: " + _versaoJogo + " (conhecida pelo catálogo).";
-                _infoJogo.ForeColor = SystemColors.ControlText;
+                DefinirChip(_chipJogo, "● Jogo não encontrado", Tema.BannerErroFundo, Tema.ErroTexto);
+                DefinirChip(_chipMelon, "● MelonLoader —", Tema.Campo, Tema.TextoSecundario);
             }
             else
             {
-                _infoJogo.Text = "Versão do jogo desconhecida: o jogo foi atualizado depois do último teste dos mods. Eles podem não funcionar.";
-                _infoJogo.ForeColor = Color.DarkOrange;
+                if (_versaoJogo != null)
+                    DefinirChip(_chipJogo, "● Jogo v" + _versaoJogo, Color.FromArgb(20, 44, 30), Tema.SucessoTexto);
+                else
+                    DefinirChip(_chipJogo, "● Versão desconhecida", Tema.BannerAvisoFundo, Tema.AvisoTexto);
+
+                if (_versaoMelon == null)
+                    DefinirChip(_chipMelon, "● MelonLoader ausente", Tema.BannerAvisoFundo, Tema.AvisoTexto);
+                else if (_versaoMelon == _cat.MelonVersao)
+                    DefinirChip(_chipMelon, "● MelonLoader " + _versaoMelon, Color.FromArgb(20, 44, 30), Tema.SucessoTexto);
+                else
+                    DefinirChip(_chipMelon, "● MelonLoader " + _versaoMelon + " → " + _cat.MelonVersao, Tema.BannerAvisoFundo, Tema.AvisoTexto);
             }
 
-            if (!valido) _infoMelon.Text = "MelonLoader: —";
-            else if (_versaoMelon == null) _infoMelon.Text = "MelonLoader: não instalado. \"Aplicar\" instala a versão " + _cat.MelonVersao + ".";
-            else if (_versaoMelon == _cat.MelonVersao) _infoMelon.Text = "MelonLoader " + _versaoMelon + " instalado.";
-            else _infoMelon.Text = "MelonLoader " + _versaoMelon + " instalado, mas os mods são testados com a " + _cat.MelonVersao + ". \"Aplicar\" troca de versão.";
+            // Sincroniza conjunto de marcados (primeira carga ou após avaliação)
+            _marcados.Clear();
+            bool primeiraVez = _reg == null || _reg.Mods.Count == 0;
+            foreach (var e in _estados)
+                if (e.Mod.Obrigatorio || e.Presente || (primeiraVez && e.Mod.Padrao))
+                    _marcados.Add(e.Mod.Id);
+            NormalizarConjunto();
 
-            if (_novoInstalador != null)
+            AtualizarContadoresFiltros();
+            RepopularListaVisual();
+            AtualizarBanners();
+            AtualizarBotaoAplicar();
+            MostrarDetalhe();
+            Habilitar();
+        }
+
+        static void DefinirChip(Label chip, string texto, Color fundo, Color cor)
+        {
+            chip.Text = texto;
+            chip.BackColor = fundo;
+            chip.ForeColor = cor;
+        }
+
+        void AtualizarContadoresFiltros()
+        {
+            int total = _estados.Count;
+            int inst = _estados.Count(e => e.Presente);
+            int upds = _estados.Count(TemAtualizacao);
+            int com = _estados.Count(e => e.Mod.Community);
+
+            _fTodos.Text = total > 0 ? $"Todos ({total})" : "Todos";
+            _fInstalados.Text = inst > 0 ? $"Instalados ({inst})" : "Instalados";
+            _fAtualizacoes.Text = upds > 0 ? $"Atualizações ({upds})" : "Atualizações";
+            _fComunidade.Text = com > 0 ? $"Comunidade ({com})" : "Comunidade";
+            AtualizarEstiloFiltros();
+        }
+
+        static bool TemAtualizacao(EstadoMod e)
+            => e.Situacao == Situacao.Atualizacao || e.Situacao == Situacao.LocalNovo;
+
+        void AtualizarBanners()
+        {
+            bool valido = _cat != null && Jogo.Valida(_jogo, _cat);
+
+            // Banner 1: atualização do próprio launcher
+            if (_novoInstalador != null && !_avisoInstaladorDispensado)
             {
-                _avisoInstalador.Text = "Há uma versão nova do instalador (" + _novoInstalador.Versao + "). Clique aqui para atualizar.";
-                _avisoInstalador.Visible = true;
+                _lblBannerInstalador.Text = $"Nova versão do PBSLoader disponível: v{Programa.Versao} → v{_novoInstalador.Versao}";
+                _bannerInstalador.Visible = true;
+                _chipUpdateDispensado.Visible = false;
             }
-            else _avisoInstalador.Visible = false;
+            else
+            {
+                _bannerInstalador.Visible = false;
+                if (_novoInstalador != null)
+                {
+                    _chipUpdateDispensado.Text = $"↑ Atualizar para v{_novoInstalador.Versao}";
+                    _chipUpdateDispensado.Visible = true;
+                }
+                else _chipUpdateDispensado.Visible = false;
+            }
+
+            // Banner 2: atualizações de mods marcados / MelonLoader
+            if (valido && _cat != null)
+            {
+                var pendentesUpdate = new List<string>();
+                if (_versaoMelon != null && _versaoMelon != _cat.MelonVersao)
+                    pendentesUpdate.Add("MelonLoader " + _cat.MelonVersao);
+                foreach (var e in _estados.Where(x => _marcados.Contains(x.Mod.Id) && (x.Situacao == Situacao.Atualizacao || x.Situacao == Situacao.LocalNovo)))
+                    pendentesUpdate.Add(e.Mod.Nome);
+
+                if (pendentesUpdate.Count > 0)
+                {
+                    string nomes = string.Join(", ", pendentesUpdate.Take(3)) + (pendentesUpdate.Count > 3 ? $" +{pendentesUpdate.Count - 3}" : "");
+                    _lblBannerUpdates.Text = pendentesUpdate.Count == 1
+                        ? $"1 atualização disponível: {nomes}"
+                        : $"{pendentesUpdate.Count} atualizações disponíveis: {nomes}";
+                    _bannerUpdates.Visible = true;
+                }
+                else _bannerUpdates.Visible = false;
+            }
+            else _bannerUpdates.Visible = false;
+
+            // Banner 3: jogo não encontrado ou versão desconhecida
+            if (!valido)
+            {
+                _lblBannerJogo.Text = "Jogo não encontrado automaticamente. Selecione a pasta onde está o " + (_cat?.Executavel ?? "Proton Bus Simulator.exe") + ".";
+                _bannerJogo.BackColor = Tema.BannerErroFundo;
+                _lblBannerJogo.ForeColor = Tema.ErroTexto;
+                _btnEscolherBanner.Visible = true;
+                _bannerJogo.Visible = true;
+            }
+            else if (_versaoJogo == null)
+            {
+                _lblBannerJogo.Text = "Versão do jogo desconhecida pelo catálogo: os mods foram testados em outra build e podem não funcionar.";
+                _bannerJogo.BackColor = Tema.BannerAvisoFundo;
+                _lblBannerJogo.ForeColor = Tema.AvisoTexto;
+                _btnEscolherBanner.Visible = false;
+                _bannerJogo.Visible = true;
+            }
+            else _bannerJogo.Visible = false;
+        }
+
+        void RepopularListaVisual()
+        {
+            string selecionadoId = _lista.SelectedItems.Count > 0 ? ((EstadoMod)_lista.SelectedItems[0].Tag).Mod.Id : null;
+            string termo = _busca.Text == PlaceholderBusca ? "" : _busca.Text.Trim();
 
             _marcando = true;
             _lista.BeginUpdate();
             _lista.Items.Clear();
-            bool primeiraVez = _reg == null || _reg.Mods.Count == 0;
             foreach (var e in _estados)
             {
+                if (_filtro == FiltroLista.Instalados && !e.Presente) continue;
+                if (_filtro == FiltroLista.Atualizacoes && !TemAtualizacao(e)) continue;
+                if (_filtro == FiltroLista.Comunidade && !e.Mod.Community) continue;
+                if (termo.Length > 0 &&
+                    e.Mod.Nome.IndexOf(termo, StringComparison.OrdinalIgnoreCase) < 0 &&
+                    e.Mod.Autor.IndexOf(termo, StringComparison.OrdinalIgnoreCase) < 0 &&
+                    e.Mod.Descricao.IndexOf(termo, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+
                 var it = new ListViewItem(e.Mod.Nome + (e.Mod.Obrigatorio ? " (obrigatório)" : "")) { Tag = e };
                 it.SubItems.Add(e.Mod.Estado);
-                it.SubItems.Add(e.Instalado?.Versao ?? (e.Presente ? "?" : ""));
-                it.SubItems.Add(e.Local != null ? "local" : e.Remoto != null ? e.Remoto.Versao + (e.Remoto.PreLancamento ? " (teste)" : "") : "");
+                it.SubItems.Add(e.Instalado?.Versao ?? (e.Presente ? "?" : "—"));
+                it.SubItems.Add(e.Local != null ? "local" : e.Remoto != null ? e.Remoto.Versao + (e.Remoto.PreLancamento ? " (teste)" : "") : "—");
                 it.SubItems.Add(TextoSituacao(e));
-                it.Checked = e.Mod.Obrigatorio || e.Presente || primeiraVez && e.Mod.Padrao;
-                if (e.Situacao == Situacao.Atualizacao || e.Situacao == Situacao.Diferente || e.Situacao == Situacao.LocalNovo) it.ForeColor = Color.DarkOrange;
-                else if (e.Situacao == Situacao.LocalAtualizado) it.ForeColor = Color.SteelBlue;
-                else if (e.Situacao == Situacao.Erro) it.ForeColor = Color.DarkRed;
-                else if (e.Situacao == Situacao.SemLancamento) it.ForeColor = SystemColors.GrayText;
+                it.Checked = _marcados.Contains(e.Mod.Id);
+                if (selecionadoId != null && string.Equals(e.Mod.Id, selecionadoId, StringComparison.OrdinalIgnoreCase))
+                    it.Selected = true;
                 _lista.Items.Add(it);
             }
-            Normalizar();
             _lista.EndUpdate();
             _marcando = false;
-            MostrarDetalhe();
-            Habilitar();
+            AjustarUltimaColuna();
+        }
+
+        void AtualizarBotaoAplicar()
+        {
+            int mudancas = ContarAcoesPendentes(out bool temInstalacaoOuUpdate);
+            if (mudancas == 0)
+            {
+                _aplicar.Text = "Tudo atualizado";
+                _aplicar.BackColor = Tema.BotaoSecundario;
+                _aplicar.FlatAppearance.BorderColor = Tema.Borda;
+                _aplicar.FlatAppearance.MouseOverBackColor = Tema.BotaoSecundarioHover;
+                _aplicar.ForeColor = Tema.TextoSecundario;
+            }
+            else
+            {
+                _aplicar.Text = temInstalacaoOuUpdate ? $"Aplicar ({mudancas})" : $"Remover ({mudancas})";
+                _aplicar.BackColor = Tema.Primario;
+                _aplicar.FlatAppearance.BorderColor = Tema.Primario;
+                _aplicar.FlatAppearance.MouseOverBackColor = Tema.PrimarioHover;
+                _aplicar.ForeColor = Color.White;
+            }
+        }
+
+        int ContarAcoesPendentes(out bool temInstalacaoOuUpdate)
+        {
+            temInstalacaoOuUpdate = false;
+            if (_cat == null || !Jogo.Valida(_jogo, _cat)) return 0;
+            int total = 0;
+            if (_versaoMelon != _cat.MelonVersao) { total++; temInstalacaoOuUpdate = true; }
+            foreach (var e in _estados)
+            {
+                bool quer = _marcados.Contains(e.Mod.Id);
+                if (quer && e.PrecisaInstalar) { total++; temInstalacaoOuUpdate = true; }
+                else if (!quer && e.Presente) total++;
+            }
+            return total;
         }
 
         string TextoSituacao(EstadoMod e)
@@ -265,38 +744,40 @@ namespace PbsuLoader
             string s;
             switch (e.Situacao)
             {
-                case Situacao.NaoInstalado: s = e.Local != null ? "Não instalado (\"Aplicar\" copia o build local)" : "Não instalado"; break;
+                case Situacao.NaoInstalado: s = e.Local != null ? "Não instalado (build local)" : "Não instalado"; break;
                 case Situacao.Atualizado: s = "Atualizado"; break;
                 case Situacao.Atualizacao: s = "Atualização: " + e.Instalado.Versao + " → " + e.Remoto.Versao; break;
-                case Situacao.Diferente: s = e.Remoto != null ? "Diferente do release (\"Aplicar\" substitui)" : "Instalado, sem release para comparar"; break;
+                case Situacao.Diferente: s = e.Remoto != null ? "Diferente do release (Aplicar restaura)" : "Instalado (sem release)"; break;
                 case Situacao.SemLancamento: s = "Sem release publicado"; break;
-                case Situacao.LocalAtualizado: s = "Build local (o mesmo que está em Mods)"; break;
-                case Situacao.LocalNovo: s = "Build local diferente do que está em Mods (\"Aplicar\" copia)"; break;
+                case Situacao.LocalAtualizado: s = "Build local atualizado"; break;
+                case Situacao.LocalNovo: s = "Build local mais novo (Aplicar copia)"; break;
                 default: s = "Erro ao consultar"; break;
             }
             if (_versaoJogo != null && e.Mod.VersoesDoJogo.Count > 0 && !e.Mod.VersoesDoJogo.Contains(_versaoJogo))
-                s += " · não testado na versão " + _versaoJogo + " do jogo";
+                s += " · não testado na v" + _versaoJogo;
             return s;
         }
 
         void MostrarDetalhe()
         {
-            _detalhe.Links.Clear();
             if (_lista.SelectedItems.Count == 0)
             {
-                _detalhe.Text = _estados.Count > 0 ? "Marque os mods que você quer no jogo e clique em \"Aplicar\". Desmarcar remove." : "";
+                _detalheTitulo.Text = "Selecione um mod para ver detalhes";
+                _detalheLink.Visible = false;
+                _detalheTexto.Text = _estados.Count > 0
+                    ? "Marque os mods desejados na lista acima e clique em \"Aplicar\". Desmarcar um mod instalado remove os arquivos dele."
+                    : "";
                 return;
             }
             var e = (EstadoMod)_lista.SelectedItems[0].Tag;
-            string cabeca = e.Mod.Nome + (e.Mod.Autor.Length > 0 ? " — por " + e.Mod.Autor : "");
-            string texto = cabeca + ". " + e.Mod.Descricao;
-            if (e.Mod.Dependencias.Count > 0) texto += " Precisa de: " + string.Join(", ", e.Mod.Dependencias) + ".";
-            if (e.Mod.Community) texto += e.Mod.Trusted ? " Da comunidade, de autor confiável." : " Da comunidade, sem revisão.";
-            if (e.Detalhe.Length > 0) texto += " (" + e.Detalhe + ")";
-            if (e.Mod.Pagina == null) { _detalhe.Text = texto; return; } // build local fora do catálogo
-            const string pagina = "  Página do mod";
-            _detalhe.Text = texto + pagina;
-            _detalhe.Links.Add(texto.Length + 2, pagina.Length - 2, e.Mod.Pagina);
+            _detalheTitulo.Text = e.Mod.Nome + (e.Mod.Autor.Length > 0 ? "  ·  por " + e.Mod.Autor : "");
+            string texto = e.Mod.Descricao;
+            if (e.Mod.Dependencias.Count > 0) texto += "  Requer: " + string.Join(", ", e.Mod.Dependencias) + ".";
+            if (e.Mod.Community) texto += e.Mod.Trusted ? "  [Comunidade · autor confiável]" : "  [Comunidade · sem revisão]";
+            if (e.Detalhe.Length > 0) texto += "  (" + e.Detalhe + ")";
+            _detalheTexto.Text = texto;
+            _detalheLink.Tag = e.Mod.Pagina;
+            _detalheLink.Visible = e.Mod.Pagina != null;
         }
 
         // ---------------------------------------------------------------- marcação com dependências
@@ -315,33 +796,38 @@ namespace PbsuLoader
             _marcando = true;
             try
             {
-                if (!a.Item.Checked)
+                if (a.Item.Checked)
                 {
-                    var itens = _lista.Items.Cast<ListViewItem>().ToList();
-                    // Um obrigatório depende dele: não dá para tirar.
-                    if (itens.Any(it => ((EstadoMod)it.Tag).Mod.Obrigatorio && Depende(((EstadoMod)it.Tag).Mod, e.Mod.Id)))
-                        a.Item.Checked = true;
-                    else
-                        foreach (var it in itens)
-                            if (it.Checked && Depende(((EstadoMod)it.Tag).Mod, e.Mod.Id)) it.Checked = false;
+                    _marcados.Add(e.Mod.Id);
                 }
-                Normalizar();
+                else
+                {
+                    if (_estados.Any(x => x.Mod.Obrigatorio && Depende(x.Mod, e.Mod.Id)))
+                        _marcados.Add(e.Mod.Id);
+                    else
+                    {
+                        _marcados.Remove(e.Mod.Id);
+                        foreach (var x in _estados)
+                            if (_marcados.Contains(x.Mod.Id) && Depende(x.Mod, e.Mod.Id))
+                                _marcados.Remove(x.Mod.Id);
+                    }
+                }
+                NormalizarConjunto();
+                foreach (ListViewItem it in _lista.Items)
+                    it.Checked = _marcados.Contains(((EstadoMod)it.Tag).Mod.Id);
             }
             finally { _marcando = false; }
+            AtualizarBanners();
+            AtualizarBotaoAplicar();
         }
 
-        // Obrigatórios e as dependências (diretas ou não) de tudo que está marcado ficam marcados.
-        // Quem chama põe _marcando, para os eventos de marcação não rodarem de novo.
-        void Normalizar()
+        void NormalizarConjunto()
         {
             var querer = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (ListViewItem it in _lista.Items)
-            {
-                var m = ((EstadoMod)it.Tag).Mod;
-                if (it.Checked || m.Obrigatorio) Incluir(m, querer);
-            }
-            foreach (ListViewItem it in _lista.Items)
-                if (!it.Checked && querer.Contains(((EstadoMod)it.Tag).Mod.Id)) it.Checked = true;
+            foreach (var e in _estados)
+                if (_marcados.Contains(e.Mod.Id) || e.Mod.Obrigatorio)
+                    Incluir(e.Mod, querer);
+            foreach (var id in querer) _marcados.Add(id);
         }
 
         void Incluir(ModDoCatalogo m, HashSet<string> querer)
@@ -371,18 +857,17 @@ namespace PbsuLoader
         {
             if (!Pronto()) return;
             Instalacao.GravarConfiaveis(_cat, _jogo, Log);
+            NormalizarConjunto();
+
             var instalar = new List<EstadoMod>();
             var remover = new List<EstadoMod>();
             var semRelease = new List<string>();
-            _marcando = true;
-            try { Normalizar(); }
-            finally { _marcando = false; }
-            foreach (ListViewItem it in _lista.Items)
+            foreach (var e in _estados)
             {
-                var e = (EstadoMod)it.Tag;
-                if (it.Checked && e.PrecisaInstalar) instalar.Add(e);
-                else if (it.Checked && e.Remoto == null && e.Local == null && !e.Presente) semRelease.Add(e.Mod.Nome);
-                else if (!it.Checked && e.Presente) remover.Add(e);
+                bool quer = _marcados.Contains(e.Mod.Id);
+                if (quer && e.PrecisaInstalar) instalar.Add(e);
+                else if (quer && e.Remoto == null && e.Local == null && !e.Presente) semRelease.Add(e.Mod.Nome);
+                else if (!quer && e.Presente) remover.Add(e);
             }
             bool melon = _versaoMelon != _cat.MelonVersao;
 
@@ -390,7 +875,7 @@ namespace PbsuLoader
             {
                 MessageBox.Show(this, semRelease.Count > 0
                         ? "Nada para fazer. Sem release publicado ainda: " + string.Join(", ", semRelease) + "."
-                        : "Está tudo como na lista.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        : "Está tudo atualizado conforme a lista.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -403,10 +888,10 @@ namespace PbsuLoader
             string warning = Instalacao.UnreviewedWarning(instalar);
             if (warning != null) resumo.Add("\n" + warning);
             var icon = warning != null ? MessageBoxIcon.Warning : MessageBoxIcon.Question;
-            if (MessageBox.Show(this, string.Join("\n", resumo), "Confirmar", MessageBoxButtons.OKCancel, icon) != DialogResult.OK)
+            if (MessageBox.Show(this, string.Join("\n", resumo), "Confirmar alterações", MessageBoxButtons.OKCancel, icon) != DialogResult.OK)
                 return;
 
-            Rodar("Aplicando...", () =>
+            Rodar("Aplicando alterações...", () =>
             {
                 try
                 {
@@ -414,9 +899,9 @@ namespace PbsuLoader
                     foreach (var e in instalar) Instalacao.Instalar(e, _jogo, _reg, Log);
                     foreach (var e in remover) Instalacao.Remover(e, _jogo, _reg, Log);
                     _reg.Salvar();
-                    Log("Pronto.");
+                    Log("Pronto. Todas as alterações foram aplicadas.");
                 }
-                finally { Avaliar(); } // mesmo com erro no meio: a lista mostra o que já foi feito
+                finally { Avaliar(); }
             });
         }
 
@@ -426,13 +911,14 @@ namespace PbsuLoader
             var presentes = _estados.Where(e => e.Presente).ToList();
             string msg = "Remover " + (presentes.Count > 0 ? string.Join(", ", presentes.Select(e => e.Mod.Nome)) + " e " : "") +
                 "o MelonLoader?\n\nAs configurações (pasta UserData) e mods que não vieram do catálogo ficam.";
-            if (MessageBox.Show(this, msg, "Desinstalar", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+            if (MessageBox.Show(this, msg, "Desinstalar tudo", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
             Rodar("Desinstalando...", () =>
             {
                 try
                 {
                     foreach (var e in presentes) Instalacao.Remover(e, _jogo, _reg, Log);
                     Instalacao.RemoverMelon(_jogo, Log);
+                    Log("Desinstalação concluída.");
                 }
                 finally { Avaliar(); }
             });
@@ -442,13 +928,13 @@ namespace PbsuLoader
         {
             if (_novoInstalador == null || _ocupado) return;
             var novo = _novoInstalador;
-            Rodar("Baixando o instalador " + novo.Versao + "...", () =>
+            Rodar("Baixando o PBSLoader " + novo.Versao + "...", () =>
             {
                 string baixado = AutoAtualizacao.Baixar(novo);
                 BeginInvoke((Action)(() =>
                 {
                     try { AutoAtualizacao.Trocar(baixado, _jogo ?? ""); }
-                    catch (Exception ex) { Log("Não consegui trocar o instalador: " + ex.Message); }
+                    catch (Exception ex) { Log("Erro ao trocar o instalador: " + ex.Message); AlternarLog(true); }
                 }));
             });
         }
@@ -504,29 +990,34 @@ namespace PbsuLoader
         void Rodar(string titulo, Action trabalho)
         {
             _ocupado = true;
+            _progresso.Visible = true;
             Habilitar();
             UseWaitCursor = true;
             Log(titulo);
+            bool erro = false;
             Task.Run(() =>
             {
                 try { trabalho(); }
                 catch (UnauthorizedAccessException ex)
                 {
+                    erro = true;
                     Log("Sem permissão para escrever na pasta do jogo (" + ex.Message + "). Se ele está em \"Arquivos de Programas\", abra o instalador como administrador.");
                 }
-                catch (Exception ex) { Log("Erro: " + ex.Message); }
+                catch (Exception ex) { erro = true; Log("Erro: " + ex.Message); }
             }).ContinueWith(_ =>
             {
                 if (IsDisposed || !IsHandleCreated) return;
                 BeginInvoke((Action)(() =>
-            {
-                if (IsDisposed) return;
-                _ocupado = false;
-                UseWaitCursor = false;
-                Preencher();
-                EscolherModDoSite();
-                Capturar();
-            }));
+                {
+                    if (IsDisposed) return;
+                    _ocupado = false;
+                    _progresso.Visible = false;
+                    UseWaitCursor = false;
+                    if (erro) AlternarLog(true);
+                    Preencher();
+                    EscolherModDoSite();
+                    Capturar();
+                }));
             });
         }
 
@@ -544,11 +1035,9 @@ namespace PbsuLoader
             Close();
         }
 
-        // Pedidos do site: a fila leva os ids vindos do pipe; o id da linha de comando insiste até a lista existir,
-        // e para depois (para não remarcar o que o usuário desmarcar à mão).
         void EscolherModDoSite()
         {
-            if (_lista.Items.Count == 0) return; // sem lista, não há onde marcar: os pedidos ficam na fila
+            if (_estados.Count == 0) return;
             while (_pendentes.Count > 0) TentarEscolher(_pendentes.Dequeue());
             if (_escolhidoDoSite || _modDoSite == null) return;
             _escolhidoDoSite = true;
@@ -557,20 +1046,31 @@ namespace PbsuLoader
 
         bool TentarEscolher(string id)
         {
-            var item = _lista.Items.Cast<ListViewItem>().FirstOrDefault(it =>
-                string.Equals(((EstadoMod)it.Tag).Mod.Id, id, StringComparison.OrdinalIgnoreCase));
-            if (item == null)
+            var estado = _estados.FirstOrDefault(e => string.Equals(e.Mod.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (estado == null)
             {
                 Log("O site pediu o mod \"" + id + "\", mas ele não está no catálogo.");
                 return false;
             }
-            _marcando = true;
-            try { item.Checked = true; Normalizar(); }
-            finally { _marcando = false; }
-            item.Selected = true;
-            item.Focused = true;
-            item.EnsureVisible();
-            Log("O site pediu o mod \"" + ((EstadoMod)item.Tag).Mod.Nome + "\": marcado para instalar — clique em \"Aplicar\".");
+            _marcados.Add(estado.Mod.Id);
+            NormalizarConjunto();
+            _filtro = FiltroLista.Todos;
+            _busca.Text = PlaceholderBusca;
+            _busca.ForeColor = Tema.TextoDesabilitado;
+            RepopularListaVisual();
+            foreach (ListViewItem it in _lista.Items)
+            {
+                if (string.Equals(((EstadoMod)it.Tag).Mod.Id, estado.Mod.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    it.Selected = true;
+                    it.Focused = true;
+                    it.EnsureVisible();
+                    break;
+                }
+            }
+            AtualizarBanners();
+            AtualizarBotaoAplicar();
+            Log("O site pediu o mod \"" + estado.Mod.Nome + "\": marcado para instalar — clique em \"Aplicar\".");
             return true;
         }
 
@@ -581,7 +1081,7 @@ namespace PbsuLoader
             var id = (mensagem ?? "").Trim();
             if (id.Length == 0) { Activate(); WindowState = FormWindowState.Normal; return; }
             if (!Protocolo.IdValido(id)) { Log("O site pediu um id de mod inválido."); return; }
-            if (_ocupado) { _pendentes.Enqueue(id); return; } // aplicação em curso: entra quando a lista voltar
+            if (_ocupado) { _pendentes.Enqueue(id); return; }
             _pendentes.Enqueue(id);
             EscolherModDoSite();
         }
@@ -589,14 +1089,15 @@ namespace PbsuLoader
         void Habilitar()
         {
             bool valido = _cat != null && Jogo.Valida(_jogo, _cat);
-            foreach (var c in new Control[] { _aplicar, _abrirMods, _jogar, _removerTudo, _lista }) c.Enabled = !_ocupado && valido;
-            _escolher.Enabled = _verificar.Enabled = _beta.Enabled = _dev.Enabled = _editarPastasDev.Enabled = !_ocupado;
+            foreach (var c in new Control[] { _aplicar, _abrirMods, _jogar, _removerTudo, _lista, _btnAtualizarTudo }) c.Enabled = !_ocupado && valido;
+            foreach (var c in new Control[] { _escolher, _btnEscolherBanner, _verificar, _beta, _dev, _editarPastasDev, _btnAtualizarInstalador, _btnDispensarInstalador }) c.Enabled = !_ocupado;
         }
 
         void Log(string linha)
         {
             if (InvokeRequired) { BeginInvoke((Action<string>)Log, linha); return; }
             _log.AppendText((_log.TextLength > 0 ? Environment.NewLine : "") + linha);
+            _statusRodape.Text = linha.Length > 72 ? linha.Substring(0, 69) + "..." : linha;
         }
 
         static void AbrirPasta(string pasta)

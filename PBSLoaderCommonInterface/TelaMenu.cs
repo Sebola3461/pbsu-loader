@@ -168,25 +168,37 @@ namespace PBSLoaderCommonInterface
 
         void JanelaCondicoes()
         {
-            var card = Kit.Modal(raiz, 460, out _condicoes);
+            var card = Kit.Modal(raiz, 540, out _condicoes);
             var cab = Kit.Novo("Cabecalho", card);
             Kit.Linha(cab, 12);
             Kit.Tam(cab, -1, 40);
             Kit.Tam(Kit.Texto(cab, "Condições da viagem", 22, Theme.Texto, true), -1, 40, 1);
             Kit.NovoBotao(cab, null, Ico.Fechar, Estilo.Icone, () => AbrirCondicoes(false), 36);
             Kit.Divisoria(card);
+
             var cond = Kit.Novo("Condicoes", card);
-            Kit.Coluna(cond, 0);
-            Chave(cond, ME + "/tgJogarANoite", ME, rotuloFixo: "Viajar à noite");
-            Chave(cond, ME + "/tgHorarioLocal", ME, rotuloFixo: "Usar o horário local");
-            Chave(cond, ME + "/tgChuva", ME, rotuloFixo: "Chuva");
-            Chave(cond, ME + "/tgNeve", ME, rotuloFixo: "Neve");
-            Chave(cond, ME + "/tgMascaras", ME, rotuloFixo: "Pessoas com máscara");
-            Secao(card, "Interface");
-            Chave(card, ME + "/tgSystemInfo", ME, rotuloFixo: "Mostrar informações do sistema");
-            // Clicar fora da janela fecha.
+            Kit.Coluna(cond, 8);
+            Secao(cond, "Clima e horário");
+            ChaveExplicadaF(cond, P(ME + "/tgJogarANoite"), "Viajar à noite",
+                "Inicia a partida no período noturno (luzes e faróis acesos).", ate: P(ME));
+            ChaveExplicadaF(cond, P(ME + "/tgHorarioLocal"), "Usar horário local",
+                "Sincroniza a hora do simulador com o relógio do seu computador.", ate: P(ME));
+            Chave(cond, ME + "/tgChuva", ME, moldura: true, rotuloFixo: "Chuva");
+            Chave(cond, ME + "/tgNeve", ME, moldura: true, rotuloFixo: "Neve");
+
+            Secao(cond, "Passageiros e diagnóstico");
+            Chave(cond, ME + "/tgMascaras", ME, moldura: true, rotuloFixo: "Passageiros usando máscara");
+            ChaveExplicadaF(cond, P(ME + "/tgSystemInfo"), "Mostrar informações do sistema",
+                "Exibe FPS e uso de memória no topo da tela.", "DIAGNÓSTICO", Theme.Dado, ate: P(ME));
+
             _condicoes.AddComponent<Button>().onClick.AddListener((UnityEngine.Events.UnityAction)(System.Action)(() => AbrirCondicoes(false)));
             _condicoes.SetActive(false);
+
+            Sync(() =>
+            {
+                if (_condicoes != null && _condicoes.activeSelf && Input.GetKeyDown(KeyCode.Escape))
+                    AbrirCondicoes(false);
+            });
         }
 
         internal void AbrirCondicoes(bool abrir)

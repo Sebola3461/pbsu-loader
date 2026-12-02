@@ -18,7 +18,20 @@ namespace PBSLoaderCommonUtils
     public static class Sdk
     {
         /// <summary>Versão da API (semver). Mudança no primeiro número quebra mods.</summary>
-        public const string Versao = "2.0.0";
+        public const string Versao = "2.2.0";
+
+        /// <summary>
+        /// <paramref name="instalada"/> é pelo menos <paramref name="minima"/>? Aceita "2", "2.1" ou "2.1.3". Mínima vazia
+        /// vale sempre; versão que não se lê não vale.
+        /// </summary>
+        public static bool Atende(string instalada, string minima)
+        {
+            if (string.IsNullOrWhiteSpace(minima)) return true;
+            return Version.TryParse(Normalizar(instalada), out var a) && Version.TryParse(Normalizar(minima), out var m) && a >= m;
+        }
+
+        // Version.TryParse recusa um número só ("2").
+        static string Normalizar(string v) => v == null ? null : v.Trim().Contains('.') ? v.Trim() : v.Trim() + ".0";
 
         /// <summary>
         /// Confere se o SDK instalado tem pelo menos <paramref name="versaoMinima"/>. Se não tiver, registra
@@ -26,7 +39,7 @@ namespace PBSLoaderCommonUtils
         /// </summary>
         public static bool Requer(string versaoMinima, string mod)
         {
-            if (Version.TryParse(Versao, out var atual) && Version.TryParse(versaoMinima, out var min) && atual >= min) return true;
+            if (Atende(Versao, versaoMinima)) return true;
             MelonLogger.Error($"[{mod}] precisa da PBSLoaderCommonUtils {versaoMinima} ou mais nova (instalada: {Versao}). Atualize pelo PBSLoader.");
             Avisos.Notificar("PBSLoaderCommonUtils", "requer-" + mod, Gravidade.Falha, $"{mod} precisa de uma PBSLoaderCommonUtils mais nova",
                 $"instalada {Versao}, pedida {versaoMinima}", 30f);

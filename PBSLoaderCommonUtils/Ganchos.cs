@@ -24,8 +24,22 @@ namespace PBSLoaderCommonUtils
     }
 
     /// <summary>
+    /// O jogo vai abrir um modelo glTF (.glb/.gltf) pelo Piglet: peça de ônibus (<c>part{N}_gltf</c>), tile de mapa ou
+    /// <see cref="Midia.Carregar.Modelo(string, Action{UnityEngine.GameObject})"/>. Trocar <see cref="Caminho"/> faz o
+    /// jogo abrir outro arquivo; o novo precisa existir, senão o original é mantido.
+    /// </summary>
+    public sealed class PedidoDeModeloGlb
+    {
+        /// <summary>O caminho que o jogo pediu.</summary>
+        public string Original { get; internal set; }
+        /// <summary>O caminho que será aberto. Inscritos seguintes veem o valor que o anterior deixou.</summary>
+        public string Caminho { get; set; }
+    }
+
+    /// <summary>
     /// Pontos do jogo onde os mods podem entrar sem escrever um patch Harmony. Cada um é um patch só, na
     /// PBSLoaderCommonUtils, e só dispara para o veículo do jogador (o tráfego usa os mesmos componentes).
+    /// Exceção: os ganchos de modelo glTF disparam para todo modelo que o jogo abre (ônibus, tiles, mods).
     /// A ordem é a da inscrição; a PBSLoaderCommonUtils (freio a ar, portas sem ar) vem antes de todos.
     /// Os argumentos são componentes do jogo: os campos podem mudar entre versões dele.
     /// </summary>
@@ -60,6 +74,46 @@ namespace PBSLoaderCommonUtils
         /// todo quadro. É onde se ajusta pitch e volume do AudioSource da camada (asOn).
         /// </summary>
         public static event Action<Il2Cpp.MepSomMotor> DepoisDoSomDoMotor { add => _depoisDoSomDoMotor.Add(value); remove => _depoisDoSomDoMotor.Remove(value); }
+
+        static readonly Inscritos<Action<PedidoDeModeloGlb>> _modeloGlbPedido = new("Ganchos.ModeloGlbPedido");
+        static readonly Inscritos<Action<UnityEngine.GameObject, string>> _modeloGlbCarregou = new("Ganchos.ModeloGlbCarregou");
+
+        /// <summary>
+        /// O jogo vai abrir um .glb/.gltf (CarregaGLB.CarregaModelo), antes de ler o arquivo. Dá para trocar o caminho
+        /// (absoluto; relativo vale a partir da pasta do jogo). Dispara para cada tile glTF que o mapa abre, inclusive
+        /// durante a direção: nada pesado aqui.
+        /// </summary>
+        public static event Action<PedidoDeModeloGlb> ModeloGlbPedido { add => _modeloGlbPedido.Add(value); remove => _modeloGlbPedido.Remove(value); }
+
+        /// <summary>
+        /// O Piglet terminou de importar um modelo glTF (CarregaGLB.OnComplete): o objeto raiz e o caminho aberto. No
+        /// ônibus, isso vem antes de o jogo ligar as peças pelo nome dos nós e trocar shaders (AjeitaShadersMateriais):
+        /// não renomeie nem remova nós aqui, e material trocado aqui pode ser sobrescrito. Para mexer depois do jogo, use
+        /// <see cref="Sdk.VeiculoTrocou"/>. Também dispara para cada tile glTF, inclusive durante a direção: trabalho
+        /// pesado aqui vira travada.
+        /// </summary>
+        public static event Action<UnityEngine.GameObject, string> ModeloGlbCarregou { add => _modeloGlbCarregou.Add(value); remove => _modeloGlbCarregou.Remove(value); }
+
+        internal static string AvisarModeloGlbPedido(string caminho)
+        {
+            if (_modeloGlbPedido.Vazio || Sdk.ModoSeguro) return caminho;
+            var p = new PedidoDeModeloGlb { Original = caminho, Caminho = caminho };
+            _modeloGlbPedido.Disparar(p);
+            if (string.Equals(p.Caminho, caminho, StringComparison.Ordinal)) return caminho;
+            if (string.IsNullOrEmpty(p.Caminho) || !System.IO.File.Exists(p.Caminho))
+            {
+                MelonLoader.MelonLogger.Warning($"[Ganchos.ModeloGlbPedido] caminho trocado não existe, mantido o original: {p.Caminho}");
+                return caminho;
+            }
+            MelonLoader.MelonLogger.Msg($"[Ganchos.ModeloGlbPedido] {caminho} -> {p.Caminho}");
+            return p.Caminho;
+        }
+
+        internal static void AvisarModeloGlbCarregou(UnityEngine.GameObject modelo, string caminho)
+        {
+            if (_modeloGlbCarregou.Vazio || Sdk.ModoSeguro || modelo == null) return;
+            _modeloGlbCarregou.Disparar(modelo, caminho);
+        }
 
         // ---------- patches ----------
 

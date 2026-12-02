@@ -49,6 +49,11 @@ namespace PBSLoaderCommonUtils.Midia
         public static GameObject Modelo(string caminho)
         {
             if (!Existe(caminho, "modelo")) return null;
+            if (CarregadorGlb.EhGltf(caminho))
+            {
+                MelonLoader.MelonLogger.Warning($"[Midia] glTF só carrega em vários quadros; use Modelo(caminho, pronto): {caminho}");
+                return null;
+            }
             try
             {
                 return caminho.EndsWith(".c1", StringComparison.OrdinalIgnoreCase)
@@ -56,6 +61,22 @@ namespace PBSLoaderCommonUtils.Midia
                     : _3DSReader.Import3DS(caminho, _3DSReader.tipoCarregamento.generico);
             }
             catch (Exception e) { Sdk.Registrar(e, "Midia.Modelo " + Path.GetFileName(caminho)); return null; }
+        }
+
+        /// <summary>
+        /// Modelo .glb/.gltf, .3ds ou .c1. O glTF é importado pelo Piglet do jogo (CarregaGLB, o mesmo caminho das peças
+        /// <c>part{N}_gltf</c> dos ônibus e dos tiles), em vários quadros: <paramref name="pronto"/> é chamado num quadro
+        /// seguinte, na thread principal, com o objeto raiz na origem, ou com null se falhar (cena trocada no meio
+        /// também conta). .3ds e .c1 chamam <paramref name="pronto"/> antes de retornar. A carga passa por
+        /// <see cref="Ganchos.ModeloGlbPedido"/> e <see cref="Ganchos.ModeloGlbCarregou"/>.
+        /// </summary>
+        public static void Modelo(string caminho, Action<GameObject> pronto)
+        {
+            if (pronto == null) throw new ArgumentNullException(nameof(pronto));
+            if (string.IsNullOrEmpty(caminho) || !CarregadorGlb.EhGltf(caminho)) { pronto(Modelo(caminho)); return; }
+            if (!Existe(caminho, "modelo")) { pronto(null); return; }
+            try { CarregadorGlb.Iniciar(caminho, pronto); }
+            catch (Exception e) { Sdk.Registrar(e, "Midia.Modelo " + Path.GetFileName(caminho)); pronto(null); }
         }
 
         static bool Existe(string caminho, string o)

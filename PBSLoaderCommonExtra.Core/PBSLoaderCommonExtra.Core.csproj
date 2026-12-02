@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>PBSLoaderCommonExtra.Core</AssemblyName>
+    <RootNamespace>PBSLoaderCommonExtra.Core</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RequiresGame>false</RequiresGame>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Tomlyn" Version="[0.20.0]" />
+    <PackageReference Include="MoonSharp" Version="[2.0.0]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PBSLoaderCommonExtra.Tests" />
+  </ItemGroup>
+
+</Project>

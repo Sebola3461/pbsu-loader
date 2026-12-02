@@ -1,0 +1,7 @@
+ManifestFileVersion: 0
+CRC: 1334206861
+AssetBundleManifest:
+  AssetBundleInfos:
+    Info_0:
+      Name: extra_shaders
+      Dependencies: {}

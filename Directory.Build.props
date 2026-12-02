@@ -13,6 +13,8 @@
     <MLDir Condition="'$(MLDir)' == ''">$(GameDir)\MelonLoader</MLDir>
     <Il2CppDir Condition="'$(Il2CppDir)' == ''">$(MLDir)\Il2CppAssemblies</Il2CppDir>
     <Instalar Condition="'$(Instalar)' == ''">true</Instalar>
+    <FmodDir Condition="'$(FmodDir)' == ''">$(FMOD_DIR)</FmodDir>
+    <TemFmod Condition="'$(FmodDir)' != '' And Exists('$(FmodDir)\api\studio\inc\fmod_studio.cs')">true</TemFmod>
     <Authors>nzrn</Authors>
   </PropertyGroup>
 </Project>

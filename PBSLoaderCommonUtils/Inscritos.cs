@@ -49,5 +49,11 @@ namespace PBSLoaderCommonUtils
             foreach (var d in ins.Lista)
                 try { d(a); } catch (Exception e) { ins.Erro(d, e); }
         }
+
+        internal static void Disparar<A, B>(this Inscritos<Action<A, B>> ins, A a, B b)
+        {
+            foreach (var d in ins.Lista)
+                try { d(a, b); } catch (Exception e) { ins.Erro(d, e); }
+        }
     }
 }

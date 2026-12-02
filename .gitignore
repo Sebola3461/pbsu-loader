@@ -7,3 +7,17 @@ Local.props
 # Saída do script de release
 dist/
 *.log
+
+__pycache__/
+
+# Saída do dotnet test --collect (cobertura)
+TestResultsExtra/
+
+# Projeto Unity dos shaders do Extra: só fonte, configurações e o bundle em Build/ entram
+PBSLoaderCommonExtra.Shaders/Library/
+PBSLoaderCommonExtra.Shaders/Temp/
+PBSLoaderCommonExtra.Shaders/Logs/
+PBSLoaderCommonExtra.Shaders/UserSettings/
+PBSLoaderCommonExtra.Shaders/obj/
+PBSLoaderCommonExtra.Shaders/*.csproj
+PBSLoaderCommonExtra.Shaders/*.sln

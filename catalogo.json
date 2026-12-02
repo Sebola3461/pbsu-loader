@@ -43,6 +43,20 @@
       "obrigatorio": true,
       "dependencias": ["PBSLoaderCommonUtils"],
       "versoesDoJogo": ["307"]
+    },
+    {
+      "id": "PBSLoaderCommonExtra",
+      "nome": "PBSLoaderCommonExtra",
+      "autor": "nzrn",
+      "descricao": "Fase Extra de ônibus: carrega ônibus feitos no Blender com 7 tipos de chassi, física customizada, painel interativo, telas Lua, monitores ao vivo, luzes reais, skins e som FMOD.",
+      "estado": "testado",
+      "repo": "Sebola3461/pbsu-loader",
+      "tag": "pbsloadercommonextra-v",
+      "arquivo": "PBSLoaderCommonExtra.zip",
+      "obrigatorio": false,
+      "padrao": true,
+      "dependencias": ["PBSLoaderCommonUtils", "PBSLoaderCommonInterface"],
+      "versoesDoJogo": ["307"]
     }
   ]
 }

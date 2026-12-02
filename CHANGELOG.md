@@ -2,6 +2,17 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## Instalador 0.3.0 (2026-12-02)
+
+- **Novo visual escuro (tema moderno):** cabeçalho unificado com chips de status do jogo e do MelonLoader, tabela customizada de alto contraste, cartão de detalhes do mod selecionado, barra de rodapé fixa com contagem de ações pendentes no botão **Aplicar** e botão **▶ Jogar** em destaque.
+- **Busca e filtros rápidos:** campo de busca instantânea e filtros por abas (**Todos**, **Instalados**, **Atualizações** e **Comunidade**) com contadores em tempo real, mantendo as marcações ao filtrar.
+- **Novo sistema de avisos de atualização:**
+  - Banner dedicado no topo quando há nova versão do **PBSLoader**, com ação direta **Atualizar launcher** e opção **Mais tarde** (que mantém um atalho discreto no cabeçalho).
+  - Banner dedicado quando há atualizações de mods marcados ou do MelonLoader, com botão **Atualizar tudo** em 1 clique.
+  - Banner de alerta contextual quando a pasta do jogo não é encontrada ou a versão do jogo é desconhecida.
+- **Log recolhível:** fica oculto por padrão (acessível em **▸ Log**) com resumo em tempo real no rodapé, e abre automaticamente se ocorrer algum erro.
+- **Catálogo oficial:** inclui o **PBSLoaderCommonExtra** (Fase Extra de ônibus) como mod oficial padrão do catálogo.
+
 ## PBSLoaderCommonExtra 0.1.0 (2026-12-02)
 
 Primeira versão pública da **Fase Extra** de ônibus para Proton Bus Simulator (versão 307 + MelonLoader 0.7.3).

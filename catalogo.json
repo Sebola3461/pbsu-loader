@@ -53,8 +53,7 @@
       "repo": "Sebola3461/pbsu-loader",
       "tag": "pbsloadercommonextra-v",
       "arquivo": "PBSLoaderCommonExtra.zip",
-      "obrigatorio": false,
-      "padrao": true,
+      "obrigatorio": true,
       "dependencias": ["PBSLoaderCommonUtils", "PBSLoaderCommonInterface"],
       "versoesDoJogo": ["307"]
     }

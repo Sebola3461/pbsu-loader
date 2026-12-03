@@ -2,6 +2,14 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonExtra 0.1.1 (2026-12-03)
+
+Correções na sincronização dos botões e seletores do painel 3D:
+
+- **Sincronização bidirecional entre UI, teclado e painel 3D:** botões `alternar` e `giratorio` agora acompanham alterações feitas pela interface do jogo (`TelaAltCarroceria`) ou atalhos de teclado mesmo quando também possuem `estado` associado, atualizando corretamente a trava interna e o `StateRegistry`.
+- **Botões giratórios com ações liga/desliga (`farol_baixo`, etc.):** passaram a sincronizar com o estado real do ônibus e respeitam o estado alvo por posição sem alternar indevidamente entre estágios ligados.
+- **Seletor giratório de farol (`seletor_farol`):** passa a ler o estado ao vivo do jogo, garante farol baixo aceso ao selecionar farol alto diretamente, aplica clamp ao número de posições e evita que a leitura do frame anterior desfaça o clique no mesmo frame.
+
 ## PBSLoaderCommonInterface 0.8.0 (2026-12-02)
 
 Grande revisão de fluxo, clareza e usabilidade em toda a interface dos menus e da partida:

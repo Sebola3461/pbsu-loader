@@ -77,7 +77,8 @@ public sealed class ButtonLogic
     /// <summary>Clique: devolve o comando do jogo, ou null se a trava não deixa ou o botão não tem comando.</summary>
     /// <param name="delta">Sentido do passo em botões giratórios (+1 clique esquerdo, -1 clique direito).</param>
     /// <param name="externalPosition">Posição atual vinda do jogo (quando o seletor controla uma ação do jogo).</param>
-    public ButtonEffect? Press(int delta = 1, int? externalPosition = null)
+    /// <param name="externalOn">Estado ligado atual vindo do jogo (quando um botão alternar acompanha uma ação do jogo).</param>
+    public ButtonEffect? Press(int delta = 1, int? externalPosition = null, bool? externalOn = null)
     {
         if (!Check().Allowed) return null;
         if (Section.Kind == ButtonKind.Rotary)
@@ -103,8 +104,9 @@ public sealed class ButtonLogic
         }
         else
         {
-            if (_state >= 0) _registry.SetFlag(_state, !_registry.GetFlag(_state));
-            else _latched = !_latched;
+            bool next = !(externalOn ?? On);
+            if (_state >= 0) _registry.SetFlag(_state, next);
+            else _latched = next;
         }
 
         return Section.Action == GameAction.None ? null : new ButtonEffect(Section.Action, true);
@@ -129,15 +131,22 @@ public sealed class ButtonLogic
         {
             int pos = externalPosition is { } ext ? ClampPosition(ext) : Position;
             _position = pos;
+            if (_state >= 0 && externalPosition is not null) _registry.Set(_state, pos);
             target = pos;
         }
         else
         {
+            if (Section.Kind == ButtonKind.Toggle && externalOn is { } extOn)
+            {
+                _latched = extOn;
+                if (_state >= 0) _registry.SetFlag(_state, extOn);
+            }
+
             target = Section.Kind switch
             {
                 ButtonKind.Hold => Held ? 1 : 0,
                 ButtonKind.Pulse => _flash > 0 ? 1 : 0,
-                _ => (externalOn ?? On) ? 1 : 0,
+                _ => On ? 1 : 0,
             };
         }
 

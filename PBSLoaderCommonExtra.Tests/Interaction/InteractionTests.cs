@@ -389,4 +389,47 @@ public class InteractionTests
         Assert.True(ok.Succeeded, string.Join("; ", ok.Diagnostics));
         Assert.Equal(GameAction.Horn, Assert.Single(ok.Manifest!.Buttons!).Action);
     }
+
+    [Fact]
+    public void ExternalSyncUpdatesLatchedToggleStateAndRegistry()
+    {
+        StateRegistry registry = Registry();
+        int key = registry.IndexOf("painel.chave");
+
+        var local = new ButtonLogic(new ButtonSection("B1", "Farol", ButtonKind.Toggle, null, GameAction.LowBeam, null, null, 3, new BlenderAxis(1, -1)), registry);
+        local.Step(0.5, externalOn: true);
+        Assert.True(local.On);
+        Assert.Equal(1, local.Depth);
+        local.Press(externalOn: true);
+        Assert.False(local.On);
+
+        var withState = new ButtonLogic(new ButtonSection("B2", "Farol", ButtonKind.Toggle, "painel.chave", GameAction.LowBeam, null, null, 3, new BlenderAxis(1, -1)), registry);
+        withState.Step(0.5, externalOn: true);
+        Assert.True(withState.On);
+        Assert.True(registry.GetFlag(key));
+        withState.Step(0.5, externalOn: false);
+        Assert.False(withState.On);
+        Assert.False(registry.GetFlag(key));
+    }
+
+    [Fact]
+    public void ExternalRotaryPositionSyncsAndClampsRegistryState()
+    {
+        StateRegistry registry = StateRegistry.Create(new[] { ValueDefinition.Number("painel.estagio", ValueOrigin.Package, "", 0, 0, 2) });
+        int stage = registry.IndexOf("painel.estagio");
+        var rotary = new ButtonLogic(
+            new ButtonSection("B", "Farol", ButtonKind.Rotary, "painel.estagio", GameAction.HeadlightSelector, null, null, 0, new BlenderAxis(2, -1), Positions: 3),
+            registry);
+
+        rotary.Step(1.0, externalPosition: 2);
+        Assert.Equal(2, rotary.Position);
+        Assert.Equal(2, registry.Values[stage]);
+        Assert.Equal(2, rotary.Depth, 4);
+
+        rotary.Step(1.0, externalPosition: 9);
+        Assert.Equal(2, rotary.Position);
+        rotary.Step(1.0, externalPosition: 0);
+        Assert.Equal(0, rotary.Position);
+        Assert.Equal(0, registry.Values[stage]);
+    }
 }

@@ -47,6 +47,7 @@ internal sealed class ExtraInteraction
         public Vector3 RotateAxis;
         public float RotateDeg;
         public Renderer[] Renderers = Array.Empty<Renderer>();
+        public int LastPressedFrame = -1;
     }
 
     sealed class Animated
@@ -148,11 +149,13 @@ internal sealed class ExtraInteraction
 
         float dt = Time.deltaTime;
         UpdatePointer();
+        int frame = Time.frameCount;
         foreach (Button button in _buttons)
             if (button.Node != null)
             {
-                bool? externalOn = ExternalToggleState(button.Logic.Section);
-                int? externalPos = ExternalRotaryPosition(button.Logic.Section);
+                bool syncExternal = button.LastPressedFrame != frame;
+                bool? externalOn = syncExternal ? ExternalToggleState(button.Logic.Section) : null;
+                int? externalPos = syncExternal ? ExternalRotaryPosition(button.Logic.Section, button.Logic.Position) : null;
                 double progress = button.Logic.Step(dt, externalOn, externalPos);
                 if (button.Logic.Section.Kind == ButtonKind.Rotary)
                 {
@@ -512,7 +515,7 @@ internal sealed class ExtraInteraction
 
         if (_held is not null && !Input.GetMouseButton(0))
         {
-            Run(_held.Logic.Release());
+            Run(_held.Logic.Release(), _held.Logic.Section.Kind);
             _held = null;
         }
 
@@ -520,11 +523,15 @@ internal sealed class ExtraInteraction
         {
             int delta = Input.GetMouseButtonDown(1) && !Input.GetMouseButtonDown(0) ? -1 : 1;
             bool allowed = hover.Logic.Check().Allowed;
-            ButtonEffect? effect = hover.Logic.Press(delta, ExternalRotaryPosition(hover.Logic.Section));
+            ButtonEffect? effect = hover.Logic.Press(
+                delta,
+                ExternalRotaryPosition(hover.Logic.Section, hover.Logic.Position),
+                ExternalToggleState(hover.Logic.Section));
             if (allowed && hover.Logic.Section.Event is { } evt) ButtonEvent?.Invoke(evt);
             if (!hover.Logic.Check().Allowed) { _blockedFlash = true; _blockedUntil = Time.unscaledTime + 1.5f; }
             if (hover.Logic.Held) _held = hover;
-            Run(effect);
+            if (effect is not null) hover.LastPressedFrame = Time.frameCount;
+            Run(effect, hover.Logic.Section.Kind);
         }
 
         if (!ReferenceEquals(hover, _hover)) { Glow(_hover, null); _blockedFlash = false; }
@@ -551,7 +558,7 @@ internal sealed class ExtraInteraction
             && solid.distance < button.distance - 0.01f;
     }
 
-    static void Run(ButtonEffect? effect)
+    static void Run(ButtonEffect? effect, ButtonKind kind = ButtonKind.Pulse)
     {
         if (effect is not { } e) return;
         if (e.Action == GameAction.Start)
@@ -569,9 +576,10 @@ internal sealed class ExtraInteraction
 
         // Os demais comandos do jogo são pulsos/alternâncias: dispara uma vez ao apertar, não de novo ao soltar.
         if (!e.Active) return;
+        if (kind == ButtonKind.Rotary && ExternalActionFlag(e.Action) is { } current && (e.Position > 0) == current) return;
         switch (e.Action)
         {
-            case GameAction.Electrics: Comandos.Eletrica(!Veiculo.EletricaLigada); break;
+            case GameAction.Electrics: Comandos.Eletrica(kind == ButtonKind.Rotary ? e.Position > 0 : !Veiculo.EletricaLigada); break;
             case GameAction.ParkingBrake: Comandos.FreioDeMao(); break;
             case GameAction.DoorRight1: Comandos.Porta(Lado.Direito, 1); break;
             case GameAction.DoorRight2: Comandos.Porta(Lado.Direito, 2); break;
@@ -629,6 +637,7 @@ internal sealed class ExtraInteraction
         }
         else
         {
+            if (!c.farolBaixoAceso) Comandos.FarolBaixo();
             if (!c.farolAltoAceso) Comandos.FarolAlto();
         }
     }
@@ -653,62 +662,79 @@ internal sealed class ExtraInteraction
         }
     }
 
-    static int? ExternalRotaryPosition(ButtonSection section)
+    static Farol CurrentHeadlight() =>
+        Avancado.Controles is { } c
+            ? (c.farolAltoAceso ? Farol.Alto : c.farolBaixoAceso ? Farol.Baixo : Farol.Desligado)
+            : Veiculo.Luzes.Farol;
+
+    static int? ExternalRotaryPosition(ButtonSection section, int currentPosition = 0)
     {
-        if (section.Kind != ButtonKind.Rotary || section.State is not null) return null;
-        return section.Action switch
+        if (section.Kind != ButtonKind.Rotary || section.Action == GameAction.None) return null;
+        int maxPos = Math.Max(2, section.Positions) - 1;
+        switch (section.Action)
         {
-            GameAction.HeadlightSelector => Veiculo.Luzes.Farol == Farol.Alto ? 2 : Veiculo.Luzes.Farol == Farol.Baixo ? 1 : 0,
-            GameAction.WiperSelector => Math.Clamp(Veiculo.Cabine.Limpadores, 0, Math.Max(2, section.Positions) - 1),
-            GameAction.GearSelector => Veiculo.Cambio.Marcha < 0 ? 0 : Veiculo.Cambio.Marcha == 0 ? 1 : 2,
-            _ => null,
-        };
+            case GameAction.HeadlightSelector:
+            {
+                int pos = CurrentHeadlight() == Farol.Alto ? 2 : CurrentHeadlight() == Farol.Baixo ? 1 : 0;
+                return Math.Clamp(pos, 0, maxPos);
+            }
+            case GameAction.WiperSelector:
+                return Math.Clamp(Veiculo.Cabine.Limpadores, 0, maxPos);
+            case GameAction.GearSelector:
+            {
+                int pos = Veiculo.Cambio.Marcha < 0 ? 0 : Veiculo.Cambio.Marcha == 0 ? 1 : 2;
+                return Math.Clamp(pos, 0, maxPos);
+            }
+            default:
+                if (ExternalActionFlag(section.Action) is not { } on) return null;
+                if (!on) return 0;
+                return currentPosition > 0 ? Math.Clamp(currentPosition, 1, maxPos) : maxPos;
+        }
     }
 
-    // Quando um botão tipo "alternar" não tem estado próprio mas controla uma ação do jogo cujo estado conhecemos,
-    // a posição afundada dele acompanha o estado real do ônibus (mesmo se o jogador usar o teclado).
-    static bool? ExternalToggleState(ButtonSection section)
+    // Quando um botão tipo "alternar" controla uma ação do jogo cujo estado conhecemos,
+    // a posição afundada (e o estado associado, se houver) acompanha o estado real do ônibus (UI ou teclado).
+    static bool? ExternalToggleState(ButtonSection section) =>
+        section.Kind == ButtonKind.Toggle ? ExternalActionFlag(section.Action) : null;
+
+    static bool? ExternalActionFlag(GameAction action) => action switch
     {
-        if (section.Kind != ButtonKind.Toggle || section.State is not null) return null;
-        return section.Action switch
-        {
-            GameAction.Electrics => Veiculo.EletricaLigada,
-            GameAction.ParkingBrake => Veiculo.Pedais.FreioDeMaoPuxado,
-            GameAction.DoorRight1 => DoorOpen(Lado.Direito, 1),
-            GameAction.DoorRight2 => DoorOpen(Lado.Direito, 2),
-            GameAction.DoorRight3 => DoorOpen(Lado.Direito, 3),
-            GameAction.DoorRight4 => DoorOpen(Lado.Direito, 4),
-            GameAction.DoorRight5 => DoorOpen(Lado.Direito, 5),
-            GameAction.DoorRight6 => DoorOpen(Lado.Direito, 6),
-            GameAction.DoorLeft1 => DoorOpen(Lado.Esquerdo, 1),
-            GameAction.DoorLeft2 => DoorOpen(Lado.Esquerdo, 2),
-            GameAction.DoorLeft3 => DoorOpen(Lado.Esquerdo, 3),
-            GameAction.DoorLeft4 => DoorOpen(Lado.Esquerdo, 4),
-            GameAction.DoorLeft5 => DoorOpen(Lado.Esquerdo, 5),
-            GameAction.DoorLeft6 => DoorOpen(Lado.Esquerdo, 6),
-            GameAction.AllDoors => Veiculo.Portas.AlgumaAberta,
-            GameAction.LowBeam => Veiculo.Luzes.Farol != Farol.Desligado,
-            GameAction.HighBeam => Veiculo.Luzes.Farol == Farol.Alto,
-            GameAction.LeftBlinker => Veiculo.Luzes.Seta == Seta.Esquerda,
-            GameAction.RightBlinker => Veiculo.Luzes.Seta == Seta.Direita,
-            GameAction.Hazard => Veiculo.Luzes.Seta == Seta.Alerta,
-            GameAction.InteriorLight1 => Comandos.LuzInternaAcesa(1),
-            GameAction.InteriorLight2 => Comandos.LuzInternaAcesa(2),
-            GameAction.InteriorLight3 => Comandos.LuzInternaAcesa(3),
-            GameAction.Wipers => Veiculo.Cabine.Limpadores == 1,
-            GameAction.WipersFast => Veiculo.Cabine.Limpadores == 2,
-            GameAction.AirConditioning => Veiculo.Cabine.ArCondicionadoLigado,
-            GameAction.RetarderAuto => Comandos.RetarderAutomatico,
-            GameAction.StopRequest => Veiculo.Cabine.ParadaSolicitada,
-            _ => null,
-        };
-    }
+        GameAction.Electrics => Veiculo.EletricaLigada,
+        GameAction.ParkingBrake => Veiculo.Pedais.FreioDeMaoPuxado,
+        GameAction.DoorRight1 => DoorOpen(Lado.Direito, 1),
+        GameAction.DoorRight2 => DoorOpen(Lado.Direito, 2),
+        GameAction.DoorRight3 => DoorOpen(Lado.Direito, 3),
+        GameAction.DoorRight4 => DoorOpen(Lado.Direito, 4),
+        GameAction.DoorRight5 => DoorOpen(Lado.Direito, 5),
+        GameAction.DoorRight6 => DoorOpen(Lado.Direito, 6),
+        GameAction.DoorLeft1 => DoorOpen(Lado.Esquerdo, 1),
+        GameAction.DoorLeft2 => DoorOpen(Lado.Esquerdo, 2),
+        GameAction.DoorLeft3 => DoorOpen(Lado.Esquerdo, 3),
+        GameAction.DoorLeft4 => DoorOpen(Lado.Esquerdo, 4),
+        GameAction.DoorLeft5 => DoorOpen(Lado.Esquerdo, 5),
+        GameAction.DoorLeft6 => DoorOpen(Lado.Esquerdo, 6),
+        GameAction.AllDoors => Veiculo.Portas.AlgumaAberta,
+        GameAction.LowBeam => CurrentHeadlight() != Farol.Desligado,
+        GameAction.HighBeam => CurrentHeadlight() == Farol.Alto,
+        GameAction.LeftBlinker => Veiculo.Luzes.Seta == Seta.Esquerda,
+        GameAction.RightBlinker => Veiculo.Luzes.Seta == Seta.Direita,
+        GameAction.Hazard => Veiculo.Luzes.Seta == Seta.Alerta,
+        GameAction.InteriorLight1 => Comandos.LuzInternaAcesa(1),
+        GameAction.InteriorLight2 => Comandos.LuzInternaAcesa(2),
+        GameAction.InteriorLight3 => Comandos.LuzInternaAcesa(3),
+        GameAction.Wipers => Veiculo.Cabine.Limpadores == 1,
+        GameAction.WipersFast => Veiculo.Cabine.Limpadores == 2,
+        GameAction.AirConditioning => Veiculo.Cabine.ArCondicionadoLigado,
+        GameAction.RetarderAuto => Comandos.RetarderAutomatico,
+        GameAction.StopRequest => Veiculo.Cabine.ParadaSolicitada,
+        _ => null,
+    };
 
     static string FormatButtonState(ButtonLogic logic)
     {
         if (logic.Section.Kind == ButtonKind.Rotary)
         {
-            int pos = ExternalRotaryPosition(logic.Section) ?? logic.Position;
+            int pos = ExternalRotaryPosition(logic.Section, logic.Position) ?? logic.Position;
             string label = logic.Section.Action switch
             {
                 GameAction.HeadlightSelector => pos switch { 0 => "Desligado", 1 => "Farol baixo", _ => "Farol alto" },

@@ -140,6 +140,14 @@ class Luz:
 
 
 @dataclass
+class AreaEmPe:
+    no: str
+    espacamento_m: float = 0.50
+    antes_da_catraca: bool = False
+    parte: int = 0
+
+
+@dataclass
 class Parte:
     indice: int
     massa_kg: float
@@ -241,6 +249,7 @@ class Onibus:
     monitores: list[Monitor] = field(default_factory=list)
     clipes: list[Clipe] = field(default_factory=list)
     luzes: list[Luz] = field(default_factory=list)
+    areas_em_pe: list[AreaEmPe] = field(default_factory=list)
     cameras: dict[str, str] = field(default_factory=dict)
     arquivo_modelo: str = "modelo.glb"
     som_modo: str = "classico"
@@ -277,8 +286,26 @@ def problemas(onibus: Onibus) -> list[str]:
             erros.append(f'Tela "{tela.no}": o script precisa ser um arquivo .lua.')
     erros += _problemas_som(onibus)
     erros += _problemas_luzes(onibus)
+    erros += _problemas_areas_em_pe(onibus)
     erros += _problemas_cameras_monitores(onibus)
     erros += _problemas_skins(onibus)
+    return erros
+
+
+def _problemas_areas_em_pe(onibus: Onibus) -> list[str]:
+    erros: list[str] = []
+    vistos: set[str] = set()
+    for area in onibus.areas_em_pe:
+        if not area.no.strip():
+            erros.append("Área de passageiros (em pé): falta o nome do objeto.")
+            continue
+        if area.no in vistos:
+            erros.append(f'Área de passageiros "{area.no}" aparece mais de uma vez.')
+        vistos.add(area.no)
+        if not 0.25 <= area.espacamento_m <= 2.0:
+            erros.append(f'Área em pé "{area.no}": espaçamento precisa ficar entre 0,25 m e 2,0 m.')
+        if not 0 <= area.parte <= len(onibus.partes):
+            erros.append(f'Área em pé "{area.no}": parte {area.parte} não existe neste chassi.')
     return erros
 
 
@@ -571,6 +598,12 @@ def pacote_toml(onibus: Onibus) -> str:
                 linhas.append(f"direcao = {_s(luz.direcao)}")
         if not math.isclose(luz.atmosfera, 1.0, abs_tol=1e-4):
             linhas.append(f"atmosfera = {_n(luz.atmosfera)}")
+    for area in onibus.areas_em_pe:
+        linhas += ["", "[[area_em_pe]]", f"no = {_s(area.no)}", f"espacamento_m = {_n(area.espacamento_m)}"]
+        if area.antes_da_catraca:
+            linhas.append("antes_da_catraca = true")
+        if area.parte > 0:
+            linhas.append(f"parte = {int(area.parte)}")
     return "\n".join(linhas) + "\n"
 
 

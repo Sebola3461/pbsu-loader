@@ -30,6 +30,9 @@ public static class ShellGenerator
     /// <summary>Nome do modelo convertido em <c>_gerado/</c>.</summary>
     public const string ModelFile = "modelo.glb";
 
+    /// <summary>Plano das áreas de passageiros em pé gerado em <c>_gerado/</c>.</summary>
+    public const string StandingAreasFile = "lugares_em_pe.json";
+
     const float SuspensionDistanceM = 0.4f;
 
     // Com a suspensão comprimida a carroceria desce até o curso dela; a caixa de colisão precisa ficar acima disso com
@@ -79,6 +82,7 @@ public static class ShellGenerator
         if (useClassicFile) files[ClassicSoundRewriter.GeneratedFileName] = classicSoundText!;
         foreach (DoorLayout door in layout.Doors) files[DoorFileName(door)] = DoorText(door, GroundY(manifest, layout));
         if (materials is not null) files[ExtraShaders.PlanFile] = JsonSerializer.Serialize(materials);
+        if (layout.StandingAreas is { Count: > 0 } standingAreas) files[StandingAreasFile] = JsonSerializer.Serialize(standingAreas);
 
         return new ShellFiles(manifest.Id + IniSuffix, IniText(manifest, layout, packageFolderName, useClassicFile, skinsFolder), files);
     }

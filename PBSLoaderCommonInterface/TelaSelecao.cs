@@ -841,39 +841,64 @@ namespace PBSLoaderCommonInterface
             Kit.Linha(cab, 12);
             Kit.Tam(cab, -1, 40);
             Kit.Tam(Kit.Texto(cab, "Opções avançadas do veículo", 22, Theme.Texto, true), -1, 40, 1);
-            Botao(cab, P_ + "btFecharTela", Ico.Fechar, Estilo.Icone, null, null, altura: 36);
+            var fechar = Botao(cab, P_ + "btFecharTela", Ico.Fechar, Estilo.Icone, null, null, altura: 36);
+            modal.AddComponent<Button>().onClick.AddListener((UnityEngine.Events.UnityAction)(System.Action)(() => fechar.btn.onClick.Invoke()));
             Kit.Divisoria(card);
 
-            var area = Kit.Novo("AreaScroll", card);
-            Kit.Tam(area, -1, 440);
-            var col = Kit.Lista(area, out _, 10);
+            var col = Kit.Lista(card, out _, 10);
+            var listaLe = Kit.Tam(col.parent.parent, -1, 40);
+            Sync(() =>
+            {
+                float h = Mathf.Clamp(col.rect.height, 40f, 480f);
+                if (Mathf.Abs(listaLe.preferredHeight - h) > 0.5f) listaLe.preferredHeight = listaLe.minHeight = h;
+            });
 
             var ate = P("botoes CONFIGS");
-            Kit.Tam(Kit.Rotulo(col, "Desempenho e gráficos"), -1, 18);
-            ChaveExplicadaF(col, P(P_ + "tgUsarVersaoLite"), "Modo Lite",
-                "Desativa animações internas, janelas e passageiros do ônibus para poupar RAM e ganhar FPS.",
-                "DESEMPENHO", Theme.ImpactoLeve, ate);
-            ChaveExplicadaF(col, P(P_ + "tgShadersLeves"), "Shaders leves",
-                "Substitui materiais complexos do veículo por versões mais simples e rápidas.",
-                "DESEMPENHO", Theme.ImpactoLeve, ate);
-            ChaveExplicadaF(col, P(P_ + "tgLimitarMetalico"), "Limitar reflexos metálicos",
-                "Reduz o brilho metálico exagerado na lataria em placas de vídeo mais simples.",
-                null, null, ate);
 
-            Kit.Espaco(col, 4);
-            Kit.Tam(Kit.Rotulo(col, "Simulação e visual do mod"), -1, 18);
-            ChaveExplicadaF(col, P(P_ + "tgUsarCobrador"), "Exibir cobrador",
-                "Mostra o cobrador na catraca dentro do ônibus (quando o mod possui o modelo).",
-                null, null, ate);
-            ChaveExplicadaF(col, P(P_ + "tgUsarPlacas"), "Placas personalizadas",
-                "Exibe as placas configuradas pelo mod ou pela pintura.",
-                null, null, ate);
+            void Secao(string titulo, bool espacoAntes, Func<Kit.Chave[]> criarItens)
+            {
+                var sp = espacoAntes ? Kit.Espaco(col, 4).gameObject : null;
+                var rot = Kit.Rotulo(col, titulo);
+                Kit.Tam(rot, -1, 18);
+                var chaves = criarItens();
+                Sync(() =>
+                {
+                    bool vis = false;
+                    foreach (var ch in chaves) if (ch.go.activeSelf) { vis = true; break; }
+                    if (rot.gameObject.activeSelf != vis) rot.gameObject.SetActive(vis);
+                    if (sp != null && sp.activeSelf != vis) sp.SetActive(vis);
+                });
+            }
 
-            Kit.Espaco(col, 4);
-            Kit.Tam(Kit.Rotulo(col, "Depuração"), -1, 18);
-            ChaveExplicadaF(col, P(P_ + "tgCarregarConsoleDebug"), "Console de depuração do mod",
-                "Abre uma janela técnica de diagnóstico durante o carregamento para criadores de mods.",
-                "AVANÇADO", Theme.Dado, ate);
+            Secao("Desempenho e gráficos", false, () => new[]
+            {
+                ChaveExplicadaF(col, P(P_ + "tgUsarVersaoLite"), "Modo Lite",
+                    "Desativa animações internas, janelas e passageiros do ônibus para poupar RAM e ganhar FPS.",
+                    "DESEMPENHO", Theme.ImpactoLeve, ate),
+                ChaveExplicadaF(col, P(P_ + "tgShadersLeves"), "Shaders leves",
+                    "Substitui materiais complexos do veículo por versões mais simples e rápidas.",
+                    "DESEMPENHO", Theme.ImpactoLeve, ate),
+                ChaveExplicadaF(col, P(P_ + "tgLimitarMetalico"), "Limitar reflexos metálicos",
+                    "Reduz o brilho metálico exagerado na lataria em placas de vídeo mais simples.",
+                    null, null, ate),
+            });
+
+            Secao("Simulação e visual do mod", true, () => new[]
+            {
+                ChaveExplicadaF(col, P(P_ + "tgUsarCobrador"), "Exibir cobrador",
+                    "Mostra o cobrador na catraca dentro do ônibus (quando o mod possui o modelo).",
+                    null, null, ate),
+                ChaveExplicadaF(col, P(P_ + "tgUsarPlacas"), "Placas personalizadas",
+                    "Exibe as placas configuradas pelo mod ou pela pintura.",
+                    null, null, ate),
+            });
+
+            Secao("Depuração", true, () => new[]
+            {
+                ChaveExplicadaF(col, P(P_ + "tgCarregarConsoleDebug"), "Console de depuração do mod",
+                    "Abre uma janela técnica de diagnóstico durante o carregamento para criadores de mods.",
+                    "AVANÇADO", Theme.Dado, ate),
+            });
         }
     }
 

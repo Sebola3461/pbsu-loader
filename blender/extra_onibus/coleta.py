@@ -69,6 +69,17 @@ def montar(cena) -> pacote.Onibus:
             ))
         elif papel == "BANCO":
             onibus.bancos_prefixo = BANCO_PREFIXO
+        elif papel == "AREA_EM_PE":
+            no_area = nome(objeto)
+            parte_area = dados.area_em_pe_parte if extra.chassi in pacote.CHASSIS_ARTICULADOS else 0
+            if parte_area == 0 and extra.chassi in pacote.CHASSIS_ARTICULADOS:
+                for idx_parte in range(1, len(onibus.partes) + 1):
+                    if no_area.startswith(prefixo_parte(idx_parte)):
+                        parte_area = idx_parte
+                        break
+            onibus.areas_em_pe.append(pacote.AreaEmPe(
+                no_area, dados.area_em_pe_espacamento, dados.area_em_pe_antes_catraca, parte_area,
+            ))
         elif papel == "JUNTA":
             parte = _parte(onibus, dados.parte)
             if parte:

@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
 using MelonLoader;
+using PBSLoaderCommonExtra.Core.Conversion;
 using PBSLoaderCommonExtra.Core.Interaction;
 using PBSLoaderCommonExtra.Core.Manifest;
 using PBSLoaderCommonExtra.Core.Screens;
+using PBSLoaderCommonExtra.Core.Shell;
 using PBSLoaderCommonExtra.Core.State.Expressions;
 using PBSLoaderCommonExtra.Rendering;
 using PBSLoaderCommonExtra.State;
@@ -301,10 +305,14 @@ internal sealed class ExtraInteraction
     {
         if (_manifest is null || Time.unscaledTime < _nextTry || Time.unscaledTime - _since > GiveUpSeconds || Veiculo.Raiz == null) return false;
         _nextTry = Time.unscaledTime + RetrySeconds;
-        int expected = (_manifest.Buttons?.Count ?? 0) + (_manifest.Animations?.Count ?? 0) + (_manifest.Lights?.Count ?? 0);
+        int standingCount = _manifest.StandingAreas?.Count ?? 0;
+        int expected = (_manifest.Buttons?.Count ?? 0) + (_manifest.Animations?.Count ?? 0) + (_manifest.Lights?.Count ?? 0) + standingCount;
         bool hasSliding = HasSlidingDoors(_manifest);
         if (expected == 0 && !hasSliding && _manifest.Clips is { Count: > 0 } && FirstAnimation(Veiculo.Raiz) == null) return false;
         if (expected == 0 && !hasSliding) { BindClips(); _bound = true; return true; }
+
+        bool timedOut = Time.unscaledTime - _since >= GiveUpSeconds - RetrySeconds;
+        if (standingCount > 0 && FindPortasController() == null && !timedOut) return false;
 
         Dictionary<string, Transform> nodes = IndexNodes(Veiculo.Raiz);
         int found = 0;
@@ -314,7 +322,9 @@ internal sealed class ExtraInteraction
             if (nodes.ContainsKey(Key(section.Node))) found++;
         foreach (LightSection section in _manifest.Lights ?? Array.Empty<LightSection>())
             if (nodes.ContainsKey(Key(section.Node))) found++;
-        if (found < expected && Time.unscaledTime - _since < GiveUpSeconds - RetrySeconds) return false;
+        foreach (StandingAreaSection area in _manifest.StandingAreas ?? Array.Empty<StandingAreaSection>())
+            if (nodes.ContainsKey(Key(area.Node))) found++;
+        if (found < expected && !timedOut) return false;
 
         var registry = _state.Session!.Registry;
         foreach (ButtonSection section in _manifest.Buttons ?? Array.Empty<ButtonSection>())
@@ -398,10 +408,109 @@ internal sealed class ExtraInteraction
 
         BindSlidingDoors();
         BindClips();
+        int standingSpots = BindStandingAreas(nodes);
         _bound = true;
         PanelOwnsLeftButton = _buttons.Count > 0;
-        _log.Msg($"painel: {_buttons.Count} botão(ões), {_animations.Count} animação(ões), {_lights.Count} luz(es), {_slidingDoors.Count} folha(s) deslizante(s), {_clips.Count} clipe(s)");
+        _log.Msg($"painel: {_buttons.Count} botão(ões), {_animations.Count} animação(ões), {_lights.Count} luz(es), {_slidingDoors.Count} folha(s) deslizante(s), {_clips.Count} clipe(s), {standingSpots} lugar(es) em pé");
         return true;
+    }
+
+    static Il2Cpp.MEPCtrlPortasPeds? FindPortasController() =>
+        Avancado.Controles?.scritptPortas ?? UnityEngine.Object.FindObjectOfType<Il2Cpp.MEPCtrlPortasPeds>();
+
+    int BindStandingAreas(Dictionary<string, Transform> nodes)
+    {
+        if (_manifest?.StandingAreas is not { Count: > 0 } || string.IsNullOrEmpty(Veiculo.Pasta)) return 0;
+        string planPath = Path.Combine(Veiculo.Pasta, ShellGenerator.StandingAreasFile);
+        if (!File.Exists(planPath))
+        {
+            _log.Warning($"área em pé: {ShellGenerator.StandingAreasFile} não encontrado em {Veiculo.Pasta}");
+            return 0;
+        }
+
+        List<StandingAreaPlan>? areas;
+        try
+        {
+            areas = JsonSerializer.Deserialize<List<StandingAreaPlan>>(File.ReadAllText(planPath));
+        }
+        catch (Exception ex)
+        {
+            _log.Warning($"área em pé: erro ao ler {ShellGenerator.StandingAreasFile}: {ex.Message}");
+            return 0;
+        }
+
+        if (areas is not { Count: > 0 }) return 0;
+        Il2Cpp.MEPCtrlPortasPeds? ctrl = FindPortasController();
+        if (ctrl == null)
+        {
+            _log.Warning("área em pé: MEPCtrlPortasPeds não encontrado no ônibus.");
+            return 0;
+        }
+
+        var transforms = new List<Transform>();
+        if (ctrl.pedsEmPe != null)
+            foreach (Transform t in ctrl.pedsEmPe)
+                if (t != null) transforms.Add(t);
+
+        var createdSeats = new List<(Il2Cpp.lugarNoBusao Seat, bool BeforeTurnstile, int Part)>();
+        foreach (StandingAreaPlan area in areas)
+        {
+            if (!nodes.TryGetValue(Key(area.Node), out Transform? areaNode))
+            {
+                _log.Warning($"área em pé \"{area.Node}\": nó não está no modelo.");
+                continue;
+            }
+
+            foreach (Renderer r in areaNode.GetComponentsInChildren<Renderer>(true))
+                if (r != null) r.enabled = false;
+
+            Transform body = areaNode.GetComponentInParent<Rigidbody>() is { } rb ? rb.transform : Veiculo.Raiz!;
+            foreach (StandingSpotPlan spot in area.Spots)
+            {
+                var go = new GameObject($"ExtraPaxPe.{createdSeats.Count + 1:000}");
+                Vector3 worldPos = areaNode.TransformPoint(new Vector3(spot.X, spot.Y, spot.Z));
+                Quaternion worldRot = areaNode.rotation * Quaternion.Euler(0f, spot.YawDeg, 0f);
+                go.transform.SetPositionAndRotation(worldPos, worldRot);
+                go.transform.SetParent(body, worldPositionStays: true);
+                go.transform.localScale = Vector3.one;
+
+                Il2Cpp.lugarNoBusao seat = go.AddComponent<Il2Cpp.lugarNoBusao>();
+                ApplyStandingFlags(seat, area.BeforeTurnstile, area.Part);
+                transforms.Add(go.transform);
+                createdSeats.Add((seat, area.BeforeTurnstile, area.Part));
+                _created.Add(go);
+            }
+        }
+
+        if (createdSeats.Count == 0) return 0;
+
+        ctrl.pedsEmPe = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Transform>(transforms.ToArray());
+        ctrl.AtualizaListaDeLugares();
+        ctrl.listaLugaresEmPe ??= new Il2CppSystem.Collections.Generic.List<Il2Cpp.lugarNoBusao>();
+
+        var known = new HashSet<IntPtr>();
+        for (int i = 0; i < ctrl.listaLugaresEmPe.Count; i++)
+            if (ctrl.listaLugaresEmPe[i] is { } existing && existing != null)
+                known.Add(existing.Pointer);
+
+        foreach ((Il2Cpp.lugarNoBusao seat, bool beforeTurnstile, int part) in createdSeats)
+        {
+            ApplyStandingFlags(seat, beforeTurnstile, part);
+            if (!known.Contains(seat.Pointer))
+                ctrl.listaLugaresEmPe.Add(seat);
+        }
+
+        return createdSeats.Count;
+    }
+
+    static void ApplyStandingFlags(Il2Cpp.lugarNoBusao seat, bool beforeTurnstile, int part)
+    {
+        seat.ehSentado = false;
+        seat.tahOcupado = false;
+        seat.temGenteMesmo = false;
+        seat.ehAntesDaCatraca = beforeTurnstile;
+        seat.ehT1 = part == 1;
+        seat.ehT2 = part >= 2;
     }
 
     static bool HasSlidingDoors(PackageManifest manifest)

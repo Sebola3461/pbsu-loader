@@ -157,6 +157,100 @@ public sealed class GltfDocument
     /// <summary>Malha do nó, ou null.</summary>
     public int? MeshOf(int index) => JsonRead.Int(Node(index)["mesh"]);
 
+    /// <summary>Remove a referência à malha do nó (mantendo o Transform na hierarquia, invisível).</summary>
+    public void RemoveMesh(int index) => Node(index).Remove("mesh");
+
+    /// <summary>
+    /// Lê todos os triângulos da malha <paramref name="mesh"/> no espaço local dela (suporta índices em byte/ushort/uint
+    /// e modos 4/5/6); devolve null se faltar POSITION em float ou houver índice fora da faixa.
+    /// </summary>
+    public IReadOnlyList<(Vector3 A, Vector3 B, Vector3 C)>? ReadTrianglePositions(int mesh)
+    {
+        if (JsonRead.Get(JsonRead.At(_glb.Json["meshes"], mesh), "primitives") is not JsonArray list) return null;
+        var triangles = new List<(Vector3 A, Vector3 B, Vector3 C)>();
+        foreach (JsonNode? item in list)
+        {
+            if (item is not JsonObject primitive || primitive["attributes"] is not JsonObject attributes) return null;
+            int mode = JsonRead.Int(primitive["mode"]) ?? 4;
+            if (mode is not (4 or 5 or 6)) continue;
+
+            if (JsonRead.Int(attributes["POSITION"]) is not int posIndex || ReadFloatAccessor(posIndex, 3) is not { } pos)
+                return null;
+            int vertexCount = pos.Length / 3;
+            int[]? indices = primitive["indices"] is not null ? ReadIndexAccessor(JsonRead.Int(primitive["indices"])) : null;
+            if (primitive["indices"] is not null && indices is null) return null;
+
+            int count = indices?.Length ?? vertexCount;
+            Vector3 Vertex(int idx)
+            {
+                int v = indices is null ? idx : indices[idx];
+                int p = v * 3;
+                return new Vector3(pos[p], pos[p + 1], pos[p + 2]);
+            }
+
+            bool Valid(int idx)
+            {
+                int v = indices is null ? idx : indices[idx];
+                return v >= 0 && v < vertexCount;
+            }
+
+            if (mode == 4)
+            {
+                for (int i = 0; i + 2 < count; i += 3)
+                {
+                    if (!Valid(i) || !Valid(i + 1) || !Valid(i + 2)) return null;
+                    triangles.Add((Vertex(i), Vertex(i + 1), Vertex(i + 2)));
+                }
+            }
+            else if (mode == 5)
+            {
+                for (int i = 0; i + 2 < count; i++)
+                {
+                    if (!Valid(i) || !Valid(i + 1) || !Valid(i + 2)) return null;
+                    triangles.Add((i & 1) == 0
+                        ? (Vertex(i), Vertex(i + 1), Vertex(i + 2))
+                        : (Vertex(i + 1), Vertex(i), Vertex(i + 2)));
+                }
+            }
+            else if (count >= 3)
+            {
+                if (!Valid(0)) return null;
+                Vector3 v0 = Vertex(0);
+                for (int i = 1; i + 1 < count; i++)
+                {
+                    if (!Valid(i) || !Valid(i + 1)) return null;
+                    triangles.Add((v0, Vertex(i), Vertex(i + 1)));
+                }
+            }
+        }
+
+        return triangles;
+    }
+
+    int[]? ReadIndexAccessor(int? index)
+    {
+        JsonNode? accessor = Accessor(index);
+        if (accessor is not JsonObject a || a["sparse"] is not null) return null;
+        int component = JsonRead.Int(a["componentType"]) ?? 0;
+        int elemBytes = component switch { 5121 => 1, 5123 => 2, 5125 => 4, _ => 0 };
+        if (elemBytes == 0 || !TryLocate(a, elemBytes, out int start, out int stride, out int count)) return null;
+
+        var values = new int[count];
+        Span<byte> bytes = stackalloc byte[4];
+        for (int i = 0; i < count; i++)
+        {
+            _glb.ReadBinary(start + i * stride, bytes[..elemBytes]);
+            values[i] = component switch
+            {
+                5121 => bytes[0],
+                5123 => BinaryPrimitives.ReadUInt16LittleEndian(bytes),
+                _ => (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes),
+            };
+        }
+
+        return values;
+    }
+
     /// <summary>Caixas (mín, máx) do POSITION de cada primitiva da malha, pelos <c>min</c>/<c>max</c> do acessor.</summary>
     public IEnumerable<(Vector3 Min, Vector3 Max)> MeshPositionBounds(int mesh)
     {
@@ -175,7 +269,7 @@ public sealed class GltfDocument
     {
         JsonNode? accessor = Accessor(index);
         if (accessor is not JsonObject a || a["sparse"] is not null || JsonRead.Int(a["componentType"]) != FloatComponent) return null;
-        if (!TryLocate(a, components, out int start, out int stride, out int count)) return null;
+        if (!TryLocate(a, components * 4, out int start, out int stride, out int count)) return null;
 
         var values = new float[count * components];
         Span<byte> bytes = stackalloc byte[4];
@@ -189,7 +283,7 @@ public sealed class GltfDocument
         return values;
     }
 
-    bool TryLocate(JsonObject accessor, int components, out int start, out int stride, out int count)
+    bool TryLocate(JsonObject accessor, int elementBytes, out int start, out int stride, out int count)
     {
         start = stride = count = 0;
         if (JsonRead.At(_glb.Json["bufferViews"], JsonRead.Int(accessor["bufferView"])) is not JsonObject view) return false;
@@ -198,10 +292,10 @@ public sealed class GltfDocument
         long viewStart = JsonRead.Int(view["byteOffset"]) ?? 0;
         long viewEnd = viewStart + (JsonRead.Int(view["byteLength"]) ?? 0);
         long first = viewStart + (JsonRead.Int(accessor["byteOffset"]) ?? 0);
-        stride = JsonRead.Int(view["byteStride"]) ?? components * 4;
+        stride = JsonRead.Int(view["byteStride"]) ?? elementBytes;
         count = JsonRead.Int(accessor["count"]) ?? 0;
-        long last = first + (long)stride * (count - 1) + components * 4L;
-        if (count <= 0 || stride < components * 4 || first < 0 || last > viewEnd || viewEnd > _glb.BinaryLength) return false;
+        long last = first + (long)stride * (count - 1) + elementBytes;
+        if (count <= 0 || stride < elementBytes || first < 0 || last > viewEnd || viewEnd > _glb.BinaryLength) return false;
 
         start = (int)first;
         return true;

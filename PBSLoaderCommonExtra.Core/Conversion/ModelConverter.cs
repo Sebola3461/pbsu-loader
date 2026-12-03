@@ -69,7 +69,9 @@ public static class ModelConverter
             return Fail(diagnostics, InvalidModel(file, steeringError));
 
         foreach (Rename rename in renames) document.RenameNode(rename.Node, rename.GameName);
-        MarkParts(document, manifest, renames);
+        MarkParts(document, manifest, renames, parts);
+        if (layout.StandingAreas is { Count: > 0 })
+            layout = FinalizeStandingAreas(document, manifest, layout);
         CompleteEmissiveTextures(container.Json);
         StripPunctualLights(container.Json);
         StripGltfCameras(container.Json);
@@ -193,6 +195,7 @@ public static class ModelConverter
                      .Concat((manifest.Animations ?? Array.Empty<Interaction.AnimationSection>()).Select(a => a.Node))
                      .Concat((manifest.Screens ?? Array.Empty<Screens.ScreenSection>()).Select(s => s.Node))
                      .Concat((manifest.Lights ?? Array.Empty<Interaction.LightSection>()).Select(l => l.Node))
+                     .Concat((manifest.StandingAreas ?? Array.Empty<StandingAreaSection>()).Select(a => a.Node))
                      .Concat(cameraNodes)
                      .Concat(monitorNodes)
                      .Distinct(StringComparer.Ordinal))
@@ -338,13 +341,40 @@ public static class ModelConverter
     }
 
     // Só os nós com o prefixo recebem a marca: o jogo muda o pai deles para a parte e os filhos vão junto.
-    static void MarkParts(GltfDocument document, PackageManifest manifest, List<Rename> renames)
+    static void MarkParts(GltfDocument document, PackageManifest manifest, List<Rename> renames, List<PartNodes> resolvedParts)
     {
         IReadOnlyList<PartSection> parts = manifest.Parts ?? Array.Empty<PartSection>();
         HashSet<int> renamed = renames.Select(r => r.Node).ToHashSet();
         for (int i = 0; i < parts.Count; i++)
             foreach (int node in PartRoots(document, parts[i].NodePrefix, renamed).ToList())
                 document.RenameNode(node, document.NodeName(node) + GameNodeNames.PartSuffix(i + 1));
+
+        foreach (StandingAreaSection area in manifest.StandingAreas ?? Array.Empty<StandingAreaSection>())
+        {
+            if (area.Part < 1 || area.Part > resolvedParts.Count) continue;
+            IReadOnlyList<int> found = document.FindNodes(area.Node);
+            if (found.Count != 1) continue;
+            int node = found[0];
+            if (resolvedParts[area.Part - 1].Nodes.Contains(node)) continue;
+            document.RenameNode(node, document.NodeName(node) + GameNodeNames.PartSuffix(area.Part));
+        }
+    }
+
+    static ModelLayout FinalizeStandingAreas(GltfDocument document, PackageManifest manifest, ModelLayout layout)
+    {
+        IReadOnlyList<StandingAreaSection> sections = manifest.StandingAreas ?? Array.Empty<StandingAreaSection>();
+        IReadOnlyList<StandingAreaPlan> sampled = layout.StandingAreas ?? Array.Empty<StandingAreaPlan>();
+        for (int i = 0; i < sampled.Count; i++)
+        {
+            string originalName = sampled[i].Node;
+            int node = i < sections.Count && sections[i].Part >= 1
+                ? document.FindNodes(originalName + GameNodeNames.PartSuffix(sections[i].Part)).FirstOrDefault(-1)
+                : -1;
+            if (node < 0) node = document.FindNodes(originalName).FirstOrDefault(-1);
+            if (node >= 0) document.RemoveMesh(node);
+        }
+
+        return layout;
     }
 
     static void CheckClips(PackageManifest manifest, GltfDocument document, ICollection<PackageDiagnostic> diagnostics)
@@ -471,9 +501,14 @@ public static class ModelConverter
         }
 
         var partNodes = new HashSet<int>(parts.SelectMany(p => p.Nodes));
-        (Vector3 Min, Vector3 Max)? bounds = MeasureBounds(document, world, n => !partNodes.Contains(n));
+        var standingNodes = new HashSet<int>();
+        foreach (StandingAreaSection area in manifest.StandingAreas ?? Array.Empty<StandingAreaSection>())
+            foreach (int n in document.FindNodes(area.Node))
+                standingNodes.Add(n);
+        (Vector3 Min, Vector3 Max)? bounds = MeasureBounds(document, world, n => !partNodes.Contains(n) && !standingNodes.Contains(n));
         if (bounds is null) diagnostics.Add(InvalidModel(file, "a cena não tem nenhuma malha."));
-        List<PartLayout> partLayouts = MeasureParts(manifest, document, world, parts, positions, diagnostics);
+        List<PartLayout> partLayouts = MeasureParts(manifest, document, world, parts, positions, standingNodes, diagnostics);
+        List<StandingAreaPlan> standingAreas = MeasureStandingAreas(manifest, document, world, diagnostics);
         if (diagnostics.Any(IsError)) return null;
 
         List<DoorLayout> doors = NumberDoors(manifest.Doors)
@@ -524,7 +559,49 @@ public static class ModelConverter
             doors, renames.Count(r => GameNodeNames.IsSeat(r.GameName)),
             bounds!.Value.Min, bounds.Value.Max, partLayouts.Count > 0 ? partLayouts : null,
             driverHead, passengerCam, leftMirror, rightMirror, middleMirror,
-            front2Left, front2Right, rear2Left, rear2Right);
+            front2Left, front2Right, rear2Left, rear2Right,
+            standingAreas.Count > 0 ? standingAreas : null);
+    }
+
+    static List<StandingAreaPlan> MeasureStandingAreas(PackageManifest manifest, GltfDocument document,
+        IReadOnlyDictionary<int, Matrix4x4> world, ICollection<PackageDiagnostic> diagnostics)
+    {
+        var result = new List<StandingAreaPlan>();
+        string file = manifest.Model.File;
+        foreach (StandingAreaSection area in manifest.StandingAreas ?? Array.Empty<StandingAreaSection>())
+        {
+            IReadOnlyList<int> found = document.FindNodes(area.Node);
+            if (found.Count != 1) continue;
+            int node = found[0];
+            if (!world.TryGetValue(node, out Matrix4x4 matrix))
+            {
+                diagnostics.Add(Error(DiagnosticCodes.NodeNotFound, file, $"O nó \"{area.Node}\" existe, mas não está na cena exportada."));
+                continue;
+            }
+
+            if (document.MeshOf(node) is not int mesh)
+            {
+                diagnostics.Add(InvalidModel(file, $"o nó \"{area.Node}\" de [[area_em_pe]] precisa ser um objeto 3D com malha (não um Empty)."));
+                continue;
+            }
+
+            IReadOnlyList<(Vector3 A, Vector3 B, Vector3 C)>? triangles = document.ReadTrianglePositions(mesh);
+            if (triangles is null)
+            {
+                diagnostics.Add(InvalidModel(file, $"a malha de \"{area.Node}\" não tem POSITION em float ou índices válidos."));
+                continue;
+            }
+
+            if (StandingAreaSampler.Sample(area, triangles, matrix, out string? error) is not { } spots)
+            {
+                diagnostics.Add(InvalidModel(file, error!));
+                continue;
+            }
+
+            result.Add(new StandingAreaPlan(area.Node, area.BeforeTurnstile, area.Part, spots));
+        }
+
+        return result;
     }
 
     static Vector3? MeasureOptionalPosition(GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world, string? nodeName) =>
@@ -543,7 +620,7 @@ public static class ModelConverter
     }
 
     static List<PartLayout> MeasureParts(PackageManifest manifest, GltfDocument document, IReadOnlyDictionary<int, Matrix4x4> world,
-        List<PartNodes> parts, Dictionary<string, Vector3> positions, ICollection<PackageDiagnostic> diagnostics)
+        List<PartNodes> parts, Dictionary<string, Vector3> positions, HashSet<int> standingNodes, ICollection<PackageDiagnostic> diagnostics)
     {
         var layouts = new List<PartLayout>();
         string file = manifest.Model.File;
@@ -558,7 +635,7 @@ public static class ModelConverter
             }
 
             HashSet<int> nodes = parts[i].Nodes;
-            (Vector3 Min, Vector3 Max)? bounds = MeasureBounds(document, world, nodes.Contains);
+            (Vector3 Min, Vector3 Max)? bounds = MeasureBounds(document, world, n => nodes.Contains(n) && !standingNodes.Contains(n));
             if (bounds is null)
             {
                 diagnostics.Add(InvalidModel(file, $"a parte {i + 1} não tem nenhuma malha."));

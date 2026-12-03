@@ -2,6 +2,14 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonInterface 0.8.1 (2026-12-03)
+
+- **Opções avançadas do veículo (`TelaOnibus`):** corrige o layout da lista rolável dentro da janela (que ficava presa em `100×100` px por faltar grupo de layout em `AreaScroll`), ajusta a altura da janela dinamicamente para os itens visíveis, oculta cabeçalhos de seções sem itens ativos (como `Depuração` fora do modo desenvolvedor) e fecha a janela ao clicar fora dela.
+
+## PBSLoaderCommonExtra 0.1.2 (2026-12-03)
+
+- **Área de passageiros em pé (`[[area_em_pe]]`):** novo papel **Área de passageiros (em pé)** no plugin do Blender (`extra_onibus` 0.1.2) e suporte completo no conversor/runtime para distribuir lugares em pé sobre os triângulos de uma malha 3D lisa (respeitando espaçamento, altura de piso, `antes_da_catraca` e reboques em articulados), ocultando a malha no jogo.
+
 ## PBSLoaderCommonExtra 0.1.1 (2026-12-03)
 
 Correções na sincronização dos botões e seletores do painel 3D:

@@ -60,7 +60,7 @@ public static class PackageBuilder
     /// versão. Não usa o identificador do módulo compilado: ele muda entre Debug e Release, e o jogo e o ExtraTool
     /// ficariam refazendo as cascas um do outro.
     /// </summary>
-    public const int GeneratorRevision = 10;
+    public const int GeneratorRevision = 11;
 
     /// <summary>Versão do Extra e revisão do gerador, gravadas no registro do build.</summary>
     public static string BuildFingerprint { get; } = $"{ExtraVersion}+g{GeneratorRevision}";
@@ -265,6 +265,8 @@ public static class PackageBuilder
         previous is not null && previous.Id == manifest.Id && previous.Fingerprint == BuildFingerprint && previous.Inputs == inputs
         && File.Exists(context.IniPath(manifest.Id))
         && File.Exists(Path.Combine(context.GeneratedDirectory, ShellGenerator.ModelFile))
+        && (manifest.StandingAreas is not { Count: > 0 }
+            || File.Exists(Path.Combine(context.GeneratedDirectory, ShellGenerator.StandingAreasFile)))
         && (manifest.Sound is not { Mode: SoundMode.Classic, ClassicFile: not null }
             || File.Exists(Path.Combine(context.GeneratedDirectory, ClassicSoundRewriter.GeneratedFileName)));
 

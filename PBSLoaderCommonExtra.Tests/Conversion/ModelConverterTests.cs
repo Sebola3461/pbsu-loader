@@ -479,4 +479,171 @@ public class ModelConverterTests
         Assert.Equal(new[] { 1, 1, 2 }, ModelConverter.NumberDoors(doors).Select(d => d.Number));
         Assert.Equal("_ldoor_2x1_", GameNodeNames.DoorLeaf(VehicleSide.Left, 2, 1));
     }
+
+    [Fact]
+    public void StandingAreaManifestValidatesFieldsAndConflicts()
+    {
+        using var folder = new PBSLoaderCommonExtra.Tests.Manifest.PackageFolder();
+        folder.WriteManifest("""
+            formato = 1
+            id = "teste"
+            nome = "Teste"
+            autor = "Autor"
+            versao = "1.0.0"
+
+            [modelo]
+            arquivo = "modelo.glb"
+
+            [chassi]
+            tipo = "rigido"
+            massa_kg = 11000
+
+            [rodas]
+            raio_m = 0.52
+            dianteira_esquerda = "Roda.DE"
+            dianteira_direita = "Roda.DD"
+            traseira_esquerda = "Roda.TE"
+            traseira_direita = "Roda.TD"
+
+            [[area_em_pe]]
+            no = "Area.Frente"
+            espacamento_m = 0.45
+            antes_da_catraca = true
+
+            [[area_em_pe]]
+            no = "Area.Salao"
+            """);
+        ManifestReadResult ok = PackageManifestReader.Read(folder.Path);
+
+        Assert.True(ok.Succeeded, string.Join("; ", ok.Diagnostics));
+        Assert.Equal(2, ok.Manifest!.StandingAreas!.Count);
+        Assert.Equal(new StandingAreaSection("Area.Frente", 0.45, true, 0), ok.Manifest.StandingAreas[0]);
+        Assert.Equal(new StandingAreaSection("Area.Salao", 0.50, false, 0), ok.Manifest.StandingAreas[1]);
+
+        folder.WriteManifest("""
+            formato = 1
+            id = "teste"
+            nome = "Teste"
+            autor = "Autor"
+            versao = "1.0.0"
+
+            [modelo]
+            arquivo = "modelo.glb"
+
+            [chassi]
+            tipo = "rigido"
+            massa_kg = 11000
+
+            [rodas]
+            raio_m = 0.52
+            dianteira_esquerda = "Roda.DE"
+            dianteira_direita = "Roda.DD"
+            traseira_esquerda = "Roda.TE"
+            traseira_direita = "Roda.TD"
+
+            [[area_em_pe]]
+            no = "Area.Invalida"
+            espacamento_m = 0.1
+            parte = 1
+
+            [[area_em_pe]]
+            no = "Roda.DE"
+            """);
+        ManifestReadResult bad = PackageManifestReader.Read(folder.Path);
+
+        Assert.False(bad.Succeeded);
+        Assert.Contains(bad.Diagnostics, d => d.Message.Contains("espacamento_m"));
+        Assert.Contains(bad.Diagnostics, d => d.Code == DiagnosticCodes.DuplicateNode);
+        Assert.Contains(bad.Diagnostics, d => d.Message.Contains("parte"));
+    }
+
+    [Fact]
+    public void StandingAreaSamplesMeshTrianglesHidesMeshAndWritesPlan()
+    {
+        TestGlb glb = BlenderBus();
+        // Plano 2m x 3m em Y=0.45 (dois triângulos indexados em ushort)
+        int pos = glb.Accessor(new float[]
+        {
+            -1f, 0.45f, -1.5f,
+             1f, 0.45f, -1.5f,
+             1f, 0.45f,  1.5f,
+            -1f, 0.45f,  1.5f,
+        }, "VEC3", 4);
+        int areaMesh = ((JsonArray)glb.Json["meshes"]!).Count;
+        // Índice ushort manual via TestGlb helper inline
+        int idxBytesBefore = ((JsonArray)glb.Json["bufferViews"]!).Count;
+        byte[] idxBytes = new byte[12];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(idxBytes.AsSpan(0), 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(idxBytes.AsSpan(2), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(idxBytes.AsSpan(4), 2);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(idxBytes.AsSpan(6), 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(idxBytes.AsSpan(8), 2);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(idxBytes.AsSpan(10), 3);
+        int idxAccessor = glb.Accessor(new float[] { }, "SCALAR", 0); // dummy overwritten below
+        GlbContainer rawBefore = GlbContainer.Read(glb.Build(), "m.glb", new List<PackageDiagnostic>())!;
+        byte[] oldBin = new byte[rawBefore.BinaryLength];
+        rawBefore.ReadBinary(0, oldBin);
+        int idxOffset = oldBin.Length;
+        byte[] newBin = new byte[idxOffset + idxBytes.Length];
+        Buffer.BlockCopy(oldBin, 0, newBin, 0, idxOffset);
+        Buffer.BlockCopy(idxBytes, 0, newBin, idxOffset, idxBytes.Length);
+        ((JsonArray)rawBefore.Json["bufferViews"]!).Add(new JsonObject { ["buffer"] = 0, ["byteOffset"] = idxOffset, ["byteLength"] = idxBytes.Length });
+        ((JsonArray)rawBefore.Json["accessors"]!)[idxAccessor] = new JsonObject
+        {
+            ["bufferView"] = idxBytesBefore + 1,
+            ["componentType"] = 5123,
+            ["count"] = 6,
+            ["type"] = "SCALAR",
+        };
+        ((JsonArray)rawBefore.Json["meshes"]!).Add(new JsonObject
+        {
+            ["primitives"] = new JsonArray(new JsonObject
+            {
+                ["attributes"] = new JsonObject { ["POSITION"] = pos },
+                ["indices"] = idxAccessor,
+            }),
+        });
+        int areaNodeIdx = ((JsonArray)rawBefore.Json["nodes"]!).Count;
+        ((JsonArray)rawBefore.Json["nodes"]!).Add(new JsonObject
+        {
+            ["name"] = "Area.EmPe",
+            ["mesh"] = areaMesh,
+        });
+        ((JsonArray)rawBefore.Json["scenes"]![0]!["nodes"]!).Add(areaNodeIdx);
+        byte[] glbBytes = TestGlb.Pack(System.Text.Encoding.UTF8.GetBytes(rawBefore.Json.ToJsonString()), newBin);
+
+        PackageManifest manifest = Manifest(doors: TwoRightDoors) with
+        {
+            StandingAreas = new[] { new StandingAreaSection("Area.EmPe", 0.50, BeforeTurnstile: true, Part: 0) },
+        };
+        ConversionResult converted = ModelConverter.Convert(manifest, glbBytes);
+        Assert.True(converted.Succeeded, string.Join("; ", converted.Diagnostics));
+
+        StandingAreaPlan area = Assert.Single(converted.Layout!.StandingAreas!);
+        Assert.Equal("Area.EmPe", area.Node);
+        Assert.True(area.BeforeTurnstile);
+        Assert.True(area.Spots.Count >= 12);
+        Assert.All(area.Spots, spot => Assert.InRange(spot.Y, 0.449f, 0.451f));
+
+        // O nó convertido perde a malha (fica invisível) mas permanece na cena como Transform
+        GltfDocument reopened = Reopen(converted.Glb!);
+        int convertedAreaNode = Assert.Single(reopened.FindNodes("Area.EmPe"));
+        Assert.Null(reopened.MeshOf(convertedAreaNode));
+
+        PBSLoaderCommonExtra.Core.Shell.ShellFiles shell = PBSLoaderCommonExtra.Core.Shell.ShellGenerator.Generate(manifest, converted.Layout!, "teste");
+        Assert.True(shell.GeneratedFiles.ContainsKey(PBSLoaderCommonExtra.Core.Shell.ShellGenerator.StandingAreasFile));
+    }
+
+    [Fact]
+    public void StandingAreaWithoutMeshIsRejected()
+    {
+        TestGlb glb = BlenderBus();
+        glb.Node("Area.Vazia", new[] { 0f, 0.5f, 0f }, withMesh: false);
+        PackageManifest manifest = Manifest(doors: TwoRightDoors) with
+        {
+            StandingAreas = new[] { new StandingAreaSection("Area.Vazia") },
+        };
+
+        SingleError(ModelConverter.Convert(manifest, glb.Build()), DiagnosticCodes.InvalidModel);
+    }
 }

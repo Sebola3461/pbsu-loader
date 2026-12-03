@@ -5,7 +5,7 @@ import tomllib
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "extra_onibus"))
 import pacote  # noqa: E402
-from pacote import Animacao, Botao, Clipe, Luz, Monitor, Onibus, Parte, Porta, Tela, Valor  # noqa: E402
+from pacote import Animacao, AreaEmPe, Botao, Clipe, Luz, Monitor, Onibus, Parte, Porta, Tela, Valor  # noqa: E402
 
 
 def onibus(**mudancas) -> Onibus:
@@ -328,6 +328,24 @@ def test_multiaxle_and_superarticulated_chassis_round_trip():
     # Validação quando faltam as rodas extras
     assert "traseira 2 esquerda" in frases(onibus(chassi="trucado"))
     assert "dianteira 2 esquerda" in frases(onibus(chassi="trucado_frontal"))
+
+
+def test_standing_areas_round_trip_and_validation():
+    bus = onibus(
+        areas_em_pe=[
+            AreaEmPe("Area.Frente", espacamento_m=0.45, antes_da_catraca=True, parte=0),
+            AreaEmPe("Area.Salao", espacamento_m=0.55, antes_da_catraca=False, parte=0),
+        ],
+    )
+    assert pacote.problemas(bus) == []
+    data = tomllib.loads(pacote.pacote_toml(bus))
+    assert data["area_em_pe"] == [
+        {"no": "Area.Frente", "espacamento_m": 0.45, "antes_da_catraca": True},
+        {"no": "Area.Salao", "espacamento_m": 0.55},
+    ]
+
+    bad = frases(onibus(areas_em_pe=[AreaEmPe("A", espacamento_m=0.1, parte=1), AreaEmPe("A")]))
+    assert "espaçamento" in bad and "parte" in bad and "mais de uma vez" in bad
     assert "2ª roda esquerda" in frases(onibus(
         chassi="superarticulado",
         partes=[Parte(1, 8500, "ExtraParte1.", "Reboque.E", "Reboque.D", "Junta")],

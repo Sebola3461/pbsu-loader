@@ -11,6 +11,7 @@ PAPEIS = [
     ("VOLANTE", "Volante", "Gira com a direção"),
     ("PORTA", "Folha de porta", "Uma folha de uma porta de passageiros"),
     ("BANCO", "Banco", "Lugar de passageiro sentado"),
+    ("AREA_EM_PE", "Área de passageiros (em pé)", "Malha lisa onde os passageiros podem ficar em pé (fica invisível no jogo)"),
     ("JUNTA", "Junta", "Pivô da articulação entre duas partes"),
     ("SANFONA", "Sanfona", "Fole ou aro central da articulação entre duas partes"),
     ("BOTAO", "Botão", "Botão clicável do painel"),
@@ -184,6 +185,12 @@ class ExtraObjeto(bpy.types.PropertyGroup):
     papel: EnumProperty(name="Papel no Extra", items=PAPEIS, default="NENHUM")
     roda_posicao: EnumProperty(name="Posição", items=POSICOES_RODA)
     parte: IntProperty(name="Parte", description="1 = primeira parte depois da frente", min=1, max=2, default=1)
+    area_em_pe_espacamento: FloatProperty(name="Espaçamento (m)", min=0.25, max=2.0, default=0.50,
+                                          description="Distância mínima entre passageiros em pé na área")
+    area_em_pe_antes_catraca: BoolProperty(name="Antes da catraca", default=False,
+                                           description="Marca os lugares desta área como antes da catraca")
+    area_em_pe_parte: IntProperty(name="Parte (0 = frente)", min=0, max=2, default=0,
+                                  description="0 = frente/rígido, 1 = 1º reboque, 2 = 2º reboque")
     sanfona_miolo: BoolProperty(name="Aro central (miolo)", description="Fica no meio da junta (50% de cada parte) sem esticar como o fole")
     voltas: FloatProperty(name="Voltas de batente a batente", min=0.5, max=8, default=2.5)
     porta_lado: EnumProperty(name="Lado", items=[("direito", "Direito", ""), ("esquerdo", "Esquerdo", "")])

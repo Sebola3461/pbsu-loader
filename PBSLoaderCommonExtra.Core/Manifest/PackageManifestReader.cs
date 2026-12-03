@@ -71,9 +71,10 @@ public static class PackageManifestReader
     const string ParameterArrayName = "parametro";
     const string PartsArrayName = "parte";
     const string MonitorArrayName = "monitor";
+    const string StandingAreaArrayName = "area_em_pe";
     static readonly string[] ArrayNames =
     {
-        DoorsArrayName, StateArrayName, ParameterArrayName, PartsArrayName, MonitorArrayName,
+        DoorsArrayName, StateArrayName, ParameterArrayName, PartsArrayName, MonitorArrayName, StandingAreaArrayName,
         Interaction.InteractionSectionsReader.ButtonArrayName, Interaction.InteractionSectionsReader.AnimationArrayName,
         Interaction.InteractionSectionsReader.ClipArrayName, Interaction.InteractionSectionsReader.LightArrayName,
         Screens.ScreenSectionsReader.ArrayName,
@@ -141,16 +142,17 @@ public static class PackageManifestReader
         List<MonitorSection> monitors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)
             ? new List<MonitorSection>()
             : ReadMonitors(document, values, diagnostics);
+        List<StandingAreaSection> standingAreas = ReadStandingAreas(document, parts, diagnostics);
         List<Screens.ScreenSection> screens = Screens.ScreenSectionsReader.Read(document, packageDirectory, FileName, diagnostics);
 
         CheckDuplicateNodes(wheels, steering, doors, seats, parts, diagnostics);
-        CheckInteractionNodes(buttons, animations, screens, lights, monitors, wheels, steering, doors, seats, parts, diagnostics);
+        CheckInteractionNodes(buttons, animations, screens, lights, monitors, standingAreas, wheels, steering, doors, seats, parts, diagnostics);
 
         bool hasErrors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         if (hasErrors || model is null || chassis is null || wheels is null)
             return new ManifestReadResult(null, diagnostics);
 
-        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values, parts, buttons, animations, clips, screens, sound, lights, skins, cameras, monitors);
+        var manifest = new PackageManifest(format!.Value, id!, name!, author!, version!, model, chassis, wheels, steering, doors, seats, values, parts, buttons, animations, clips, screens, sound, lights, skins, cameras, monitors, standingAreas);
         return new ManifestReadResult(manifest, diagnostics);
     }
 
@@ -342,6 +344,33 @@ public static class PackageManifestReader
         return monitors;
     }
 
+    static List<StandingAreaSection> ReadStandingAreas(TomlDocument document, IReadOnlyList<PartSection> parts, ICollection<PackageDiagnostic> diagnostics)
+    {
+        var areas = new List<StandingAreaSection>();
+        foreach (TomlSection section in document.Sections.Where(s => s.Name == StandingAreaArrayName && s.IsArrayItem))
+        {
+            var reader = new SectionReader(section, FileName, diagnostics);
+            string? node = reader.String("no", required: true);
+            double? spacing = reader.Number("espacamento_m", required: false, min: 0.25, max: 2.0, fallback: 0.50);
+            bool? beforeTurnstile = reader.Bool("antes_da_catraca", required: false, fallback: false);
+            int? part = reader.Integer("parte", required: false, min: 0, max: 2, fallback: 0);
+            reader.ReportUnknownKeys();
+            if (part is { } partValue && partValue > parts.Count)
+            {
+                reader.ReportAt("parte", DiagnosticCodes.InvalidValue,
+                    parts.Count == 0
+                        ? "\"parte\" só pode ser maior que 0 em ônibus articulado com [[parte]]."
+                        : $"\"parte\" precisa ficar entre 0 e {parts.Count}.");
+            }
+
+            if (node is null || spacing is null || beforeTurnstile is null || part is null || part.Value > parts.Count) continue;
+
+            areas.Add(new StandingAreaSection(node, spacing.Value, beforeTurnstile.Value, part.Value));
+        }
+
+        return areas;
+    }
+
     static SoundPackageSection? ReadSound(TomlSection section, string packageDirectory, ICollection<PackageDiagnostic> diagnostics)
     {
         var reader = new SectionReader(section, FileName, diagnostics);
@@ -474,6 +503,7 @@ public static class PackageManifestReader
     // Um nó só pode ser um botão ou uma animação, e nunca uma peça que o jogo já move (roda, volante, porta, junta).
     static void CheckInteractionNodes(List<Interaction.ButtonSection> buttons, List<Interaction.AnimationSection> animations,
         List<Screens.ScreenSection> screens, List<Interaction.LightSection> lights, List<MonitorSection> monitors,
+        List<StandingAreaSection> standingAreas,
         WheelsSection? wheels, SteeringWheelSection? steering, List<DoorSection> doors, SeatsSection? seats, List<PartSection> parts,
         ICollection<PackageDiagnostic> diagnostics)
     {
@@ -483,12 +513,12 @@ public static class PackageManifestReader
         taken.UnionWith(parts.Select(p => p.Joint));
 
         var used = new HashSet<string>(StringComparer.Ordinal);
-        foreach (string node in buttons.Select(b => b.Node).Concat(animations.Select(a => a.Node)).Concat(screens.Select(s => s.Node)).Concat(lights.Select(l => l.Node)).Concat(monitors.Select(m => m.ScreenNode)))
+        foreach (string node in buttons.Select(b => b.Node).Concat(animations.Select(a => a.Node)).Concat(screens.Select(s => s.Node)).Concat(lights.Select(l => l.Node)).Concat(monitors.Select(m => m.ScreenNode)).Concat(standingAreas.Select(a => a.Node)))
         {
             if (taken.Contains(node))
-                diagnostics.Add(NodeError($"O nó \"{node}\" já é uma peça do ônibus (roda, volante, porta ou junta); botão, animação, tela, monitor e luz precisam de nó próprio."));
+                diagnostics.Add(NodeError($"O nó \"{node}\" já é uma peça do ônibus (roda, volante, porta ou junta); botão, animação, tela, monitor, luz e área em pé precisam de nó próprio."));
             else if (!used.Add(node))
-                diagnostics.Add(NodeError($"O nó \"{node}\" aparece em mais de um [[botao]]/[[animar]]/[[tela]]/[[monitor]]/[[luz]]."));
+                diagnostics.Add(NodeError($"O nó \"{node}\" aparece em mais de um [[botao]]/[[animar]]/[[tela]]/[[monitor]]/[[luz]]/[[area_em_pe]]."));
             else if (seats is not null && node.StartsWith(seats.Prefix, StringComparison.Ordinal))
                 diagnostics.Add(NodeError($"O nó \"{node}\" começa com o prefixo dos bancos (\"{seats.Prefix}\") e viraria banco também."));
         }

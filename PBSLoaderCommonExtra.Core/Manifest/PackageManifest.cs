@@ -198,6 +198,17 @@ public sealed record MonitorSection(
     double RefreshHz = 15,
     bool FlipHorizontal = false);
 
+/// <summary>Um item de <c>[[area_em_pe]]</c>: malha 3D lisa usada para distribuir passageiros em pé no ônibus.</summary>
+/// <param name="Node">Nó do GLB com a malha da área (fica oculta no jogo).</param>
+/// <param name="SpacingM">Espaçamento mínimo entre passageiros em pé, em metros.</param>
+/// <param name="BeforeTurnstile">Se os lugares desta área ficam antes da catraca.</param>
+/// <param name="Part">Parte do ônibus (0 = frente/rígido, 1 = 1º reboque, 2 = 2º reboque).</param>
+public sealed record StandingAreaSection(
+    string Node,
+    double SpacingM = 0.50,
+    bool BeforeTurnstile = false,
+    int Part = 0);
+
 /// <summary>
 /// O <c>pacote.toml</c> de um ônibus Extra, já validado. <c>Values</c> são os estados e parâmetros declarados em
 /// <c>[[estado]]</c> e <c>[[parametro]]</c> (lista vazia quando não há); <c>Parts</c>, as partes do articulado depois
@@ -226,4 +237,5 @@ public sealed record PackageManifest(
     IReadOnlyList<Interaction.LightSection>? Lights = null,
     SkinsSection? Skins = null,
     CamerasSection? Cameras = null,
-    IReadOnlyList<MonitorSection>? Monitors = null);
+    IReadOnlyList<MonitorSection>? Monitors = null,
+    IReadOnlyList<StandingAreaSection>? StandingAreas = null);

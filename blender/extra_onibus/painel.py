@@ -109,6 +109,7 @@ class EXTRA_PT_objeto(bpy.types.Panel):
         "TELA": ("tela_largura", "tela_altura", "tela_script", "tela_hz"),
         "MONITOR": ("monitor_camera", "monitor_quando_predef", "monitor_quando", "monitor_largura", "monitor_altura", "monitor_fov", "monitor_hz", "monitor_espelhar"),
         "LUZ": ("luz_quando_predef", "luz_quando", "luz_intensidade", "luz_alcance_m", "luz_atmosfera", "luz_tipo", "luz_cor", "luz_angulo", "luz_direcao"),
+        "AREA_EM_PE": ("area_em_pe_espacamento", "area_em_pe_antes_catraca", "area_em_pe_parte"),
         "CAMERA": ("camera_funcao",),
     }
 
@@ -142,6 +143,8 @@ class EXTRA_PT_objeto(bpy.types.Panel):
             if campo == "botao_bloqueado" and not dados.botao_requer.strip():
                 continue
             if campo == "parte" and dados.papel == "RODA" and not dados.roda_posicao.startswith("parte"):
+                continue
+            if campo == "area_em_pe_parte" and context.scene.extra_onibus.chassi not in ("articulado", "superarticulado", "biarticulado"):
                 continue
             if dados.papel == "PORTA":
                 if campo == "porta_angulo" and dados.porta_animacao != "girar":

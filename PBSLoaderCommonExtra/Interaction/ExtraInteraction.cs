@@ -969,25 +969,25 @@ internal sealed class ExtraInteraction
                 Vector3.zero, new Vector3(endRadius, endRadius, beamLen));
             busLight.VolumeRenderer = beamRenderer;
             busLight.VolumeMaterial = beamMat;
-            busLight.BaseVolumeIntensity = Mathf.Clamp(0.14f + intensityLog * 0.14f, 0.10f, 0.55f);
+            busLight.BaseVolumeIntensity = Mathf.Clamp(0.09f + intensityLog * 0.11f, 0.08f, 0.42f);
 
-            float lensRadius = Mathf.Clamp((float)section.RangeM * 0.045f, 0.14f, 0.45f);
+            float lensRadius = Mathf.Clamp((float)section.RangeM * 0.038f, 0.12f, 0.38f);
             (Renderer haloRenderer, Material haloMat) = CreateVolumeChild(
                 parent, "ExtraLuzHalo", VolumetricLightMesh.Sphere(), shader, color, 0f, 2.5f,
                 new Vector3(0f, 0f, 0.03f), Vector3.one * lensRadius);
             busLight.HaloRenderer = haloRenderer;
             busLight.HaloMaterial = haloMat;
-            busLight.BaseHaloIntensity = Mathf.Clamp(0.26f + intensityLog * 0.16f, 0.20f, 0.72f);
+            busLight.BaseHaloIntensity = Mathf.Clamp(0.18f + intensityLog * 0.12f, 0.14f, 0.50f);
         }
         else
         {
-            float haloRadius = Mathf.Clamp((float)section.RangeM * 0.30f, 0.45f, 1.6f);
+            float haloRadius = Mathf.Clamp((float)section.RangeM * 0.16f, 0.22f, 0.75f);
             (Renderer haloRenderer, Material haloMat) = CreateVolumeChild(
                 parent, "ExtraLuzHalo", VolumetricLightMesh.Sphere(), shader, color, 0f, 2.3f,
                 Vector3.zero, Vector3.one * haloRadius);
             busLight.HaloRenderer = haloRenderer;
             busLight.HaloMaterial = haloMat;
-            busLight.BaseHaloIntensity = Mathf.Clamp(0.22f + intensityLog * 0.15f, 0.18f, 0.65f);
+            busLight.BaseHaloIntensity = Mathf.Clamp(0.10f + intensityLog * 0.09f, 0.08f, 0.35f);
         }
     }
 

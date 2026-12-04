@@ -2,6 +2,10 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonExtra 0.1.3 (2026-12-03)
+
+- **Luzes reais (`[[luz]]`) e add-on do Blender (`extra_onibus` 0.1.3):** modera o halo e o feixe aditivos de `Extra/VolumetricLight` para evitar clarão excessivo dentro do salão/cabine e reduz os padrões iniciais no Blender (`luz_intensidade = 1.0`, `luz_atmosfera = 0.65`, com calibração automática em `0.65 / 4 m` para luzes pontuais e predefinições internas/de porta).
+
 ## PBSLoaderCommonInterface 0.8.1 (2026-12-03)
 
 - **Opções avançadas do veículo (`TelaOnibus`):** corrige o layout da lista rolável dentro da janela (que ficava presa em `100×100` px por faltar grupo de layout em `AreaScroll`), ajusta a altura da janela dinamicamente para os itens visíveis, oculta cabeçalhos de seções sem itens ativos (como `Depuração` fora do modo desenvolvedor) e fecha a janela ao clicar fora dela.

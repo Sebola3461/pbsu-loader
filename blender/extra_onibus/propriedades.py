@@ -181,8 +181,49 @@ def _ao_mudar_tipo_botao(self, _context):
         self.botao_giro_eixo = "x"
 
 
+def _ao_mudar_papel(self, _context):
+    if self.papel != "LUZ":
+        return
+    obj = getattr(self, "id_data", None)
+    is_point = (obj is not None and obj.type == "LIGHT" and obj.data is not None and obj.data.type != "SPOT") or self.luz_tipo == "ponto"
+    if is_point and abs(self.luz_alcance_m - 25.0) < 0.01:
+        self.luz_alcance_m = 4.0
+        if abs(self.luz_intensidade - 1.0) < 0.01:
+            self.luz_intensidade = 0.65
+        if abs(self.luz_atmosfera - 0.65) < 0.01:
+            self.luz_atmosfera = 0.45
+
+
+def _ao_mudar_tipo_luz(self, _context):
+    if self.luz_tipo == "ponto" and abs(self.luz_alcance_m - 25.0) < 0.01:
+        self.luz_alcance_m = 4.0
+        if abs(self.luz_intensidade - 1.0) < 0.01:
+            self.luz_intensidade = 0.65
+        if abs(self.luz_atmosfera - 0.65) < 0.01:
+            self.luz_atmosfera = 0.45
+    elif self.luz_tipo == "spot" and abs(self.luz_alcance_m - 4.0) < 0.01:
+        self.luz_alcance_m = 25.0
+        if abs(self.luz_intensidade - 0.65) < 0.01:
+            self.luz_intensidade = 1.0
+        if abs(self.luz_atmosfera - 0.45) < 0.01:
+            self.luz_atmosfera = 0.65
+
+
+def _ao_escolher_luz_quando(self, valor: str):
+    if "luz_interna" in valor or "porta" in valor:
+        if abs(self.luz_intensidade - 1.0) < 0.01:
+            self.luz_intensidade = 0.65
+        if abs(self.luz_alcance_m - 25.0) < 0.01:
+            self.luz_alcance_m = 4.0
+        if abs(self.luz_atmosfera - 0.65) < 0.01:
+            self.luz_atmosfera = 0.45
+    elif valor in ("jogo.re", "jogo.freio > 0.05") or "seta_" in valor:
+        if abs(self.luz_alcance_m - 25.0) < 0.01:
+            self.luz_alcance_m = 5.0
+
+
 class ExtraObjeto(bpy.types.PropertyGroup):
-    papel: EnumProperty(name="Papel no Extra", items=PAPEIS, default="NENHUM")
+    papel: EnumProperty(name="Papel no Extra", items=PAPEIS, default="NENHUM", update=_ao_mudar_papel)
     roda_posicao: EnumProperty(name="Posição", items=POSICOES_RODA)
     parte: IntProperty(name="Parte", description="1 = primeira parte depois da frente", min=1, max=2, default=1)
     area_em_pe_espacamento: FloatProperty(name="Espaçamento (m)", min=0.25, max=2.0, default=0.50,
@@ -253,16 +294,17 @@ class ExtraObjeto(bpy.types.PropertyGroup):
         name="Tipo de luz",
         items=[("spot", "Spot (farol / foco)", ""), ("ponto", "Ponto (salão / cabine)", "")],
         default="spot",
+        update=_ao_mudar_tipo_luz,
     )
     luz_quando_custom: BoolProperty(default=False)
-    luz_quando_predef: _enum_expressao("Acende quando", PREDEF_LUZ, "luz_quando", "luz_quando_custom")
+    luz_quando_predef: _enum_expressao("Acende quando", PREDEF_LUZ, "luz_quando", "luz_quando_custom", _ao_escolher_luz_quando)
     luz_quando: StringProperty(name="Expressão", default="jogo.farol",
                                description="Expressão do Extra (ex.: jogo.farol, jogo.farol_alto, jogo.luz_interna_1, jogo.re)")
     luz_cor: FloatVectorProperty(name="Cor", subtype="COLOR", size=3, min=0.0, max=1.0, default=(1.0, 0.96, 0.85))
-    luz_intensidade: FloatProperty(name="Intensidade", min=0.01, max=50, default=2.0)
+    luz_intensidade: FloatProperty(name="Intensidade", min=0.01, max=50, default=1.0)
     luz_alcance_m: FloatProperty(name="Alcance (m)", min=0.2, max=200, default=25.0)
-    luz_atmosfera: FloatProperty(name="Atmosfera / feixe", min=0.0, max=3.0, default=1.0,
-                                 description="Feixe/halo volumétrico no ar (0 = desligado, 1 = automático, até 3 = mais forte)")
+    luz_atmosfera: FloatProperty(name="Atmosfera / feixe", min=0.0, max=3.0, default=0.65,
+                                 description="Feixe/halo volumétrico no ar (0 = desligado, 0.65 = suave, até 3 = mais forte)")
     luz_angulo: FloatProperty(name="Abertura (°)", min=5, max=175, default=60.0)
     luz_direcao: EnumProperty(name="Direção (se não for Light)", items=[("", "Nativa da Light do Blender", "")] + EIXOS, default="")
     camera_funcao: EnumProperty(name="Função", items=FUNCOES_CAMERA, default="monitor")

@@ -603,7 +603,7 @@ meta.original	Original		Original	Original
 meta.lines	Linhas		Routes	Líneas
 meta.scenery	Cenário		Scenery	Escenario
 meta.urban	Urbano		Urban	Urbano
-meta.line_prefix	LINHA 		ROUTE 	LÍNEA 
+meta.line_code	LINHA {0}		ROUTE {0}	LÍNEA {0}
 meta.map_route	ROTA DO MAPA		MAP ROUTE	RUTA DEL MAPA
 meta.line_badge	LINHA		ROUTE	LÍNEA
 meta.active	Ativo		Active	Activo

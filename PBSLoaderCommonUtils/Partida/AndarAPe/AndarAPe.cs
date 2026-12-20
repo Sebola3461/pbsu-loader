@@ -56,17 +56,7 @@ namespace PBSLoaderCommonUtils.Partida
             DesligarModLegado();
 
             var c = MelonPreferences.CreateCategory(Categoria, "Andar a pé (explorar ônibus e mapa)");
-            TeclaDescer = Atalhos.Registrar(Categoria, "Descer", "Descer / subir no ônibus", "G", Pedestre.Alternar,
-                "Sai do banco do motorista para o salão (ônibus parado), ou volta a dirigir no posto do motorista");
-            Interagir = Atalhos.Registrar(Categoria, "Interagir", "Abrir / fechar a porta", "E",
-                descricao: "Olhando para uma porta do ônibus, de perto", soComPainel: true);
-            Frente = Atalhos.Registrar(Categoria, "Frente", "Andar para frente", "W", deSegurar: true, soComPainel: true);
-            Tras = Atalhos.Registrar(Categoria, "Tras", "Andar para trás", "S", deSegurar: true, soComPainel: true);
-            Esquerda = Atalhos.Registrar(Categoria, "Esquerda", "Passo para a esquerda", "A", deSegurar: true, soComPainel: true);
-            Direita = Atalhos.Registrar(Categoria, "Direita", "Passo para a direita", "D", deSegurar: true, soComPainel: true);
-            Correr = Atalhos.Registrar(Categoria, "Correr", "Correr (segurar)", "LeftShift", deSegurar: true, soComPainel: true);
-            Pular = Atalhos.Registrar(Categoria, "Pular", "Pular", "Space", deSegurar: true, soComPainel: true);
-            Agachar = Atalhos.Registrar(Categoria, "Agachar", "Agachar (segurar)", "LeftControl", deSegurar: true, soComPainel: true);
+            RegistrarAtalhos();
 
             VelocidadeAndar = c.CreateEntry("VelocidadeAndar", 1.5f, "Velocidade andando (m/s)", "Velocidade andando (m/s)");
             VelocidadeCorrer = c.CreateEntry("VelocidadeCorrer", 4.5f, "Velocidade correndo (m/s)", "Velocidade correndo (m/s)");
@@ -80,6 +70,21 @@ namespace PBSLoaderCommonUtils.Partida
             Balanco = c.CreateEntry("Balanco", 1f, "Balanço da cabeça", "Balanço da cabeça ao andar (0 = desligado)");
             DistanciaParaEntrar = c.CreateEntry("DistanciaParaEntrar", 2.5f, "Distância máxima da porta (m)", "Só em ônibus sem caminhos de passageiros: distância máxima de uma porta para G levar ao banco (m)");
             VelocidadeMaximaParaDescer = c.CreateEntry("VelocidadeMaximaParaDescer", 2f, "Velocidade máxima para descer (km/h)", "Só desce com o ônibus abaixo desta velocidade (km/h)");
+        }
+
+        static void RegistrarAtalhos()
+        {
+            TeclaDescer = Atalhos.Registrar(Categoria, "Descer", "Descer / subir no ônibus", "G", Pedestre.Alternar,
+                "Sai do banco do motorista para o salão (ônibus parado), ou volta a dirigir no posto do motorista");
+            Interagir = Atalhos.Registrar(Categoria, "Interagir", "Abrir / fechar a porta", "E",
+                descricao: "Olhando para uma porta do ônibus, de perto", soComPainel: true);
+            Frente = Atalhos.Registrar(Categoria, "Frente", "Andar para frente", "W", deSegurar: true, soComPainel: true);
+            Tras = Atalhos.Registrar(Categoria, "Tras", "Andar para trás", "S", deSegurar: true, soComPainel: true);
+            Esquerda = Atalhos.Registrar(Categoria, "Esquerda", "Passo para a esquerda", "A", deSegurar: true, soComPainel: true);
+            Direita = Atalhos.Registrar(Categoria, "Direita", "Passo para a direita", "D", deSegurar: true, soComPainel: true);
+            Correr = Atalhos.Registrar(Categoria, "Correr", "Correr (segurar)", "LeftShift", deSegurar: true, soComPainel: true);
+            Pular = Atalhos.Registrar(Categoria, "Pular", "Pular", "Space", deSegurar: true, soComPainel: true);
+            Agachar = Atalhos.Registrar(Categoria, "Agachar", "Agachar (segurar)", "LeftControl", deSegurar: true, soComPainel: true);
         }
 
         internal static void CenaMudou()
@@ -147,6 +152,13 @@ namespace PBSLoaderCommonUtils.Partida
                     MelonLogger.Msg($"[AndarAPe] {metodos} método(s) com patch do mod avulso '{m.Info?.Name}' desfeitos");
                 }
                 catch (Exception e) { MelonLogger.Warning($"[AndarAPe] patches do mod avulso '{m.Info?.Name}' ficaram: {e.Message}"); }
+            }
+            // O FreeWalk avulso registra os mesmos atalhos ("FreeWalk", "Descer"...) na inicialização e fica com a ação
+            // deles: o G chamaria o mod desligado. Registrar de novo devolve as ações ao core sem mexer na tecla escolhida.
+            if (_legados.Count > 0)
+            {
+                RegistrarAtalhos();
+                MelonLogger.Msg("[AndarAPe] atalhos do andar a pé devolvidos ao core");
             }
         }
 

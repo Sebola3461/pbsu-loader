@@ -21,7 +21,8 @@ namespace PBSLoaderCommonUtils.Entrada
         // Os delegates de desvio precisam viver enquanto o gancho existir: o GC não pode recolhê-los.
         static readonly LerTecla DesvioSegurada = tecla => Bloquear(tecla) ? (byte)0 : _segurada!.Trampoline(tecla);
         static readonly LerTecla DesvioDesceu = tecla => Bloquear(tecla) ? (byte)0 : _desceu!.Trampoline(tecla);
-        static readonly LerTecla DesvioSubiu = tecla => Bloquear(tecla) ? (byte)0 : _subiu!.Trampoline(tecla);
+        static readonly LerTecla DesvioSubiu = tecla =>
+            Bloquear(tecla) || (OcultandoEspacoSolto && tecla == (int)KeyCode.Space) ? (byte)0 : _subiu!.Trampoline(tecla);
 
         static NativeHook<LerTecla>? _segurada, _desceu, _subiu;
 
@@ -30,6 +31,9 @@ namespace PBSLoaderCommonUtils.Entrada
 
         /// <summary>Quando verdadeiro, oculta apenas LeftAlt/RightAlt das leituras diretas do jogo (sem duplicar NativeHook).</summary>
         internal static volatile bool OcultandoAlt;
+
+        /// <summary>Esconde o Espaço solto do jogo enquanto o <see cref="PatchModoInterfaceNoEspaco"/> marca o quadro.</summary>
+        internal static volatile bool OcultandoEspacoSolto;
 
         static bool Bloquear(int tecla) =>
             Bloqueando || (OcultandoAlt && (tecla == (int)KeyCode.LeftAlt || tecla == (int)KeyCode.RightAlt));
@@ -68,5 +72,24 @@ namespace PBSLoaderCommonUtils.Entrada
         /// <summary>A tecla desceu neste quadro, mesmo com o bloqueio ligado.</summary>
         internal static bool Desceu(KeyCode tecla) =>
             _desceu != null ? _desceu.Trampoline((int)tecla) != 0 : Input.GetKeyDown(tecla);
+    }
+
+    // MepMobileControls.Update troca o modo da interface (o último esconde o minimapa) com Shift, Ctrl ou Alt mais o
+    // Espaço solto, lido direto do Input. O modo continua nas opções do jogo; só o atalho de teclado sai.
+    [HarmonyLib.HarmonyPatch(typeof(Il2Cpp.MepMobileControls), nameof(Il2Cpp.MepMobileControls.Update))]
+    internal static class PatchModoInterfaceNoEspaco
+    {
+        static void Prefix(out bool __state)
+        {
+            __state = !Sdk.ModoSeguro;
+            if (!__state) return;
+            TeclasDiretas.Instalar();
+            TeclasDiretas.OcultandoEspacoSolto = true;
+        }
+
+        static void Finalizer(bool __state)
+        {
+            if (__state) TeclasDiretas.OcultandoEspacoSolto = false;
+        }
     }
 }

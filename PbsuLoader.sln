@@ -29,6 +29,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PBSLoaderCommonMultiplayer"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PBSLoaderCommonUtils.Tests", "PBSLoaderCommonUtils.Tests\PBSLoaderCommonUtils.Tests.csproj", "{2580E70C-3907-4E11-AC77-96E2513E7771}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PBSLoaderCommonInterface.Tests", "PBSLoaderCommonInterface.Tests\PBSLoaderCommonInterface.Tests.csproj", "{0556130E-0EF3-4308-8050-447A150274AB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -90,5 +92,9 @@ Global
 		{2580E70C-3907-4E11-AC77-96E2513E7771}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2580E70C-3907-4E11-AC77-96E2513E7771}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2580E70C-3907-4E11-AC77-96E2513E7771}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0556130E-0EF3-4308-8050-447A150274AB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0556130E-0EF3-4308-8050-447A150274AB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0556130E-0EF3-4308-8050-447A150274AB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0556130E-0EF3-4308-8050-447A150274AB}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

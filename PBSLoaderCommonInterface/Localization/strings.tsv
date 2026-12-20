@@ -1,0 +1,11 @@
+key	pt	en_author	en	es
+# Escolha de idioma
+language.portuguese	Português		Português	Português
+language.spanish	Español		Español	Español
+language.english	English		English	English
+language.hint	Idioma das telas		Screen language	Idioma de las pantallas
+# Menu principal: cabeçalho
+menu.subtitle	Menu principal		Main menu	Menú principal
+menu.about	Sobre o jogo		About the game	Acerca del juego
+menu.account	Conta		Account	Cuenta
+menu.quit	Sair do jogo		Quit game	Salir del juego

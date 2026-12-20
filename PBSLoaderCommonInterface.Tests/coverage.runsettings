@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <!-- As partes puras da Interface são compiladas dentro do assembly de testes (arquivos linkados). -->
+          <IncludeTestAssembly>true</IncludeTestAssembly>
+          <Include>[*]PBSLoaderCommonInterface.Localization.*</Include>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

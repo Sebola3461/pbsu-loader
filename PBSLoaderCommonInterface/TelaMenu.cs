@@ -1,3 +1,4 @@
+using PBSLoaderCommonInterface.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -61,6 +62,7 @@ namespace PBSLoaderCommonInterface
             Cabecalho();
             ColunaJogar();
             JanelaCondicoes();
+            JanelaIdioma();
             Kit.Rodape(raiz, () =>
             {
                 // Versão do jogo ("L0/Free (BETA v307 - PC Direct3D11)").
@@ -72,15 +74,57 @@ namespace PBSLoaderCommonInterface
         // Cabeçalho: idioma, ajuda e conta à direita; sair isolado no fim.
         void Cabecalho()
         {
-            Kit.Cabecalho(raiz, "Proton Bus", "Menu principal", out _, out var acoes);
-            foreach (var (caminho, sigla) in new[] { ("/botaoPortugues", "PT"), ("/botaoEnglish", "EN") })
-                Kit.Tam(Botao(acoes, ME + caminho, null, Estilo.Secundario, sigla, null, ME, altura: 40, tamFonte: 13, alin: TextAnchor.MiddleCenter).btn, 44, 40);
+            Kit.Cabecalho(raiz, "Proton Bus", UiText.Get("menu.subtitle"), out _, out var acoes);
+            foreach (var idioma in UiLanguageCodes.All)
+            {
+                var escolhido = idioma;
+                var b = Kit.NovoBotao(acoes, UiLanguageCodes.ToTag(idioma).ToUpperInvariant(), null,
+                    idioma == UiText.Current ? Estilo.Primario : Estilo.Secundario, () => EscolherIdioma(escolhido), 40, 13, TextAnchor.MiddleCenter);
+                Kit.Tam(b.btn, 44, 40);
+                b.visual.dica = Kit.Dica(b.go.GetComponent<RectTransform>(), UiText.Get("language.hint"), abaixo: true);
+            }
             Kit.Espaco(acoes, -1, 10);
-            IconeComDica(acoes, ME + "/btSobre", Ico.Ajuda, "Sobre o jogo");
-            IconeComDica(acoes, ME + "/btConta", Ico.Contato, "Conta");
+            IconeComDica(acoes, ME + "/btSobre", Ico.Ajuda, UiText.Get("menu.about"));
+            IconeComDica(acoes, ME + "/btConta", Ico.Contato, UiText.Get("menu.account"));
             Kit.DivisoriaV(acoes, 24);
             var sair = Botao(acoes, ME + "/btSairGame", Ico.Desligar, Estilo.Perigo, null, null, ME, altura: 40);
-            sair.visual.dica = Kit.Dica(sair.go.GetComponent<RectTransform>(), "Sair do jogo", abaixo: true);
+            sair.visual.dica = Kit.Dica(sair.go.GetComponent<RectTransform>(), UiText.Get("menu.quit"), abaixo: true);
+        }
+
+        Transform BotaoNativoDeIdioma(string caminho) => O(ME + caminho);
+
+        void EscolherIdioma(UiLanguage idioma)
+        {
+            UiText.Choose(idioma);
+            NativeLanguage.Apply(idioma, BotaoNativoDeIdioma);
+        }
+
+        // Primeira abertura: o jogador escolhe antes de usar o menu. Cada opção aparece no próprio idioma.
+        void JanelaIdioma()
+        {
+            NativeLanguage.ReconcileOnce(BotaoNativoDeIdioma);
+            Sync(() => NativeLanguage.ReconcileOnce(BotaoNativoDeIdioma));
+            if (UiText.HasChoice) return;
+
+            var card = Kit.Modal(raiz, 520, out var janela);
+            Kit.Tam(Kit.Texto(card, "Escolha o idioma · Elige el idioma · Choose your language", 18, Theme.Texto, true), -1, 28);
+            Kit.Divisoria(card);
+            foreach (var idioma in UiLanguageCodes.All)
+            {
+                var escolhido = idioma;
+                var chave = idioma switch
+                {
+                    UiLanguage.Spanish => "language.spanish",
+                    UiLanguage.English => "language.english",
+                    _ => "language.portuguese",
+                };
+                Kit.NovoBotao(card, UiText.Get(chave), null, Estilo.Secundario, () =>
+                {
+                    janela.SetActive(false);
+                    EscolherIdioma(escolhido);
+                }, 48);
+            }
+            Anim.Aparecer(janela, card);
         }
 
         void IconeComDica(Transform pai, string caminho, string icone, string dica)

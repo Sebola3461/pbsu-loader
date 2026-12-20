@@ -368,7 +368,8 @@ namespace PBSLoaderCommonInterface
             t.fontStyle = titulo ? FontStyle.BoldAndItalic : forte ? FontStyle.Bold : FontStyle.Normal;
             t.color = cor;
             t.alignment = alin;
-            t.text = titulo ? (s ?? "").ToUpperInvariant() : (s ?? "");
+            s = Localization.UiText.Refresh(s ?? "");
+            t.text = titulo ? s.ToUpperInvariant() : s;
             t.supportRichText = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Truncate;

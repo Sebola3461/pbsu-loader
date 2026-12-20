@@ -12,6 +12,7 @@ namespace PBSLoaderCommonInterface.Localization
     {
         const string ResourceName = "PBSLoaderCommonInterface.strings.tsv";
 
+        static readonly ProducedTextIndex Produced = new();
         static TranslationTable _table;
         static UiLanguage? _chosen;
         static bool _loaded;
@@ -24,8 +25,15 @@ namespace PBSLoaderCommonInterface.Localization
         public static string Get(string key)
         {
             EnsureLoaded();
-            return _table.Get(key, Current);
+            var text = _table.Get(key, Current);
+            Produced.Remember(text, key);
+            return text;
         }
+
+        // Rótulo guardado antes de uma troca de idioma: se saiu da tabela, volta no idioma atual. Texto que
+        // não veio da tabela (nome de sala, de ônibus, chat) passa intacto.
+        internal static string Refresh(string text) =>
+            Produced.TryGetKey(text, out var key) ? Get(key) : text;
 
         public static string Format(string key, params object[] args)
         {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -15,7 +16,7 @@ namespace PBSLoaderCommonInterface
         protected abstract string Titulo { get; }
         protected override bool TransicaoCheia => true;
         protected virtual bool AvancarTrocaDeTela => true;
-        protected virtual string[] Fluxo => new[] { "Veículo", "Pintura", "Mapa", "Linha" };
+        protected virtual string[] Fluxo => new[] { UiText.Get("select.vehicle"), UiText.Get("select.paint"), UiText.Get("mods.origin_map"), UiText.Get("select.line") };
         protected abstract int Passo { get; }
         protected abstract Dropdown Lista();
         protected abstract RawImage Previa();
@@ -40,16 +41,16 @@ namespace PBSLoaderCommonInterface
                     ? CategoriaItem.Mod : CategoriaItem.Padrao,
                 Nome = MetaSelecao.LimparNomeArquivo(bruto),
                 Subtitulo = !string.IsNullOrEmpty(bruto) && bruto.StartsWith("MOD ", StringComparison.OrdinalIgnoreCase)
-                    ? "MOD" : "PADRÃO",
-                RotuloBadge = "SELECIONADO",
-                M1Rotulo = "Categoria",
+                    ? UiText.Get("select.badge_mod") : UiText.Get("select.badge_default"),
+                RotuloBadge = UiText.Get("select.badge_selected"),
+                M1Rotulo = UiText.Get("select.category"),
                 M1Valor = !string.IsNullOrEmpty(bruto) && bruto.StartsWith("MOD ", StringComparison.OrdinalIgnoreCase)
-                    ? "Mod" : "Padrão",
-                M2Rotulo = "Opções",
+                    ? UiText.Get("select.mod") : UiText.Get("select.default"),
+                M2Rotulo = UiText.Get("mods.options"),
                 M2Valor = total > 0 ? total.ToString() : "—",
             };
         protected virtual void AoSelecionar(InfoSelecao info) { }
-        protected virtual string NotaSemPrevia(InfoSelecao info) => "Prévia 3D indisponível para este item";
+        protected virtual string NotaSemPrevia(InfoSelecao info) => UiText.Get("select.no_preview");
 
         const float M = 28, G = 16, Topo = 72 + 16, Base = Kit.AlturaRodape + 16;
         const float LarguraLista = 440, LarguraDetalhes = 420;
@@ -91,7 +92,7 @@ namespace PBSLoaderCommonInterface
         {
             Kit.Atmosfera(raiz);
 
-            var cab = Kit.Cabecalho(raiz, "Proton Bus", "Nova viagem", out _, out var acoes);
+            var cab = Kit.Cabecalho(raiz, "Proton Bus", UiText.Get("select.new_trip"), out _, out var acoes);
             _voltar = Navega(CriarVoltar(acoes));
             int i = cab.Find("Identidade").GetSiblingIndex();
             Kit.Espaco(cab, -1, -1, true).SetSiblingIndex(i + 1);
@@ -127,7 +128,7 @@ namespace PBSLoaderCommonInterface
 
             var cab = Kit.Novo("Titulo", col);
             Kit.Coluna(cab, 2);
-            Kit.Tam(Kit.Trilha(cab, $"Etapa {Passo + 1} de {Fluxo.Length}", 12), -1, 16);
+            Kit.Tam(Kit.Trilha(cab, UiText.Format("select.step", Passo + 1, Fluxo.Length), 12), -1, 16);
             Kit.Tam(Kit.Texto(cab, Titulo, 34, Theme.Texto, true), -1, 40);
 
             if (TemFiltro) Busca(col);
@@ -153,7 +154,7 @@ namespace PBSLoaderCommonInterface
             var info = Kit.Novo("Info", col);
             Kit.Linha(info, 8);
             Kit.Tam(info, -1, 16);
-            _contagem = Kit.Rotulo(info, "0 itens");
+            _contagem = Kit.Rotulo(info, UiText.Format("common.n_items", 0));
             Kit.Tam(_contagem, -1, 16, 1);
 
             _conteudoLista = Kit.Lista(col, out _scroll);
@@ -173,10 +174,10 @@ namespace PBSLoaderCommonInterface
 
         static string NomeFiltro(CategoriaItem c) => c switch
         {
-            CategoriaItem.Todos => "Todos",
+            CategoriaItem.Todos => UiText.Get("select.all"),
             CategoriaItem.Extra => "Extra",
-            CategoriaItem.Mod => "Mods",
-            CategoriaItem.Padrao => "Padrão",
+            CategoriaItem.Mod => UiText.Get("common.mods"),
+            CategoriaItem.Padrao => UiText.Get("select.default"),
             _ => c.ToString(),
         };
 
@@ -191,8 +192,8 @@ namespace PBSLoaderCommonInterface
             var topo = Kit.Novo("Topo", col);
             Kit.Linha(topo, 8, 0, TextAnchor.MiddleLeft);
             Kit.Tam(topo, -1, 20);
-            Kit.Tam(Kit.Trilha(topo, "Selecionado", 12), -1, 16, 1);
-            var seloRt = Kit.Selo(topo, "ITEM");
+            Kit.Tam(Kit.Trilha(topo, UiText.Get("select.selected"), 12), -1, 16, 1);
+            var seloRt = Kit.Selo(topo, UiText.Get("select.item"));
             _badgeFundo = seloRt.GetComponent<Image>();
             _badgeBorda = seloRt.Find("Contorno")?.GetComponent<Image>();
             _badgeDet = seloRt.Find("Texto")?.GetComponent<Text>();
@@ -255,7 +256,7 @@ namespace PBSLoaderCommonInterface
             v.anchorMin = Vector2.zero; v.anchorMax = Vector2.one;
             v.offsetMin = new Vector2(M + LarguraLista + G, Base);
             v.offsetMax = new Vector2(-(M + LarguraDetalhes + G), -Topo);
-            Kit.Visor(v, "Prévia", null);
+            Kit.Visor(v, UiText.Get("fullscreen.preview"), null);
             _areaPrevia = v;
 
             // Ficha central elegante para pacotes sem imagem/malha 3DS (ex.: ônibus Fase Extra .glb)
@@ -270,7 +271,7 @@ namespace PBSLoaderCommonInterface
             _grupoFicha.alpha = 0f;
             _grupoFicha.blocksRaycasts = false;
 
-            _fichaBadge = Kit.Trilha(ficha, "FASE EXTRA", 12);
+            _fichaBadge = Kit.Trilha(ficha, UiText.Get("select.extra_badge"), 12);
             Kit.Tam(_fichaBadge, -1, 16);
             _fichaTitulo = Kit.Texto(ficha, "—", 28, Theme.Texto, true);
             _fichaTitulo.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -295,7 +296,7 @@ namespace PBSLoaderCommonInterface
             _previa3D = _previa3DRt.gameObject.AddComponent<RawImage>();
             _previa3D.raycastTarget = false;
             _previa3D.enabled = false;
-            _carregando3D = Kit.Texto(v, Theme.Rotular("Carregando modelo"), 13, Theme.TextoMudo, true, TextAnchor.MiddleCenter);
+            _carregando3D = Kit.Texto(v, Theme.Rotular(UiText.Get("select.loading_model")), 13, Theme.TextoMudo, true, TextAnchor.MiddleCenter);
             Kit.Encher(_carregando3D.rectTransform);
             _carregando3D.gameObject.SetActive(false);
             Sync(AtualizarPrevia);
@@ -315,8 +316,8 @@ namespace PBSLoaderCommonInterface
             Kit.Rodape(raiz, () =>
             {
                 var extra = TextoStatus();
-                const string atalhos = "↑/↓ navegar  ·  Enter ou duplo clique para avançar";
-                return "Seleção de " + Titulo
+                string atalhos = UiText.Get("select.keys_hint");
+                return UiText.Format("select.footer", Titulo)
                     + (string.IsNullOrWhiteSpace(extra) ? "" : "  ·  " + Orig.Limpo(extra))
                     + "  ·  " + atalhos;
             });
@@ -330,7 +331,7 @@ namespace PBSLoaderCommonInterface
             Kit.Linha(linha, 6);
             Kit.Tam(linha, -1, 40);
 
-            _campoBusca = Kit.Campo(linha, "Buscar...", s =>
+            _campoBusca = Kit.Campo(linha, UiText.Get("select.search"), s =>
             {
                 var orig = Filtro();
                 if (orig != null && orig.text != s) orig.text = s;
@@ -475,7 +476,7 @@ namespace PBSLoaderCommonInterface
                 _badgeDet.color = cor.HasValue ? Color.white : Theme.TextoDim;
             }
 
-            if (_m1Rot.text != (info.M1Rotulo ?? "Tipo")) _m1Rot.text = info.M1Rotulo ?? "Tipo";
+            if (_m1Rot.text != (info.M1Rotulo ?? UiText.Get("select.type"))) _m1Rot.text = info.M1Rotulo ?? UiText.Get("select.type");
             if (_m1Val.text != (info.M1Valor ?? "—")) _m1Val.text = info.M1Valor ?? "—";
 
             bool temM2 = !string.IsNullOrEmpty(info.M2Valor);
@@ -576,8 +577,8 @@ namespace PBSLoaderCommonInterface
             }
 
             var txt = _filtroCat == CategoriaItem.Todos
-                ? Theme.Rotular(_dados.Count == 1 ? "1 item" : _dados.Count + " itens")
-                : Theme.Rotular($"{_visiveis.Count} de {_dados.Count} itens");
+                ? Theme.Rotular(_dados.Count == 1 ? UiText.Get("common.one_item") : UiText.Format("common.n_items", _dados.Count))
+                : Theme.Rotular(UiText.Format("select.n_of_m_items", _visiveis.Count, _dados.Count));
             if (_contagem.text != txt) _contagem.text = txt;
 
             // Se o item selecionado ficou oculto pelo filtro, pula para o primeiro item visível.
@@ -709,7 +710,7 @@ namespace PBSLoaderCommonInterface
 
         protected void Link(Transform pai, Func<Transform> alvo, Func<Transform> texto)
         {
-            var link = BotaoF(pai, alvo, Ico.Link, Estilo.Secundario, "Site do autor", texto, altura: 40, tamFonte: 12);
+            var link = BotaoF(pai, alvo, Ico.Link, Estilo.Secundario, UiText.Get("select.author_site"), texto, altura: 40, tamFonte: 12);
             link.maiusculas = false;
             link.rotulo.fontStyle = FontStyle.Normal;
             VisivelF(link.go, texto);
@@ -722,7 +723,7 @@ namespace PBSLoaderCommonInterface
     internal sealed class TelaOnibus : TelaSelecao
     {
         protected override string NomeCanvas => "Canvas CENA ONIBUS";
-        protected override string Titulo => "Veículo";
+        protected override string Titulo => UiText.Get("select.vehicle");
         protected override int Passo => 0;
         protected override Dropdown Lista() => O("Dropdown")?.GetComponent<Dropdown>();
         protected override RawImage Previa() => O("img Bus")?.GetComponent<RawImage>();
@@ -735,8 +736,8 @@ namespace PBSLoaderCommonInterface
 
         protected override string NotaSemPrevia(InfoSelecao info) =>
             info.EhExtra
-                ? "Pacote Fase Extra (.glb) — modelo 3D renderizado ao entrar na viagem"
-                : "Prévia 3D disponível apenas para veículos mod compatíveis";
+                ? UiText.Get("select.extra_package")
+                : UiText.Get("select.preview_mods_only");
 
         protected override (string ini, string skin) Alvo3D()
         {
@@ -754,15 +755,15 @@ namespace PBSLoaderCommonInterface
             "tgUsarCambioManual", "aviso mods pesados", "btMostraHideConfigs", "botoes CONFIGS",
         };
 
-        protected override Kit.Botao CriarVoltar(Transform pai) => Botao(pai, "btVoltar", Ico.Voltar, Estilo.Secundario, "Voltar", null, altura: 40);
+        protected override Kit.Botao CriarVoltar(Transform pai) => Botao(pai, "btVoltar", Ico.Voltar, Estilo.Secundario, UiText.Get("common.back"), null, altura: 40);
         protected override Kit.Botao CriarSeta(Transform pai, int d) =>
             Botao(pai, d < 0 ? "btVolta" : "btAvanca", d < 0 ? Ico.SetaEsq : Ico.SetaDir, Estilo.Icone, null, null, altura: 40);
         protected override Kit.Botao CriarAvancar(Transform pai) =>
-            Botao(pai, "btNext", Ico.Avancar, Estilo.Primario, "Escolher pintura", null, altura: 52);
+            Botao(pai, "btNext", Ico.Avancar, Estilo.Primario, UiText.Get("select.choose_paint"), null, altura: 52);
 
         protected override void AcoesLista(Transform barra)
         {
-            var ferramentas = Kit.Novo("Ferramentas", barra);
+            var ferramentas = Kit.Novo(UiText.Get("select.tools"), barra);
             var fl = Kit.Linha(ferramentas, 6);
             fl.childForceExpandWidth = true;
             Kit.Tam(ferramentas, -1, 34);
@@ -772,7 +773,7 @@ namespace PBSLoaderCommonInterface
             AcaoCompacta(ferramentas, P("btOtimizarMod"), Ico.Ferramenta, "Otimizar");
             AcaoCompacta(ferramentas, P("btDesinstalaMod"), Ico.Excluir, "Remover", Estilo.Perigo);
 
-            var baixar = Botao(barra, "btAjuda", Ico.Download, Estilo.Secundario, "Baixar mais veículos", null, altura: 36);
+            var baixar = Botao(barra, "btAjuda", Ico.Download, Estilo.Secundario, UiText.Get("select.download_vehicles"), null, altura: 36);
             Kit.Tam(baixar.btn, -1, 36);
         }
 
@@ -788,21 +789,21 @@ namespace PBSLoaderCommonInterface
             // Transmissão em segmento direto na coluna da direita (Automático | Manual)
             var bloco = Kit.Novo("Transmissao", pai);
             Kit.Coluna(bloco, 6);
-            Kit.Tam(Kit.Rotulo(bloco, "Transmissão e partida"), -1, 16);
+            Kit.Tam(Kit.Rotulo(bloco, UiText.Get("select.transmission_start")), -1, 16);
 
             var seg = Kit.Novo("Cambio", bloco);
             var sl = Kit.Linha(seg, 6);
             sl.childForceExpandWidth = true;
             Kit.Tam(seg, -1, 38);
 
-            var bAuto = Kit.NovoBotao(seg, "Automático", null, Estilo.Secundario, () =>
+            var bAuto = Kit.NovoBotao(seg, UiText.Get("select.automatic"), null, Estilo.Secundario, () =>
             {
                 var tg = O("tgUsarCambioManual")?.GetComponent<Toggle>();
                 if (tg != null && tg.interactable) tg.isOn = false;
             }, 38, 13, TextAnchor.MiddleCenter);
             Kit.Tam(bAuto.btn, -1, 38, 1);
 
-            var bMan = Kit.NovoBotao(seg, "Manual", null, Estilo.Secundario, () =>
+            var bMan = Kit.NovoBotao(seg, UiText.Get("select.manual"), null, Estilo.Secundario, () =>
             {
                 var tg = O("tgUsarCambioManual")?.GetComponent<Toggle>();
                 if (tg != null && tg.interactable) tg.isOn = true;
@@ -822,11 +823,11 @@ namespace PBSLoaderCommonInterface
             });
 
             // Preferências essenciais de partida direto no painel (sem esconder atrás de modal)
-            Chave(bloco, P_ + "tgUsarEmbreagem", "botoes CONFIGS", moldura: true, rotuloFixo: "Pedal de embreagem");
-            Chave(bloco, P_ + "tgStartOn", "botoes CONFIGS", moldura: true, rotuloFixo: "Iniciar com motor ligado");
-            Chave(bloco, P_ + "tgFreioDeMao", "botoes CONFIGS", moldura: true, rotuloFixo: "Freio de estacionamento acionado");
+            Chave(bloco, P_ + "tgUsarEmbreagem", "botoes CONFIGS", moldura: true, rotuloFixo: UiText.Get("select.clutch_pedal"));
+            Chave(bloco, P_ + "tgStartOn", "botoes CONFIGS", moldura: true, rotuloFixo: UiText.Get("select.engine_on"));
+            Chave(bloco, P_ + "tgFreioDeMao", "botoes CONFIGS", moldura: true, rotuloFixo: UiText.Get("select.parking_brake"));
 
-            var bt = Botao(pai, "btMostraHideConfigs", Ico.Config, Estilo.Secundario, "Opções avançadas do veículo", null, altura: 40);
+            var bt = Botao(pai, "btMostraHideConfigs", Ico.Config, Estilo.Secundario, UiText.Get("select.vehicle_advanced"), null, altura: 40);
             Kit.Tam(bt.btn, -1, 40);
         }
 
@@ -840,7 +841,7 @@ namespace PBSLoaderCommonInterface
             var cab = Kit.Novo("Cabecalho", card);
             Kit.Linha(cab, 12);
             Kit.Tam(cab, -1, 40);
-            Kit.Tam(Kit.Texto(cab, "Opções avançadas do veículo", 22, Theme.Texto, true), -1, 40, 1);
+            Kit.Tam(Kit.Texto(cab, UiText.Get("select.vehicle_advanced"), 22, Theme.Texto, true), -1, 40, 1);
             var fechar = Botao(cab, P_ + "btFecharTela", Ico.Fechar, Estilo.Icone, null, null, altura: 36);
             modal.AddComponent<Button>().onClick.AddListener((UnityEngine.Events.UnityAction)(System.Action)(() => fechar.btn.onClick.Invoke()));
             Kit.Divisoria(card);
@@ -870,34 +871,34 @@ namespace PBSLoaderCommonInterface
                 });
             }
 
-            Secao("Desempenho e gráficos", false, () => new[]
+            Secao(UiText.Get("select.performance_graphics"), false, () => new[]
             {
-                ChaveExplicadaF(col, P(P_ + "tgUsarVersaoLite"), "Modo Lite",
-                    "Desativa animações internas, janelas e passageiros do ônibus para poupar RAM e ganhar FPS.",
+                ChaveExplicadaF(col, P(P_ + "tgUsarVersaoLite"), UiText.Get("select.lite"),
+                    UiText.Get("select.lite_hint"),
                     "DESEMPENHO", Theme.ImpactoLeve, ate),
-                ChaveExplicadaF(col, P(P_ + "tgShadersLeves"), "Shaders leves",
-                    "Substitui materiais complexos do veículo por versões mais simples e rápidas.",
+                ChaveExplicadaF(col, P(P_ + "tgShadersLeves"), UiText.Get("select.light_shaders"),
+                    UiText.Get("select.light_shaders_hint"),
                     "DESEMPENHO", Theme.ImpactoLeve, ate),
-                ChaveExplicadaF(col, P(P_ + "tgLimitarMetalico"), "Limitar reflexos metálicos",
-                    "Reduz o brilho metálico exagerado na lataria em placas de vídeo mais simples.",
+                ChaveExplicadaF(col, P(P_ + "tgLimitarMetalico"), UiText.Get("select.limit_metallic"),
+                    UiText.Get("select.limit_metallic_hint"),
                     null, null, ate),
             });
 
-            Secao("Simulação e visual do mod", true, () => new[]
+            Secao(UiText.Get("select.mod_simulation_visual"), true, () => new[]
             {
-                ChaveExplicadaF(col, P(P_ + "tgUsarCobrador"), "Exibir cobrador",
-                    "Mostra o cobrador na catraca dentro do ônibus (quando o mod possui o modelo).",
+                ChaveExplicadaF(col, P(P_ + "tgUsarCobrador"), UiText.Get("select.show_conductor"),
+                    UiText.Get("select.show_conductor_hint"),
                     null, null, ate),
-                ChaveExplicadaF(col, P(P_ + "tgUsarPlacas"), "Placas personalizadas",
-                    "Exibe as placas configuradas pelo mod ou pela pintura.",
+                ChaveExplicadaF(col, P(P_ + "tgUsarPlacas"), UiText.Get("select.custom_plates"),
+                    UiText.Get("select.custom_plates_hint"),
                     null, null, ate),
             });
 
-            Secao("Depuração", true, () => new[]
+            Secao(UiText.Get("select.debug"), true, () => new[]
             {
-                ChaveExplicadaF(col, P(P_ + "tgCarregarConsoleDebug"), "Console de depuração do mod",
-                    "Abre uma janela técnica de diagnóstico durante o carregamento para criadores de mods.",
-                    "AVANÇADO", Theme.Dado, ate),
+                ChaveExplicadaF(col, P(P_ + "tgCarregarConsoleDebug"), UiText.Get("select.mod_console"),
+                    UiText.Get("select.mod_console_hint"),
+                    UiText.Get("select.advanced_badge"), Theme.Dado, ate),
             });
         }
     }
@@ -906,13 +907,13 @@ namespace PBSLoaderCommonInterface
     internal sealed class TelaPintura : TelaSelecao
     {
         protected override string NomeCanvas => "Canvas CENA SKIN PASTA";
-        protected override string Titulo => "Pintura";
+        protected override string Titulo => UiText.Get("select.paint");
         protected override int Passo => 1;
         protected override Dropdown Lista() => O("Dropdown")?.GetComponent<Dropdown>();
         protected override RawImage Previa() => O("img skin fundo")?.GetComponent<RawImage>();
         protected override string TextoStatus() => Orig.Texto(O("txtPasta"));
         protected override InfoSelecao Descrever(string bruto, int total) => MetaSelecao.Pintura(bruto, total);
-        protected override string NotaSemPrevia(InfoSelecao info) => "Pintura aplicada diretamente no veículo durante a viagem";
+        protected override string NotaSemPrevia(InfoSelecao info) => UiText.Get("select.paint_hint");
 
         protected override string[] Cobertos => new[]
         {
@@ -920,11 +921,11 @@ namespace PBSLoaderCommonInterface
             "txtPasta", "btVoltar", "btAjuda", "txtAnuncio",
         };
 
-        protected override Kit.Botao CriarVoltar(Transform pai) => Botao(pai, "btVoltar", Ico.Voltar, Estilo.Secundario, "Voltar", null, altura: 40);
+        protected override Kit.Botao CriarVoltar(Transform pai) => Botao(pai, "btVoltar", Ico.Voltar, Estilo.Secundario, UiText.Get("common.back"), null, altura: 40);
         protected override Kit.Botao CriarSeta(Transform pai, int d) =>
             Botao(pai, d < 0 ? "btVolta" : "btAvanca", d < 0 ? Ico.SetaEsq : Ico.SetaDir, Estilo.Icone, null, null, altura: 40);
         protected override Kit.Botao CriarAvancar(Transform pai) =>
-            Botao(pai, "Button", Ico.Avancar, Estilo.Primario, "Escolher o mapa", null, altura: 52);
+            Botao(pai, "Button", Ico.Avancar, Estilo.Primario, UiText.Get("select.choose_map"), null, altura: 52);
 
         Il2Cpp.cenaEscolhaSkinPastaMod _ctrl;
 
@@ -963,7 +964,7 @@ namespace PBSLoaderCommonInterface
         }
 
         protected override void AcoesLista(Transform barra) =>
-            AcaoCompacta(barra, P("btAtualizaListaDaPasta"), Ico.Atualizar, "Atualizar lista");
+            AcaoCompacta(barra, P("btAtualizaListaDaPasta"), Ico.Atualizar, UiText.Get("select.refresh_list"));
     }
 
     // ---------------- telas pelo controlador da cena ----------------
@@ -1022,13 +1023,13 @@ namespace PBSLoaderCommonInterface
     // Seleção de mapa (cenaEscolhaMapa).
     internal sealed class TelaMapa : TelaControlada<Il2Cpp.cenaEscolhaMapa>
     {
-        protected override string Titulo => "Mapa";
+        protected override string Titulo => UiText.Get("mods.origin_map");
         protected override int Passo => 2;
         protected override Dropdown ListaDe(Il2Cpp.cenaEscolhaMapa c) => c.listaEscolhaMapa;
         protected override RawImage PreviaDe(Il2Cpp.cenaEscolhaMapa c) => c.imgDemoMapa;
         protected override InputField Filtro() => Vivo ? ctrl.filtroTextoInputField : null;
         protected override string MetodoAvancar => "SalvaMapaEVaiProEntrypoint";
-        protected override string RotuloAvancar => "Escolher a linha";
+        protected override string RotuloAvancar => UiText.Get("select.choose_line");
         protected override void Avancar(Il2Cpp.cenaEscolhaMapa c) => c.SalvaMapaEVaiProEntrypoint();
         protected override string TextoStatus() => Vivo && ctrl.txtPasta != null ? ctrl.txtPasta.text : null;
 
@@ -1047,7 +1048,7 @@ namespace PBSLoaderCommonInterface
 
         protected override void AcoesLista(Transform barra)
         {
-            var ferramentas = Kit.Novo("Ferramentas", barra);
+            var ferramentas = Kit.Novo(UiText.Get("select.tools"), barra);
             var fl = Kit.Linha(ferramentas, 6);
             fl.childForceExpandWidth = true;
             Kit.Tam(ferramentas, -1, 34);
@@ -1058,7 +1059,7 @@ namespace PBSLoaderCommonInterface
             AcaoCompacta(ferramentas, DeGo(() => ctrl.botaoDesinstalarMod), Ico.Excluir, "Remover", Estilo.Perigo);
 
             var baixar = DeGo(() => ctrl.botaoBaixarMaisMapas);
-            var bt = BotaoF(barra, baixar, Ico.Download, Estilo.Secundario, "Baixar mais mapas", null, altura: 36);
+            var bt = BotaoF(barra, baixar, Ico.Download, Estilo.Secundario, UiText.Get("select.download_maps"), null, altura: 36);
             Kit.Tam(bt.btn, -1, 36);
         }
 
@@ -1070,7 +1071,7 @@ namespace PBSLoaderCommonInterface
         protected override void Opcoes(Transform pai)
         {
             var opcoes = DeGo(() => ctrl.botaoOpcoes);
-            var bt = BotaoF(pai, opcoes, Ico.Config, Estilo.Secundario, "Opções do mapa", null, altura: 40);
+            var bt = BotaoF(pai, opcoes, Ico.Config, Estilo.Secundario, UiText.Get("select.map_options"), null, altura: 40);
             Kit.Tam(bt.btn, -1, 40);
         }
 
@@ -1083,28 +1084,28 @@ namespace PBSLoaderCommonInterface
             var cab = Kit.Novo("Cabecalho", card);
             Kit.Linha(cab, 12);
             Kit.Tam(cab, -1, 40);
-            Kit.Tam(Kit.Texto(cab, "Opções do mapa", 22, Theme.Texto, true), -1, 40, 1);
+            Kit.Tam(Kit.Texto(cab, UiText.Get("select.map_options"), 22, Theme.Texto, true), -1, 40, 1);
             BotaoF(cab, () => Orig.BotaoPorNome(cfg(), "fechar"), Ico.Fechar, Estilo.Icone, null,
                 direto: () => { if (Vivo && ctrl.botoesConfig != null) ctrl.botoesConfig.SetActive(false); }, altura: 36);
             Kit.Divisoria(card);
 
-            ChaveExplicadaF(card, De(() => ctrl.usarDetalhesExtras), "Detalhes extras do cenário",
-                "Carrega objetos decorativos, postes e placas adicionais do mapa (desative se estiver pesado).",
+            ChaveExplicadaF(card, De(() => ctrl.usarDetalhesExtras), UiText.Get("select.extra_scenery"),
+                UiText.Get("select.extra_scenery_hint"),
                 "DESEMPENHO", Theme.ImpactoMedio, cfg);
-            ChaveExplicadaF(card, De(() => ctrl.usarSkinsDoMapa), "Pinturas próprias do mapa no tráfego",
-                "Aplica as pinturas temáticas criadas pelo autor nos ônibus de IA da cidade.",
+            ChaveExplicadaF(card, De(() => ctrl.usarSkinsDoMapa), UiText.Get("select.map_traffic_skins"),
+                UiText.Get("select.map_traffic_skins_hint"),
                 null, null, cfg);
-            ChaveExplicadaF(card, De(() => ctrl.usarSkinsPersonalizadas), "Suas pinturas no tráfego",
-                "Permite que ônibus de tráfego usem skins instaladas na sua pasta de pinturas.",
+            ChaveExplicadaF(card, De(() => ctrl.usarSkinsPersonalizadas), UiText.Get("select.your_traffic_skins"),
+                UiText.Get("select.your_traffic_skins_hint"),
                 "RAM", Theme.ImpactoMedio, cfg);
-            ChaveExplicadaF(card, De(() => ctrl.tgDebugMapa), "Diagnóstico do mapa",
-                "Exibe log técnico detalhado durante o carregamento (para criadores de mapas).",
-                "AVANÇADO", Theme.Dado, cfg);
+            ChaveExplicadaF(card, De(() => ctrl.tgDebugMapa), UiText.Get("select.map_diagnostics"),
+                UiText.Get("select.map_diagnostics_hint"),
+                UiText.Get("select.advanced_badge"), Theme.Dado, cfg);
 
             var carregando = Kit.Modal(raiz, 460, out var overlay);
             VisivelF(overlay, DeGo(() => ctrl.objPainelLoading));
-            Kit.Tam(Kit.Trilha(carregando, "Processando", 12), -1, 16);
-            Kit.Tam(Kit.Texto(carregando, "Preparando o mapa", 22, Theme.Texto, true), -1, 30);
+            Kit.Tam(Kit.Trilha(carregando, UiText.Get("select.processing"), 12), -1, 16);
+            Kit.Tam(Kit.Texto(carregando, UiText.Get("select.preparing_map"), 22, Theme.Texto, true), -1, 30);
             var det = TextoF(carregando, DeGo(() => ctrl.objPainelLoading), 13, Theme.TextoMudo);
             det.verticalOverflow = VerticalWrapMode.Overflow;
         }
@@ -1113,16 +1114,16 @@ namespace PBSLoaderCommonInterface
     // Seleção de linha (cenaEscolhaLinha).
     internal sealed class TelaLinha : TelaControlada<Il2Cpp.cenaEscolhaLinha>
     {
-        protected override string Titulo => "Linha";
+        protected override string Titulo => UiText.Get("select.line");
         protected override string[] Fluxo => Selecao.Linha?.Etapas ?? base.Fluxo;
         protected override int Passo => Selecao.Linha?.Etapas is { } etapas ? Mathf.Clamp(Selecao.Linha.Etapa, 0, etapas.Length - 1) : 3;
         protected override Dropdown ListaDe(Il2Cpp.cenaEscolhaLinha c) => c.listaEscolhaLinha;
         protected override RawImage PreviaDe(Il2Cpp.cenaEscolhaLinha c) => c.imgDemoLinha;
         protected override string MetodoAvancar => "SalvaLinhaEVaiproMapa";
-        protected override string RotuloAvancar => "Iniciar viagem";
+        protected override string RotuloAvancar => UiText.Get("select.start_trip");
         protected override bool AvancarTrocaDeTela => false;
         protected override InfoSelecao Descrever(string bruto, int total) => MetaSelecao.Linha(bruto, total);
-        protected override string NotaSemPrevia(InfoSelecao info) => "Pronto para iniciar a viagem nesta linha";
+        protected override string NotaSemPrevia(InfoSelecao info) => UiText.Get("select.ready_line");
 
         // Botão próprio (e não o vinculado ao original) para o fluxo de outro mod (Selecao.FluxoDaLinha) poder segurar o
         // avanço até responder.
@@ -1185,7 +1186,7 @@ namespace PBSLoaderCommonInterface
         {
             var original = Chama("clicouVoltar");
             Kit.Botao b = null;
-            b = Kit.NovoBotao(pai, "Voltar", Ico.Voltar, Estilo.Secundario, () =>
+            b = Kit.NovoBotao(pai, UiText.Get("common.back"), Ico.Voltar, Estilo.Secundario, () =>
             {
                 var voltar = Selecao.Linha?.AoVoltar;
                 if (voltar != null)
@@ -1219,7 +1220,7 @@ namespace PBSLoaderCommonInterface
 
         protected override void Detalhes(Transform pai)
         {
-            var c = Kit.Cartao(pai, "Descrição da rota", 14, 6);
+            var c = Kit.Cartao(pai, UiText.Get("select.route_description"), 14, 6);
             var t = TextoF(c, De(() => ctrl.textoLinhaEscolhida), 13, Theme.TextoDim, alvoVisivel: c.gameObject,
                 formato: s => MetaSelecao.LimparNomeArquivo(s).Equals(MetaSelecao.LimparNomeArquivo(ctrl.listaEscolhaLinha?.captionText?.text), StringComparison.OrdinalIgnoreCase) ? "" : s);
             t.font = Theme.TextoCorrido;
@@ -1228,21 +1229,21 @@ namespace PBSLoaderCommonInterface
 
         protected override void Opcoes(Transform pai)
         {
-            ChaveExplicadaF(pai, P("tgDicaDoDia"), "Dicas de tela de carregamento",
-                "Mostra lembretes rápidos sobre atalhos e comandos enquanto a partida carrega.");
+            ChaveExplicadaF(pai, P("tgDicaDoDia"), UiText.Get("select.loading_tips"),
+                UiText.Get("select.loading_tips_hint"));
         }
     }
 
     // Seleção de carga (cenaEscolhaCarga).
     internal sealed class TelaCarga : TelaControlada<Il2Cpp.cenaEscolhaCarga>
     {
-        protected override string Titulo => "Carga";
-        protected override string[] Fluxo => new[] { "Veículo", "Carga", "Pintura", "Mapa", "Linha" };
+        protected override string Titulo => UiText.Get("select.cargo");
+        protected override string[] Fluxo => new[] { UiText.Get("select.vehicle"), UiText.Get("select.cargo"), UiText.Get("select.paint"), UiText.Get("mods.origin_map"), UiText.Get("select.line") };
         protected override int Passo => 1;
         protected override Dropdown ListaDe(Il2Cpp.cenaEscolhaCarga c) => c.listaEscolhaCarga;
         protected override RawImage PreviaDe(Il2Cpp.cenaEscolhaCarga c) => c.imgDaCarga;
         protected override string MetodoAvancar => "SalvaCargaEVaiPraSkin";
-        protected override string RotuloAvancar => "Escolher pintura";
+        protected override string RotuloAvancar => UiText.Get("select.choose_paint");
         protected override void Avancar(Il2Cpp.cenaEscolhaCarga c) => c.SalvaCargaEVaiPraSkin();
         protected override InfoSelecao Descrever(string bruto, int total) => MetaSelecao.Carga(bruto);
 
@@ -1253,11 +1254,11 @@ namespace PBSLoaderCommonInterface
         }
 
         protected override void AcoesLista(Transform barra) =>
-            AcaoCompacta(barra, Chama("AtualizaListaDeCargas"), Ico.Atualizar, "Atualizar lista", direto: () => ctrl.AtualizaListaDeCargas());
+            AcaoCompacta(barra, Chama("AtualizaListaDeCargas"), Ico.Atualizar, UiText.Get("select.refresh_list"), direto: () => ctrl.AtualizaListaDeCargas());
 
         protected override void Detalhes(Transform pai)
         {
-            var c = Kit.Cartao(pai, "Descrição", 14, 6);
+            var c = Kit.Cartao(pai, UiText.Get("select.description"), 14, 6);
             var t = TextoF(c, De(() => ctrl.textoDaListaCarga), 13, Theme.TextoDim, alvoVisivel: c.gameObject);
             t.font = Theme.TextoCorrido;
             t.verticalOverflow = VerticalWrapMode.Overflow;
@@ -1265,7 +1266,7 @@ namespace PBSLoaderCommonInterface
         }
 
         protected override void Opcoes(Transform pai) =>
-            ChaveExplicadaF(pai, De(() => ctrl.engatarCargaNoInicio), "Engatar carga automaticamente",
-                "Começa a viagem com o reboque já conectado ao veículo.");
+            ChaveExplicadaF(pai, De(() => ctrl.engatarCargaNoInicio), UiText.Get("select.auto_hitch"),
+                UiText.Get("select.auto_hitch_hint"));
     }
 }

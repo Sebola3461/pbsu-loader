@@ -400,3 +400,185 @@ settings.cat_performance	Desempenho		Performance	Rendimiento
 settings.cat_sound	Som		Sound	Sonido
 common.run	Executar		Run	Ejecutar
 common.remove	Remover		Remove	Eliminar
+# Interface: painéis da partida
+panels.seat_adjust	Ajuste do banco		Seat adjustment	Ajuste del asiento
+panels.seat_yaw	Giro horizontal		Horizontal turn	Giro horizontal
+panels.seat_pitch	Giro vertical		Vertical turn	Giro vertical
+panels.seat_lateral	Posição lateral		Side position	Posición lateral
+panels.field_of_view	Campo de visão		Field of view	Campo de visión
+panels.fine_adjust	Ajuste fino (passo 5 vezes menor)		Fine adjustment (5 times smaller step)	Ajuste fino (paso 5 veces menor)
+panels.reset_default	Resetar padrão		Reset to default	Restablecer predeterminado
+panels.last_saved	Último salvo		Last saved	Último guardado
+panels.time_weather	Hora e clima		Time and weather	Hora y clima
+panels.time_day_cycle	Horário e ciclo do dia		Time and day cycle	Horario y ciclo del día
+panels.current_time	Hora atual do dia		Current time of day	Hora actual del día
+panels.time_flow	Passagem do tempo		Passage of time	Paso del tiempo
+panels.day_length	Duração do dia simulado		Simulated day length	Duración del día simulado
+panels.weather_clouds	Condições climáticas e nuvens		Weather and clouds	Condiciones climáticas y nubes
+panels.season	Estação do ano		Season	Estación del año
+panels.weather	Condição do tempo		Weather	Estado del tiempo
+panels.weather_quality	Qualidade dos efeitos climáticos		Weather effects quality	Calidad de los efectos climáticos
+panels.cloud_type	Tipo de nuvens		Cloud type	Tipo de nubes
+panels.cloud_quality	Qualidade das nuvens		Cloud quality	Calidad de las nubes
+panels.cloud_shadows	Sombra das nuvens		Cloud shadows	Sombra de las nubes
+panels.cloud_shadows_hint	Projeta sombras das nuvens se movendo pelo cenário.		Casts the shadows of moving clouds over the scenery.	Proyecta las sombras de las nubes moviéndose por el escenario.
+panels.paused	Jogo pausado		Game paused	Juego en pausa
+panels.save_trip	Salvar viagem		Save trip	Guardar viaje
+panels.save_slots	Espaços de salvamento		Save slots	Espacios de guardado
+panels.load_trip	Carregar viagem		Load trip	Cargar viaje
+panels.numpad	Teclado numérico		Numeric keypad	Teclado numérico
+panels.mouse_keyboard	Mouse e teclado		Mouse and keyboard	Ratón y teclado
+panels.wheel_joystick	Volante ou joystick		Steering wheel or joystick	Volante o joystick
+panels.virtual_mirrors	Espelhos virtuais		Virtual mirrors	Espejos virtuales
+panels.mirror_left_hint	Mostra o retrovisor esquerdo sobre a tela (útil em câmeras com campo de visão estreito).		Shows the left mirror over the screen (useful with narrow field of view cameras).	Muestra el retrovisor izquierdo sobre la pantalla (útil en cámaras con campo de visión estrecho).
+panels.mirror_right_hint	Mostra o retrovisor direito sobre a tela.		Shows the right mirror over the screen.	Muestra el retrovisor derecho sobre la pantalla.
+panels.mirrors_reverse_only	Exibir somente na marcha à ré		Show only in reverse gear	Mostrar solo en marcha atrás
+panels.mirrors_reverse_only_hint	Mantém a tela limpa durante a viagem e abre os espelhos automaticamente ao engatar ré.		Keeps the screen clean during the trip and opens the mirrors automatically when you shift into reverse.	Mantiene la pantalla limpia durante el viaje y abre los espejos automáticamente al meter la marcha atrás.
+panels.daylight	Iluminação da luz do dia		Daylight lighting	Iluminación de la luz del día
+panels.sun_intensity	Sol e intensidade		Sun and intensity	Sol e intensidad
+panels.sun_position	Posição do sol		Sun position	Posición del sol
+panels.light_intensity	Intensidade geral da luz		Overall light intensity	Intensidad general de la luz
+panels.white_daylight	Luz branca do dia		White daylight	Luz blanca del día
+panels.behavior	Comportamento		Behavior	Comportamiento
+panels.directional_sun	Usar luz direcional solar		Use directional sunlight	Usar luz direccional solar
+panels.directional_sun_hint	Ativa sombras e brilho direto do sol principal.		Turns on shadows and direct glare from the main sun.	Activa sombras y brillo directo del sol principal.
+panels.sky_ambient	Cor do ambiente pelo céu		Ambient color from the sky	Color del entorno según el cielo
+panels.sky_ambient_hint	Ajusta automaticamente o tom das sombras conforme o horário.		Adjusts the shadow tone automatically according to the time of day.	Ajusta automáticamente el tono de las sombras según la hora.
+panels.custom_ambient	Personalizar cor do ambiente		Customize ambient color	Personalizar el color del entorno
+panels.other_adjustments	Outros ajustes		Other adjustments	Otros ajustes
+panels.visual_effects_post	Efeitos visuais (pós-processamento)		Visual effects (post-processing)	Efectos visuales (posprocesado)
+panels.ready_profiles	Perfis prontos		Ready-made profiles	Perfiles predefinidos
+panels.effects_quality	Qualidade dos efeitos		Effects quality	Calidad de los efectos
+panels.individual_effects	Efeitos individuais		Individual effects	Efectos individuales
+panels.bloom	Brilho intenso (Bloom)		Intense glow (Bloom)	Brillo intenso (Bloom)
+panels.bloom_hint	Adiciona auréola luminosa em faróis, postes e reflexos fortes.		Adds a glowing halo to headlights, street lights and strong reflections.	Añade un halo luminoso a faros, farolas y reflejos fuertes.
+panels.ao	Oclusão de ambiente (AO)		Ambient occlusion (AO)	Oclusión ambiental (AO)
+panels.ao_hint	Adiciona sombras de contato sutis nos cantos, rodas e interior.		Adds subtle contact shadows in corners, wheels and the interior.	Añade sutiles sombras de contacto en esquinas, ruedas e interior.
+panels.motion_blur	Desfoque de movimento (Motion Blur)		Motion blur	Desenfoque de movimiento (Motion Blur)
+panels.motion_blur_hint	Suaviza a sensação de velocidade em movimento.		Smooths the feeling of speed while moving.	Suaviza la sensación de velocidad en movimiento.
+panels.ssr	Reflexos no pavimento (SSR)		Road reflections (SSR)	Reflejos en el pavimento (SSR)
+panels.ssr_hint	Reflexos em tempo real no asfalto molhado (exige bastante da placa de vídeo).		Real-time reflections on wet asphalt (demanding on the graphics card).	Reflejos en tiempo real en el asfalto mojado (exige bastante a la tarjeta gráfica).
+panels.other_controls	Outros controles		Other controls	Otros controles
+panels.terrain_vegetation	Terreno e vegetação		Terrain and vegetation	Terreno y vegetación
+panels.vegetation_details	Vegetação e detalhes		Vegetation and details	Vegetación y detalles
+panels.terrain_details	Detalhes do terreno (árvores e grama)		Terrain details (trees and grass)	Detalles del terreno (árboles y césped)
+panels.detail_patches	Blocos de vegetação detalhada		Detailed vegetation patches	Bloques de vegetación detallada
+panels.detail_distance	Distância dos detalhes		Detail distance	Distancia de los detalles
+panels.grass_density	Densidade da grama e arbustos		Grass and bush density	Densidad del césped y arbustos
+panels.tree_distance	Distância das árvores		Tree distance	Distancia de los árboles
+panels.billboard_distance	Distância para simplificar árvores		Distance to simplify trees	Distancia para simplificar árboles
+panels.tree_fade	Suavização da troca das árvores		Tree switch smoothing	Suavizado del cambio de árboles
+panels.max_mesh_trees	Máximo de árvores em 3D completo		Maximum full 3D trees	Máximo de árboles en 3D completo
+panels.ground_mesh	Malha do solo		Ground mesh	Malla del suelo
+panels.terrain_precision	Precisão do relevo (menor = mais nítido)		Terrain precision (lower = sharper)	Precisión del relieve (menor = más nítido)
+panels.basemap_distance	Distância da textura detalhada do chão		Detailed ground texture distance	Distancia de la textura detallada del suelo
+panels.restore_previous	Restaurar anterior		Restore previous	Restaurar anterior
+panels.apply_save	Aplicar e salvar		Apply and save	Aplicar y guardar
+panels.quick_menu	Menu rápido (F4)		Quick menu (F4)	Menú rápido (F4)
+panels.hud	HUD na tela		On-screen HUD	HUD en pantalla
+panels.radar_gps	Radar / GPS		Radar / GPS	Radar / GPS
+panels.info	Info		Info	Info
+panels.audio_camera	Áudio e câmera		Audio and camera	Audio y cámara
+panels.master_volume	Volume geral		Master volume	Volumen general
+panels.external_fov	FOV câmera externa		External camera FOV	FOV de la cámara exterior
+panels.trip_vehicle	Viagem e veículo		Trip and vehicle	Viaje y vehículo
+panels.starting_point	Ponto de partida		Starting point	Punto de partida
+panels.reposition	Reposicionar o veículo		Reposition the vehicle	Reposicionar el vehículo
+panels.reposition_hint	Ativa os controles para mover ou endireitar o ônibus manualmente.		Turns on the controls to move or straighten the bus manually.	Activa los controles para mover o enderezar el autobús manualmente.
+panels.clear_collisions	Limpar colisões		Clear collisions	Limpiar colisiones
+panels.force_alighting	Forçar desembarque		Force passengers off	Forzar desembarque
+panels.alt_alighting	Desembarque alternativo		Alternative alighting	Desembarque alternativo
+panels.time_sky	Tempo e céu		Time and sky	Tiempo y cielo
+panels.time_x2	Tempo ×2		Time ×2	Tiempo ×2
+panels.time_x5	Tempo ×5		Time ×5	Tiempo ×5
+panels.change_sky	Trocar céu		Change sky	Cambiar cielo
+panels.adjust_panels	Painéis de ajuste		Adjustment panels	Paneles de ajuste
+panels.destination_signs	Letreiros (destino)		Destination signs	Letreros (destino)
+panels.sky_lighting	Iluminação do céu		Sky lighting	Iluminación del cielo
+panels.visual_effects	Efeitos visuais		Visual effects	Efectos visuales
+panels.ambient_color	Cor do ambiente		Ambient color	Color del entorno
+panels.terrain_trees	Terreno e árvores		Terrain and trees	Terreno y árboles
+panels.cargo_trailer	Carga e reboque		Cargo and trailer	Carga y remolque
+panels.all_settings	Todas as configurações do simulador		All simulator settings	Toda la configuración del simulador
+panels.change_route	Trocar rota (reinicia a partida)		Change route (restarts the session)	Cambiar ruta (reinicia la partida)
+panels.change_map	Trocar mapa		Change map	Cambiar mapa
+panels.change_line	Trocar linha		Change route	Cambiar línea
+# Interface: seleção de veículo, pintura, mapa, linha e carga
+select.vehicle	Veículo		Vehicle	Vehículo
+select.paint	Pintura		Paint	Pintura
+select.line	Linha		Route	Línea
+select.badge_default	PADRÃO		DEFAULT	PREDETERMINADO
+select.badge_selected	SELECIONADO		SELECTED	SELECCIONADO
+select.category	Categoria		Category	Categoría
+select.default	Padrão		Default	Predeterminado
+select.no_preview	Prévia 3D indisponível para este item		3D preview unavailable for this item	Vista previa 3D no disponible para este elemento
+select.new_trip	Nova viagem		New trip	Nuevo viaje
+select.all	Todos		All	Todos
+select.selected	Selecionado		Selected	Seleccionado
+select.item	ITEM		ITEM	ELEMENTO
+select.extra_badge	FASE EXTRA		FASE EXTRA	FASE EXTRA
+select.loading_model	Carregando modelo		Loading model	Cargando modelo
+select.keys_hint	↑/↓ navegar  ·  Enter ou duplo clique para avançar		↑/↓ navigate  ·  Enter or double-click to continue	↑/↓ navegar  ·  Enter o doble clic para avanzar
+select.search	Buscar...		Search...	Buscar...
+select.type	Tipo		Type	Tipo
+select.author_site	Site do autor		Author's site	Sitio del autor
+select.extra_package	Pacote Fase Extra (.glb) — modelo 3D renderizado ao entrar na viagem		Fase Extra package (.glb) — 3D model rendered when the trip starts	Paquete Fase Extra (.glb) — modelo 3D renderizado al entrar en el viaje
+select.preview_mods_only	Prévia 3D disponível apenas para veículos mod compatíveis		3D preview only available for compatible mod vehicles	Vista previa 3D disponible solo para vehículos mod compatibles
+select.choose_paint	Escolher pintura		Choose paint	Elegir pintura
+select.tools	Ferramentas		Tools	Herramientas
+select.download_vehicles	Baixar mais veículos		Download more vehicles	Descargar más vehículos
+select.transmission_start	Transmissão e partida		Transmission and start	Transmisión y arranque
+select.automatic	Automático		Automatic	Automático
+select.manual	Manual		Manual	Manual
+select.clutch_pedal	Pedal de embreagem		Clutch pedal	Pedal de embrague
+select.engine_on	Iniciar com motor ligado		Start with the engine running	Iniciar con el motor encendido
+select.parking_brake	Freio de estacionamento acionado		Parking brake applied	Freno de estacionamiento accionado
+select.vehicle_advanced	Opções avançadas do veículo		Advanced vehicle options	Opciones avanzadas del vehículo
+select.performance_graphics	Desempenho e gráficos		Performance and graphics	Rendimiento y gráficos
+select.lite	Modo Lite		Lite mode	Modo Lite
+select.lite_hint	Desativa animações internas, janelas e passageiros do ônibus para poupar RAM e ganhar FPS.		Turns off the bus interior animations, windows and passengers to save RAM and gain FPS.	Desactiva las animaciones interiores, ventanas y pasajeros del autobús para ahorrar RAM y ganar FPS.
+select.light_shaders	Shaders leves		Light shaders	Shaders ligeros
+select.light_shaders_hint	Substitui materiais complexos do veículo por versões mais simples e rápidas.		Replaces the vehicle's complex materials with simpler, faster versions.	Sustituye los materiales complejos del vehículo por versiones más simples y rápidas.
+select.limit_metallic	Limitar reflexos metálicos		Limit metallic reflections	Limitar reflejos metálicos
+select.limit_metallic_hint	Reduz o brilho metálico exagerado na lataria em placas de vídeo mais simples.		Reduces excessive metallic shine on the body on simpler graphics cards.	Reduce el brillo metálico exagerado de la carrocería en tarjetas gráficas más simples.
+select.mod_simulation_visual	Simulação e visual do mod		Mod simulation and visuals	Simulación y aspecto del mod
+select.show_conductor	Exibir cobrador		Show the conductor	Mostrar al cobrador
+select.show_conductor_hint	Mostra o cobrador na catraca dentro do ônibus (quando o mod possui o modelo).		Shows the conductor at the turnstile inside the bus (when the mod has the model).	Muestra al cobrador en el torniquete dentro del autobús (cuando el mod tiene el modelo).
+select.custom_plates	Placas personalizadas		Custom plates	Matrículas personalizadas
+select.custom_plates_hint	Exibe as placas configuradas pelo mod ou pela pintura.		Shows the plates set by the mod or the paint.	Muestra las matrículas configuradas por el mod o la pintura.
+select.debug	Depuração		Debug	Depuración
+select.mod_console	Console de depuração do mod		Mod debug console	Consola de depuración del mod
+select.mod_console_hint	Abre uma janela técnica de diagnóstico durante o carregamento para criadores de mods.		Opens a technical diagnostics window during loading for mod creators.	Abre una ventana técnica de diagnóstico durante la carga para creadores de mods.
+select.advanced_badge	AVANÇADO		ADVANCED	AVANZADO
+select.paint_hint	Pintura aplicada diretamente no veículo durante a viagem		Paint applied directly to the vehicle during the trip	Pintura aplicada directamente al vehículo durante el viaje
+select.choose_map	Escolher o mapa		Choose the map	Elegir el mapa
+select.refresh_list	Atualizar lista		Refresh list	Actualizar lista
+select.choose_line	Escolher a linha		Choose the route	Elegir la línea
+select.download_maps	Baixar mais mapas		Download more maps	Descargar más mapas
+select.map_options	Opções do mapa		Map options	Opciones del mapa
+select.extra_scenery	Detalhes extras do cenário		Extra scenery details	Detalles extra del escenario
+select.extra_scenery_hint	Carrega objetos decorativos, postes e placas adicionais do mapa (desative se estiver pesado).		Loads the map's extra decorative objects, poles and signs (turn off if it gets heavy).	Carga objetos decorativos, postes y señales adicionales del mapa (desactívalo si va pesado).
+select.map_traffic_skins	Pinturas próprias do mapa no tráfego		Map's own paints in traffic	Pinturas propias del mapa en el tráfico
+select.map_traffic_skins_hint	Aplica as pinturas temáticas criadas pelo autor nos ônibus de IA da cidade.		Applies the themed paints made by the author to the city's AI buses.	Aplica las pinturas temáticas creadas por el autor a los autobuses de IA de la ciudad.
+select.your_traffic_skins	Suas pinturas no tráfego		Your paints in traffic	Tus pinturas en el tráfico
+select.your_traffic_skins_hint	Permite que ônibus de tráfego usem skins instaladas na sua pasta de pinturas.		Lets traffic buses use skins installed in your paints folder.	Permite que los autobuses del tráfico usen las skins instaladas en tu carpeta de pinturas.
+select.map_diagnostics	Diagnóstico do mapa		Map diagnostics	Diagnóstico del mapa
+select.map_diagnostics_hint	Exibe log técnico detalhado durante o carregamento (para criadores de mapas).		Shows a detailed technical log during loading (for map creators).	Muestra un registro técnico detallado durante la carga (para creadores de mapas).
+select.processing	Processando		Processing	Procesando
+select.preparing_map	Preparando o mapa		Preparing the map	Preparando el mapa
+select.start_trip	Iniciar viagem		Start trip	Iniciar viaje
+select.ready_line	Pronto para iniciar a viagem nesta linha		Ready to start the trip on this route	Listo para iniciar el viaje en esta línea
+select.route_description	Descrição da rota		Route description	Descripción de la ruta
+select.loading_tips	Dicas de tela de carregamento		Loading screen tips	Consejos de la pantalla de carga
+select.loading_tips_hint	Mostra lembretes rápidos sobre atalhos e comandos enquanto a partida carrega.		Shows quick reminders about shortcuts and controls while the session loads.	Muestra recordatorios rápidos sobre atajos y controles mientras carga la partida.
+select.cargo	Carga		Cargo	Carga
+select.description	Descrição		Description	Descripción
+select.auto_hitch	Engatar carga automaticamente		Hitch the cargo automatically	Enganchar la carga automáticamente
+select.auto_hitch_hint	Começa a viagem com o reboque já conectado ao veículo.		Starts the trip with the trailer already hitched to the vehicle.	Empieza el viaje con el remolque ya enganchado al vehículo.
+select.badge_mod	MOD		MOD	MOD
+select.mod	Mod		Mod	Mod
+panels.keyboard	Teclado		Keyboard	Teclado
+panels.mouse	Mouse		Mouse	Ratón
+select.step	Etapa {0} de {1}		Step {0} of {1}	Paso {0} de {1}
+select.footer	Seleção de {0}		{0} selection	Selección de {0}
+select.n_of_m_items	{0} de {1} itens		{0} of {1} items	{0} de {1} elementos

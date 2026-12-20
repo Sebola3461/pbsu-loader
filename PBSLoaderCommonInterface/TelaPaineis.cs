@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -88,7 +89,7 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "Canvas";
         protected override string Painel => "botoesAjusteBancoMotorista";
-        protected override string Titulo => "Ajuste do banco";
+        protected override string Titulo => UiText.Get("panels.seat_adjust");
         protected override float Largura => 440;
         protected override bool Lateral => true;
         protected override string[] Cobertos => new[]
@@ -100,14 +101,14 @@ namespace PBSLoaderCommonInterface
         };
 
         // Rótulo do jogo -> par de botões
-        static readonly (string rotulo, string padrao, string menos, string mais)[] Ajustes =
+        static (string rotulo, string padrao, string menos, string mais)[] Ajustes => new[]
         {
-            ("Text", "Giro horizontal", "btGiroHorizontalMenos", "btGiroHorizontalMais"),
-            ("Text (1)", "Giro vertical", "btGiroVerticalMenos", "btGiroVerticalMais"),
+            ("Text", UiText.Get("panels.seat_yaw"), "btGiroHorizontalMenos", "btGiroHorizontalMais"),
+            ("Text (1)", UiText.Get("panels.seat_pitch"), "btGiroVerticalMenos", "btGiroVerticalMais"),
             ("Text (5)", "Cima/Baixo", "btCimaBaixoMenos", "btCimaBaixoMais"),
-            ("Text (2)", "Posição lateral", "btLadosMenos", "btLadosMais"),
+            ("Text (2)", UiText.Get("panels.seat_lateral"), "btLadosMenos", "btLadosMais"),
             ("Text (4)", "Frente/Trás", "btFrenteTrasMenos", "btFrenteTrasMais"),
-            ("Text (3)", "Campo de visão", "btFovMenos", "btFovMais"),
+            ("Text (3)", UiText.Get("panels.field_of_view"), "btFovMenos", "btFovMais"),
         };
 
         protected override void Construir()
@@ -124,16 +125,16 @@ namespace PBSLoaderCommonInterface
                 Botao(linha, a.menos, Ico.Remover, Estilo.Secundario, null, null, altura: 44);
                 Botao(linha, a.mais, Ico.Adicionar, Estilo.Secundario, null, null, altura: 44);
             }
-            var fino = Kit.NovaChave(card, "Ajuste fino (passo 5 vezes menor)", () => AjusteFinoBanco.Ligado = !AjusteFinoBanco.Ligado);
+            var fino = Kit.NovaChave(card, UiText.Get("panels.fine_adjust"), () => AjusteFinoBanco.Ligado = !AjusteFinoBanco.Ligado);
             Sync(() => fino.Definir(AjusteFinoBanco.Ligado));
 
             var extras = Rodape(card);
-            Acao(extras, "btResetBancoMotorista", Estilo.Fantasma, "Resetar padrão", Ico.Reset);
-            Acao(extras, "btReload", Estilo.Fantasma, "Último salvo");
+            Acao(extras, "btResetBancoMotorista", Estilo.Fantasma, UiText.Get("panels.reset_default"), Ico.Reset);
+            Acao(extras, "btReload", Estilo.Fantasma, UiText.Get("panels.last_saved"));
             Kit.Espaco(extras, -1, -1, true);
             var r = Rodape(card);
             Kit.Espaco(r, -1, -1, true);
-            Acao(r, "btSalvar", Estilo.Secundario, "Salvar", Ico.Salvar);
+            Acao(r, "btSalvar", Estilo.Secundario, UiText.Get("native.salvar"), Ico.Salvar);
             Kit.Tam(Acao(r, "btTestar", Estilo.Primario, "OK").btn, 100, 44);
         }
     }
@@ -187,7 +188,7 @@ namespace PBSLoaderCommonInterface
 
             var r = Rodape(card);
             Acao(r, "btTutorial", Estilo.Fantasma, "Tutorial", Ico.Ajuda);
-            Acao(r, "btLimpar", Estilo.Fantasma, "Limpar", Ico.Excluir);
+            Acao(r, "btLimpar", Estilo.Fantasma, UiText.Get("native.limpar"), Ico.Excluir);
             Kit.Espaco(r, -1, -1, true);
             Kit.Tam(Acao(r, "btSalvar", Estilo.Primario, "OK").btn, 120, 44);
         }
@@ -198,7 +199,7 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "CanvasEnviro(Clone)";
         protected override string Painel => "painel do enviro";
-        protected override string Titulo => "Hora e clima";
+        protected override string Titulo => UiText.Get("panels.time_weather");
         protected override float Largura => 860;
         protected override string[] Cobertos => new[] { "BGImage", "Time", "Season", "Weather", "Quality", "btFechar" };
 
@@ -210,7 +211,7 @@ namespace PBSLoaderCommonInterface
             hl.childForceExpandWidth = true;
 
             // Coluna esquerda: Horário e progressão do tempo
-            var colHora = CartaoGrupo(colunas, "Horário e ciclo do dia");
+            var colHora = CartaoGrupo(colunas, UiText.Get("panels.time_day_cycle"));
             var gTime = O("Time");
             if (gTime != null)
             {
@@ -218,28 +219,28 @@ namespace PBSLoaderCommonInterface
                 hora.fontStyle = FontStyle.Bold;
                 Kit.Tam(hora, -1, 52);
 
-                SliderGrupo(colHora, gTime, "Time Slider", "Hora atual do dia");
-                SeletorGrupo(colHora, gTime, "Time Select", "Passagem do tempo");
-                SliderGrupo(colHora, gTime, "DayTime Slider", "Duração do dia simulado");
+                SliderGrupo(colHora, gTime, "Time Slider", UiText.Get("panels.current_time"));
+                SeletorGrupo(colHora, gTime, "Time Select", UiText.Get("panels.time_flow"));
+                SliderGrupo(colHora, gTime, "DayTime Slider", UiText.Get("panels.day_length"));
             }
 
             // Coluna direita: Estação, clima e nuvens
-            var colClima = CartaoGrupo(colunas, "Condições climáticas e nuvens");
+            var colClima = CartaoGrupo(colunas, UiText.Get("panels.weather_clouds"));
             var gSeason = O("Season");
             var gWeather = O("Weather");
             var gQuality = O("Quality");
-            if (gSeason != null) SeletorGrupo(colClima, gSeason, "Season Select", "Estação do ano");
-            if (gWeather != null) SeletorGrupo(colClima, gWeather, "Weather Select", "Condição do tempo");
+            if (gSeason != null) SeletorGrupo(colClima, gSeason, "Season Select", UiText.Get("panels.season"));
+            if (gWeather != null) SeletorGrupo(colClima, gWeather, "Weather Select", UiText.Get("panels.weather"));
             if (gQuality != null)
             {
                 Kit.Divisoria(colClima);
-                SliderGrupo(colClima, gQuality, "Weather Quality Slider", "Qualidade dos efeitos climáticos");
-                SeletorGrupo(colClima, gQuality, "Clouds Select ", "Tipo de nuvens");
-                SeletorGrupo(colClima, gQuality, "Clouds Quality", "Qualidade das nuvens");
+                SliderGrupo(colClima, gQuality, "Weather Quality Slider", UiText.Get("panels.weather_quality"));
+                SeletorGrupo(colClima, gQuality, "Clouds Select ", UiText.Get("panels.cloud_type"));
+                SeletorGrupo(colClima, gQuality, "Clouds Quality", UiText.Get("panels.cloud_quality"));
                 var sombra = gQuality.Find("Toggle_CloudsShadows");
                 if (sombra != null)
-                    ChaveExplicadaF(colClima, () => sombra, "Sombra das nuvens",
-                        "Projeta sombras das nuvens se movendo pelo cenário.", null, null, () => gQuality);
+                    ChaveExplicadaF(colClima, () => sombra, UiText.Get("panels.cloud_shadows"),
+                        UiText.Get("panels.cloud_shadows_hint"), null, null, () => gQuality);
             }
         }
 
@@ -293,7 +294,7 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "Canvas";
         protected override string Painel => "UI pausada PC";
-        protected override string Titulo => "Jogo pausado";
+        protected override string Titulo => UiText.Get("panels.paused");
         protected override float Largura => 560;
         protected override bool FecharComEsc => false;
         protected override string[] Cobertos => new[]
@@ -305,18 +306,18 @@ namespace PBSLoaderCommonInterface
         protected override void Construir()
         {
             var card = Janela("btFechar");
-            var atalhos = Kit.Cartao(card, "Atalhos", 16, 8);
+            var atalhos = Kit.Cartao(card, UiText.Get("mods.shortcuts"), 16, 8);
             var t = Texto(atalhos, "Text", 13, Theme.TextoDim, alvoVisivel: atalhos.gameObject);
             t.font = Theme.TextoCorrido;
             t.verticalOverflow = VerticalWrapMode.Overflow;
 
             Kit.Espaco(card, 4);
-            var continuar = Botao(card, "btFechar", Ico.Play, Estilo.Primario, "Continuar", null, altura: 52);
+            var continuar = Botao(card, "btFechar", Ico.Play, Estilo.Primario, UiText.Get("common.continue"), null, altura: 52);
             Kit.Tam(continuar.btn, -1, 52);
             var r = Rodape(card);
-            Botao(r, "botaoHome", Ico.Casa, Estilo.Secundario, "Menu principal", null, altura: 44);
+            Botao(r, "botaoHome", Ico.Casa, Estilo.Secundario, UiText.Get("menu.subtitle"), null, altura: 44);
             Kit.Espaco(r, -1, -1, true);
-            Botao(r, "botaoSair", Ico.Desligar, Estilo.Perigo, "Sair do jogo", null, altura: 44);
+            Botao(r, "botaoSair", Ico.Desligar, Estilo.Perigo, UiText.Get("menu.quit"), null, altura: 44);
         }
     }
 
@@ -325,7 +326,7 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "Canvas";
         protected override string Painel => "botoesSaveGame";
-        protected override string Titulo => "Salvar viagem";
+        protected override string Titulo => UiText.Get("panels.save_trip");
         protected override float Largura => 720;
 
         protected override void Construir()
@@ -335,7 +336,7 @@ namespace PBSLoaderCommonInterface
             instr.font = Theme.TextoCorrido;
             instr.verticalOverflow = VerticalWrapMode.Overflow;
 
-            Kit.Tam(Kit.Rotulo(card, "Espaços de salvamento"), -1, 16);
+            Kit.Tam(Kit.Rotulo(card, UiText.Get("panels.save_slots")), -1, 16);
             RectTransform linha = null;
             for (int i = 0; i < 12; i++)
             {
@@ -352,10 +353,10 @@ namespace PBSLoaderCommonInterface
             }
 
             var r = Rodape(card);
-            Botao(r, "btHome", Ico.Casa, Estilo.Fantasma, "Menu principal", null, altura: 44);
-            Botao(r, "btSairJogo", Ico.Desligar, Estilo.Perigo, "Sair do jogo", null, altura: 44);
+            Botao(r, "btHome", Ico.Casa, Estilo.Fantasma, UiText.Get("menu.subtitle"), null, altura: 44);
+            Botao(r, "btSairJogo", Ico.Desligar, Estilo.Perigo, UiText.Get("menu.quit"), null, altura: 44);
             Kit.Espaco(r, -1, -1, true);
-            Botao(r, "btCarregarSave", Ico.Abrir, Estilo.Secundario, "Carregar viagem", null, altura: 44);
+            Botao(r, "btCarregarSave", Ico.Abrir, Estilo.Secundario, UiText.Get("panels.load_trip"), null, altura: 44);
         }
     }
 
@@ -365,17 +366,17 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "Canvas";
         protected override string Painel => "listaControles";
-        protected override string Titulo => "Controles";
+        protected override string Titulo => UiText.Get("menu.controls");
         protected override float Largura => 960;
 
         // Aba (botão original, rótulo) e o painel de opções que ela mostra.
-        static readonly (string botao, string rotulo, string painel)[] Abas =
+        static (string botao, string rotulo, string painel)[] Abas => new[]
         {
-            ("btTeclado", "Teclado", "opcoesTeclado"),
-            ("btMouse", "Mouse", "opcoesMouse"),
-            ("btTecNumerico", "Teclado numérico", null),
-            ("btMouseTeclado", "Mouse e teclado", null),
-            ("btVolantePC", "Volante ou joystick", "opcoesVolantePC"),
+            ("btTeclado", UiText.Get("panels.keyboard"), "opcoesTeclado"),
+            ("btMouse", UiText.Get("panels.mouse"), "opcoesMouse"),
+            ("btTecNumerico", UiText.Get("panels.numpad"), null),
+            ("btMouseTeclado", UiText.Get("panels.mouse_keyboard"), null),
+            ("btVolantePC", UiText.Get("panels.wheel_joystick"), "opcoesVolantePC"),
         };
 
         static readonly string[] Opcoes = { "opcoesTeclado", "opcoesMouse", "opcoesSetas", "opcoesTilt", "opcoesVolante", "opcoesVolantePC" };
@@ -396,7 +397,7 @@ namespace PBSLoaderCommonInterface
             }
 
             var area = AreaRolavel(card, 640);
-            Bloco(area, "lista assistente direcao", "Direção");
+            Bloco(area, "lista assistente direcao", UiText.Get("settings.cat_driving"));
             foreach (var p in Opcoes) Bloco(area, p, null);
         }
 
@@ -466,18 +467,18 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "Canvas";
         protected override string Painel => "botoesAjusteEspelhoVirtual";
-        protected override string Titulo => "Espelhos virtuais";
+        protected override string Titulo => UiText.Get("panels.virtual_mirrors");
         protected override float Largura => 580;
 
         protected override void Construir()
         {
             var card = Janela("btFecharTela");
-            ChaveExplicadaF(card, P("tgEsq"), "Espelho esquerdo",
-                "Mostra o retrovisor esquerdo sobre a tela (útil em câmeras com campo de visão estreito).", ate: () => raizOrig);
-            ChaveExplicadaF(card, P("tgDir"), "Espelho direito",
-                "Mostra o retrovisor direito sobre a tela.", ate: () => raizOrig);
-            ChaveExplicadaF(card, P("tgSoNaRe"), "Exibir somente na marcha à ré",
-                "Mantém a tela limpa durante a viagem e abre os espelhos automaticamente ao engatar ré.", ate: () => raizOrig);
+            ChaveExplicadaF(card, P("tgEsq"), UiText.Get("settings.mirror_left"),
+                UiText.Get("panels.mirror_left_hint"), ate: () => raizOrig);
+            ChaveExplicadaF(card, P("tgDir"), UiText.Get("settings.mirror_right"),
+                UiText.Get("panels.mirror_right_hint"), ate: () => raizOrig);
+            ChaveExplicadaF(card, P("tgSoNaRe"), UiText.Get("panels.mirrors_reverse_only"),
+                UiText.Get("panels.mirrors_reverse_only_hint"), ate: () => raizOrig);
             var nota = Texto(card, "txt2", 12, Theme.TextoMudo);
             nota.verticalOverflow = VerticalWrapMode.Overflow;
         }
@@ -488,7 +489,7 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "Canvas";
         protected override string Painel => "botoesAjustesLuzDia";
-        protected override string Titulo => "Iluminação da luz do dia";
+        protected override string Titulo => UiText.Get("panels.daylight");
         protected override float Largura => 760;
 
         protected override void Construir()
@@ -497,22 +498,22 @@ namespace PBSLoaderCommonInterface
             var area = AreaRolavel(card, 620);
             Comecar(area, raizOrig, () => raizOrig);
 
-            OpSecao("Sol e intensidade");
-            OpSlider("SliderRotSol", "Posição do sol");
-            OpSlider("SliderRotIntensidadeIluminacao", "Intensidade geral da luz");
-            OpSlider("SliderIntensidadeBrancoLuzDia", "Luz branca do dia");
+            OpSecao(UiText.Get("panels.sun_intensity"));
+            OpSlider("SliderRotSol", UiText.Get("panels.sun_position"));
+            OpSlider("SliderRotIntensidadeIluminacao", UiText.Get("panels.light_intensity"));
+            OpSlider("SliderIntensidadeBrancoLuzDia", UiText.Get("panels.white_daylight"));
 
-            OpSecao("Comportamento");
-            OpChave("tgUsarDirectionalLight", "Usar luz direcional solar",
-                dica: "Ativa sombras e brilho direto do sol principal.");
-            OpChave("tgCorAmbienteBaseadaNoCeu", "Cor do ambiente pelo céu",
-                dica: "Ajusta automaticamente o tom das sombras conforme o horário.");
-            OpChave("tgPersonalizarCorAmbienteDia", "Personalizar cor do ambiente");
+            OpSecao(UiText.Get("panels.behavior"));
+            OpChave("tgUsarDirectionalLight", UiText.Get("panels.directional_sun"),
+                dica: UiText.Get("panels.directional_sun_hint"));
+            OpChave("tgCorAmbienteBaseadaNoCeu", UiText.Get("panels.sky_ambient"),
+                dica: UiText.Get("panels.sky_ambient_hint"));
+            OpChave("tgPersonalizarCorAmbienteDia", UiText.Get("panels.custom_ambient"));
 
             var ignorados = new System.Collections.Generic.HashSet<string> { "btFecharTela", "fundo pra n clicar", "fundo" };
             if (Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.IPhonePlayer)
                 ignorados.Add("tgReduzirIluminacaoExageradaCelular");
-            OpRestantes(ignorados, "Outros ajustes");
+            OpRestantes(ignorados, UiText.Get("panels.other_adjustments"));
         }
     }
 
@@ -521,7 +522,7 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "Canvas";
         protected override string Painel => "botoesAjustesEfeitosUnity";
-        protected override string Titulo => "Efeitos visuais (pós-processamento)";
+        protected override string Titulo => UiText.Get("panels.visual_effects_post");
         protected override float Largura => 720;
 
         protected override void Construir()
@@ -530,24 +531,24 @@ namespace PBSLoaderCommonInterface
             var area = AreaRolavel(card, 620);
             Comecar(area, raizOrig, () => raizOrig);
 
-            OpSecao("Perfis prontos");
-            OpOpcoes("Qualidade dos efeitos", null, false,
+            OpSecao(UiText.Get("panels.ready_profiles"));
+            OpOpcoes(UiText.Get("panels.effects_quality"), null, false,
                 "tgEfeitosNenhum", "tgEfeitosPadroes", "tgEfeitosLow", "tgEfeitosMedium", "tgEfeitosHigh");
 
-            OpSecao("Efeitos individuais");
-            OpChave("tgEfeitosBloom", "Brilho intenso (Bloom)",
-                dica: "Adiciona auréola luminosa em faróis, postes e reflexos fortes.");
-            OpChave("tgEfeitosAO", "Oclusão de ambiente (AO)",
-                dica: "Adiciona sombras de contato sutis nos cantos, rodas e interior.");
-            OpChave("tgEfeitosMotionBlur", "Desfoque de movimento (Motion Blur)",
-                dica: "Suaviza a sensação de velocidade em movimento.");
-            OpChave("tgEfeitosSSR", "Reflexos no pavimento (SSR)", gpu: true,
-                dica: "Reflexos em tempo real no asfalto molhado (exige bastante da placa de vídeo).");
+            OpSecao(UiText.Get("panels.individual_effects"));
+            OpChave("tgEfeitosBloom", UiText.Get("panels.bloom"),
+                dica: UiText.Get("panels.bloom_hint"));
+            OpChave("tgEfeitosAO", UiText.Get("panels.ao"),
+                dica: UiText.Get("panels.ao_hint"));
+            OpChave("tgEfeitosMotionBlur", UiText.Get("panels.motion_blur"),
+                dica: UiText.Get("panels.motion_blur_hint"));
+            OpChave("tgEfeitosSSR", UiText.Get("panels.ssr"), gpu: true,
+                dica: UiText.Get("panels.ssr_hint"));
 
             var ignorados = new System.Collections.Generic.HashSet<string> { "btFecharTela", "fundo pra n clicar", "fundo", "grupos radio button efeitos" };
             if (Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.IPhonePlayer)
                 ignorados.Add("tgEfeitosMobile");
-            OpRestantes(ignorados, "Outros controles");
+            OpRestantes(ignorados, UiText.Get("panels.other_controls"));
         }
     }
 
@@ -556,7 +557,7 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "Canvas";
         protected override string Painel => "botoesControlesTerreno";
-        protected override string Titulo => "Terreno e vegetação";
+        protected override string Titulo => UiText.Get("panels.terrain_vegetation");
         protected override float Largura => 760;
 
         protected override void Construir()
@@ -565,24 +566,24 @@ namespace PBSLoaderCommonInterface
             var area = AreaRolavel(card, 580);
             Comecar(area, raizOrig, () => raizOrig);
 
-            OpSecao("Vegetação e detalhes");
-            OpChave("tgTerrDetalhes", "Detalhes do terreno (árvores e grama)");
-            OpChave("tgTerrDetalhesPatches", "Blocos de vegetação detalhada");
-            OpSlider("txtDetDist/slide (2)", "Distância dos detalhes", valor: "txtDetDist/valor");
-            OpSlider("txtDetDens/slide (3)", "Densidade da grama e arbustos", valor: "txtDetDens/valor");
-            OpSlider("txtTreeDist/slide (4)", "Distância das árvores", valor: "txtTreeDist/valor");
-            OpSlider("txtBillBoard Start/slide (5)", "Distância para simplificar árvores", valor: "txtBillBoard Start/valor");
-            OpSlider("txtFadeLenght/slide (6)", "Suavização da troca das árvores", valor: "txtFadeLenght/valor");
-            OpSlider("txtMaxMeshTrees/slide (7)", "Máximo de árvores em 3D completo", valor: "txtMaxMeshTrees/valor");
+            OpSecao(UiText.Get("panels.vegetation_details"));
+            OpChave("tgTerrDetalhes", UiText.Get("panels.terrain_details"));
+            OpChave("tgTerrDetalhesPatches", UiText.Get("panels.detail_patches"));
+            OpSlider("txtDetDist/slide (2)", UiText.Get("panels.detail_distance"), valor: "txtDetDist/valor");
+            OpSlider("txtDetDens/slide (3)", UiText.Get("panels.grass_density"), valor: "txtDetDens/valor");
+            OpSlider("txtTreeDist/slide (4)", UiText.Get("panels.tree_distance"), valor: "txtTreeDist/valor");
+            OpSlider("txtBillBoard Start/slide (5)", UiText.Get("panels.billboard_distance"), valor: "txtBillBoard Start/valor");
+            OpSlider("txtFadeLenght/slide (6)", UiText.Get("panels.tree_fade"), valor: "txtFadeLenght/valor");
+            OpSlider("txtMaxMeshTrees/slide (7)", UiText.Get("panels.max_mesh_trees"), valor: "txtMaxMeshTrees/valor");
 
-            OpSecao("Malha do solo");
-            OpSlider("txtPixelError/slide", "Precisão do relevo (menor = mais nítido)", valor: "txtPixelError/valor");
-            OpSlider("txtBaseMapDist/slide (1)", "Distância da textura detalhada do chão", valor: "txtBaseMapDist/valor");
+            OpSecao(UiText.Get("panels.ground_mesh"));
+            OpSlider("txtPixelError/slide", UiText.Get("panels.terrain_precision"), valor: "txtPixelError/valor");
+            OpSlider("txtBaseMapDist/slide (1)", UiText.Get("panels.basemap_distance"), valor: "txtBaseMapDist/valor");
 
             var rod = Rodape(card);
-            Acao(rod, "btResetar", Estilo.Fantasma, "Restaurar anterior", Ico.Reset);
+            Acao(rod, "btResetar", Estilo.Fantasma, UiText.Get("panels.restore_previous"), Ico.Reset);
             Kit.Espaco(rod, -1, -1, true);
-            Kit.Tam(Acao(rod, "btAplicarESalvar", Estilo.Primario, "Aplicar e salvar").btn, 210, 44);
+            Kit.Tam(Acao(rod, "btAplicarESalvar", Estilo.Primario, UiText.Get("panels.apply_save")).btn, 210, 44);
         }
     }
 
@@ -591,7 +592,7 @@ namespace PBSLoaderCommonInterface
     {
         protected override string Canvas => "Canvas";
         protected override string Painel => "botoesControlesExtras";
-        protected override string Titulo => "Menu rápido (F4)";
+        protected override string Titulo => UiText.Get("panels.quick_menu");
         protected override float Largura => 980;
 
         protected override void Construir()
@@ -611,68 +612,68 @@ namespace PBSLoaderCommonInterface
             Kit.Tam(cDir, -1, -1, 1);
 
             // --- Coluna Esquerda: HUD, Áudio/Câmera, Viagem ---
-            Kit.Tam(Kit.Rotulo(cEsq, "HUD na tela"), -1, 18);
+            Kit.Tam(Kit.Rotulo(cEsq, UiText.Get("panels.hud")), -1, 18);
             var hudBar = Kit.Novo("HudBar", cEsq);
             var hbl = Kit.Linha(hudBar, 6);
             hbl.childForceExpandWidth = true;
             Kit.Tam(hudBar, -1, 40);
 
-            var btGps = BotaoF(hudBar, () => PorSprite("GPS"), Ico.Globo, Estilo.Secundario, "Radar / GPS", null, altura: 40, alin: TextAnchor.MiddleCenter);
+            var btGps = BotaoF(hudBar, () => PorSprite("GPS"), Ico.Globo, Estilo.Secundario, UiText.Get("panels.radar_gps"), null, altura: 40, alin: TextAnchor.MiddleCenter);
             Kit.Tam(btGps.btn, -1, 40, 1);
             Sync(() => btGps.Selecionado(HudRadar.GpsVisivel));
 
             var btFps = BotaoF(hudBar, () => PorSprite("FPS"), Ico.Gpu, Estilo.Secundario, "FPS", null, altura: 40, alin: TextAnchor.MiddleCenter);
             Kit.Tam(btFps.btn, -1, 40, 1);
 
-            var btPerf = BotaoF(hudBar, P("btFPSVelho"), Ico.Info, Estilo.Secundario, "Info", null, altura: 40, alin: TextAnchor.MiddleCenter);
+            var btPerf = BotaoF(hudBar, P("btFPSVelho"), Ico.Info, Estilo.Secundario, UiText.Get("panels.info"), null, altura: 40, alin: TextAnchor.MiddleCenter);
             Kit.Tam(btPerf.btn, -1, 40, 1);
 
             Comecar(cEsq, raizOrig, () => raizOrig);
-            OpSecao("Áudio e câmera");
-            OpSlider("SliderVolume", "Volume geral", valor: "textoVolume");
-            OpSlider("sliderFOVexterno", "FOV câmera externa", valor: "textoFOVexterno");
+            OpSecao(UiText.Get("panels.audio_camera"));
+            OpSlider("SliderVolume", UiText.Get("panels.master_volume"), valor: "textoVolume");
+            OpSlider("sliderFOVexterno", UiText.Get("panels.external_fov"), valor: "textoFOVexterno");
 
-            OpSecao("Viagem e veículo");
-            OpSeletor("dropListaEscolhaEntrypoints", "Ponto de partida");
-            OpChave("tgReposicionarBusao", "Reposicionar o veículo",
-                dica: "Ativa os controles para mover ou endireitar o ônibus manualmente.");
-            OpAcao("btLimparColisoes", "Limpar colisões", "Limpar");
-            OpAcao("btForcarDesembarque", "Forçar desembarque", "Executar");
-            OpAcao("btForcarDesembarque2", "Desembarque alternativo", "Executar");
+            OpSecao(UiText.Get("panels.trip_vehicle"));
+            OpSeletor("dropListaEscolhaEntrypoints", UiText.Get("panels.starting_point"));
+            OpChave("tgReposicionarBusao", UiText.Get("panels.reposition"),
+                dica: UiText.Get("panels.reposition_hint"));
+            OpAcao("btLimparColisoes", UiText.Get("panels.clear_collisions"), UiText.Get("native.limpar"));
+            OpAcao("btForcarDesembarque", UiText.Get("panels.force_alighting"), UiText.Get("common.run"));
+            OpAcao("btForcarDesembarque2", UiText.Get("panels.alt_alighting"), UiText.Get("common.run"));
 
             // --- Coluna Direita: Tempo, Rotas e Sub-painéis ---
-            Kit.Tam(Kit.Rotulo(cDir, "Tempo e céu"), -1, 18);
+            Kit.Tam(Kit.Rotulo(cDir, UiText.Get("panels.time_sky")), -1, 18);
             var tBar = Kit.Novo("TempoBar", cDir);
             var tbl = Kit.Linha(tBar, 6);
             tbl.childForceExpandWidth = true;
             Kit.Tam(tBar, -1, 40);
-            Kit.Tam(BotaoF(tBar, P("btTempoX2"), Ico.Play, Estilo.Secundario, "Tempo ×2", null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
-            Kit.Tam(BotaoF(tBar, P("btTempoX5"), Ico.Avancar, Estilo.Secundario, "Tempo ×5", null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
-            Kit.Tam(BotaoF(tBar, P("btTrocaCeu"), Ico.Brilho, Estilo.Secundario, "Trocar céu", null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
+            Kit.Tam(BotaoF(tBar, P("btTempoX2"), Ico.Play, Estilo.Secundario, UiText.Get("panels.time_x2"), null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
+            Kit.Tam(BotaoF(tBar, P("btTempoX5"), Ico.Avancar, Estilo.Secundario, UiText.Get("panels.time_x5"), null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
+            Kit.Tam(BotaoF(tBar, P("btTrocaCeu"), Ico.Brilho, Estilo.Secundario, UiText.Get("panels.change_sky"), null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
 
             Kit.Espaco(cDir, 4);
-            Kit.Tam(Kit.Rotulo(cDir, "Painéis de ajuste"), -1, 18);
+            Kit.Tam(Kit.Rotulo(cDir, UiText.Get("panels.adjust_panels")), -1, 18);
             GradePaineis(cDir,
-                ("btEspelhosVirtuais", Ico.Camera, "Espelhos virtuais"),
-                ("btModsDeLetreiros", Ico.Letreiro, "Letreiros (destino)"),
-                ("btAjusteIluminacao", Ico.Lampada, "Iluminação do céu"),
-                ("btEfeitos", Ico.Video, "Efeitos visuais"),
+                ("btEspelhosVirtuais", Ico.Camera, UiText.Get("panels.virtual_mirrors")),
+                ("btModsDeLetreiros", Ico.Letreiro, UiText.Get("panels.destination_signs")),
+                ("btAjusteIluminacao", Ico.Lampada, UiText.Get("panels.sky_lighting")),
+                ("btEfeitos", Ico.Video, UiText.Get("panels.visual_effects")),
                 ("btSombras", Ico.Nuvem, "Sombras"),
-                ("btCorAmbiente", Ico.Brilho, "Cor do ambiente"),
-                ("btOpcoesTerreno", Ico.Globo, "Terreno e árvores"),
-                ("btDificuldadeCarga", Ico.Adicionar, "Carga e reboque"));
+                ("btCorAmbiente", Ico.Brilho, UiText.Get("panels.ambient_color")),
+                ("btOpcoesTerreno", Ico.Globo, UiText.Get("panels.terrain_trees")),
+                ("btDificuldadeCarga", Ico.Adicionar, UiText.Get("panels.cargo_trailer")));
 
-            var btCfg = BotaoF(cDir, P("btOpcoesInGame"), Ico.Config, Estilo.Secundario, "Todas as configurações do simulador", null, altura: 42);
+            var btCfg = BotaoF(cDir, P("btOpcoesInGame"), Ico.Config, Estilo.Secundario, UiText.Get("panels.all_settings"), null, altura: 42);
             Kit.Tam(btCfg.btn, -1, 42);
 
             Kit.Espaco(cDir, 4);
-            Kit.Tam(Kit.Rotulo(cDir, "Trocar rota (reinicia a partida)"), -1, 18);
+            Kit.Tam(Kit.Rotulo(cDir, UiText.Get("panels.change_route")), -1, 18);
             var rBar = Kit.Novo("RotaBar", cDir);
             var rl = Kit.Linha(rBar, 6);
             rl.childForceExpandWidth = true;
             Kit.Tam(rBar, -1, 40);
-            Kit.Tam(BotaoF(rBar, P("btTrocarMapa"), Ico.Globo, Estilo.Secundario, "Trocar mapa", null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
-            Kit.Tam(BotaoF(rBar, P("btTrocarLinha"), Ico.Avancar, Estilo.Secundario, "Trocar linha", null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
+            Kit.Tam(BotaoF(rBar, P("btTrocarMapa"), Ico.Globo, Estilo.Secundario, UiText.Get("panels.change_map"), null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
+            Kit.Tam(BotaoF(rBar, P("btTrocarLinha"), Ico.Avancar, Estilo.Secundario, UiText.Get("panels.change_line"), null, altura: 40, alin: TextAnchor.MiddleCenter).btn, -1, 40, 1);
 
             Comecar(cDir, raizOrig, () => raizOrig);
             OpRestantes(new System.Collections.Generic.HashSet<string>
@@ -683,7 +684,7 @@ namespace PBSLoaderCommonInterface
                 "btTempoX2", "btTempoX5", "btTrocaCeu", "btEspelhosVirtuais", "btModsDeLetreiros",
                 "btAjusteIluminacao", "btEfeitos", "btSombras", "btCorAmbiente", "btOpcoesTerreno",
                 "btDificuldadeCarga", "btOpcoesInGame", "btTrocarMapa", "btTrocarLinha",
-            }, "Outras opções");
+            }, UiText.Get("settings.other_options"));
         }
 
         void GradePaineis(Transform pai, params (string caminho, string icone, string rotulo)[] itens)

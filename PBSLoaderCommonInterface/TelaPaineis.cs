@@ -14,6 +14,8 @@ namespace PBSLoaderCommonInterface
         protected virtual string Titulo => null;
         protected virtual float Largura => 720;
         protected virtual bool FecharComEsc => true;
+        // Cartão encostado à direita e sem véu, para painéis que mexem no que está atrás deles.
+        protected virtual bool Lateral => false;
         protected override int? OrdemCanvas => 600;
 
         Kit.Botao _btFechar;
@@ -23,7 +25,7 @@ namespace PBSLoaderCommonInterface
         // Modal padrão: fundo escurecido, cartão com título e botão de fechar (Esc também fecha).
         protected RectTransform Janela(string caminhoFechar, Func<Transform> titulo = null)
         {
-            var card = Kit.Modal(raiz, Largura, out _);
+            var card = Lateral ? CartaoLateral(raiz, Largura) : Kit.Modal(raiz, Largura, out _);
             var cab = Kit.Novo("Cabecalho", card);
             Kit.Linha(cab, 12);
             Kit.Tam(cab, -1, 44);
@@ -40,6 +42,18 @@ namespace PBSLoaderCommonInterface
                         _btFechar.btn.onClick.Invoke();
                 });
             }
+            return card;
+        }
+
+        static RectTransform CartaoLateral(Transform pai, float largura)
+        {
+            var card = Kit.Ancorar(Kit.Novo("Janela", pai), new Vector2(1f, 0.5f), new Vector2(-24, 0), new Vector2(largura, 0));
+            Kit.Fundo(card, Theme.Solido, Theme.Alfa(Theme.Elevado, 0.94f));
+            Kit.Contorno(card, Theme.Linha);
+            Kit.FaixaTopo(card, Theme.Acento, 4);
+            var col = Kit.Coluna(card, 10);
+            Kit.Pad(col, 20, 20, 20, 20);
+            card.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             return card;
         }
 
@@ -75,7 +89,8 @@ namespace PBSLoaderCommonInterface
         protected override string Canvas => "Canvas";
         protected override string Painel => "botoesAjusteBancoMotorista";
         protected override string Titulo => "Ajuste do banco";
-        protected override float Largura => 640;
+        protected override float Largura => 440;
+        protected override bool Lateral => true;
         protected override string[] Cobertos => new[]
         {
             "fundo pra n clicar", "fundo", "btGiroHorizontalMais", "btGiroHorizontalMenos", "btResetBancoMotorista",
@@ -109,9 +124,14 @@ namespace PBSLoaderCommonInterface
                 Botao(linha, a.menos, Ico.Remover, Estilo.Secundario, null, null, altura: 44);
                 Botao(linha, a.mais, Ico.Adicionar, Estilo.Secundario, null, null, altura: 44);
             }
+            var fino = Kit.NovaChave(card, "Ajuste fino (passo 5 vezes menor)", () => AjusteFinoBanco.Ligado = !AjusteFinoBanco.Ligado);
+            Sync(() => fino.Definir(AjusteFinoBanco.Ligado));
+
+            var extras = Rodape(card);
+            Acao(extras, "btResetBancoMotorista", Estilo.Fantasma, "Resetar padrão", Ico.Reset);
+            Acao(extras, "btReload", Estilo.Fantasma, "Último salvo");
+            Kit.Espaco(extras, -1, -1, true);
             var r = Rodape(card);
-            Acao(r, "btResetBancoMotorista", Estilo.Fantasma, "Resetar padrão", Ico.Reset);
-            Acao(r, "btReload", Estilo.Fantasma, "Último salvo");
             Kit.Espaco(r, -1, -1, true);
             Acao(r, "btSalvar", Estilo.Secundario, "Salvar", Ico.Salvar);
             Kit.Tam(Acao(r, "btTestar", Estilo.Primario, "OK").btn, 100, 44);

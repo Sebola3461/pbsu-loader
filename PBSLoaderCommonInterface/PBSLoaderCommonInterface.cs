@@ -68,6 +68,14 @@ namespace PBSLoaderCommonInterface
                 descricao: "Abre e fecha o menu lateral durante a partida");
             TelaAlt.TeclaCarroceria = Atalhos.Registrar("PBSLoaderCommonInterface", "Carroceria", "Painel da carroceria", "LeftAlt",
                 descricao: "Abre e fecha o painel da direita com luzes, portas, ar-condicionado e outros controles do ônibus");
+            // Até a 0.14 o atalho vinha vazio e ficou gravado assim no .cfg de quem já jogou. Passa para o Alt uma vez só:
+            // quem limpar o atalho depois não o vê voltar.
+            var carroceriaNoAlt = cat.CreateEntry("CarroceriaNoAlt", false, is_hidden: true);
+            if (!carroceriaNoAlt.Value)
+            {
+                if (TelaAlt.TeclaCarroceria.Combinacao.Vazia) TelaAlt.TeclaCarroceria.Definir(TelaAlt.TeclaCarroceria.Padrao);
+                carroceriaNoAlt.Value = true;
+            }
             BloqueioScrollCamera.Instalar();
             Theme.CriarPreferencias(cat);
             Som.CriarPreferencias(cat);

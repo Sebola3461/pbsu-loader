@@ -17,12 +17,13 @@ using PBSLoaderCommonMultiplayer.Protocol.Servers;
 using PBSLoaderCommonMultiplayer.Protocol.Validation;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Partida;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
     internal sealed class ServerScreen : IDisposable
     {
-        internal static readonly string[] Steps = { "Servidor", "Ônibus", "Pintura", "Linha" };
+        internal static string[] Steps => new[] { UiText.Get("mp.step_server"), UiText.Get("mods.origin_bus"), UiText.Get("select.paint"), UiText.Get("select.line") };
         const string FavoritesKey = "favoritos";
         const string NameKey = "nome";
         const string DefaultName = "Jogador";
@@ -104,7 +105,7 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal void Open()
         {
-            _transportError = _transport.Start() ? null : "Não deu para abrir a rede para consultar servidores.";
+            _transportError = _transport.Start() ? null : UiText.Get("mp.srv.network_error");
             Refresh();
             Screen.Abrir();
         }
@@ -144,7 +145,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (!DirectoryProtocol.IsValidDirectoryUrl(url))
             {
                 _directoryLoading = false;
-                _directoryError = "URL do diretório público inválida nas preferências.";
+                _directoryError = UiText.Get("mp.srv.bad_directory_url");
                 return;
             }
 
@@ -177,7 +178,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                     {
                         if (token.IsCancellationRequested) return;
                         _directoryLoading = false;
-                        _directoryError = "Lista pública indisponível no momento.";
+                        _directoryError = UiText.Get("mp.srv.directory_down");
                     });
                 }
             });
@@ -226,11 +227,11 @@ namespace PBSLoaderCommonMultiplayer.Client
         internal void OpenProfileModal(Action? onConfirmed = null)
         {
             Telas.PedirTexto(
-                "Seu nome no multiplayer",
-                $"Este nome aparece acima do seu ônibus e na lista de jogadores (até {Protocol.ProtocolLimits.MaxNameChars} caracteres).",
-                "ex.: MotoristaSP",
+                UiText.Get("mp.srv.name_title"),
+                UiText.Format("mp.srv.name_body", Protocol.ProtocolLimits.MaxNameChars),
+                UiText.Get("mp.srv.name_example"),
                 _playerName,
-                "Salvar nome",
+                UiText.Get("mp.srv.save_name"),
                 ValidatePlayerName,
                 text =>
                 {
@@ -242,14 +243,14 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         static string? ValidatePlayerName(string? text) =>
             TextRules.NormalizePlayerName(text ?? "") == null
-                ? $"Digite de 1 a {Protocol.ProtocolLimits.MaxNameChars} caracteres válidos (sem caracteres de controle)."
+                ? UiText.Format("mp.srv.name_rule", Protocol.ProtocolLimits.MaxNameChars)
                 : null;
 
         internal bool IsNameValid() => TextRules.NormalizePlayerName(_playerName) != null;
 
         internal bool IsDefaultName() => string.Equals(_playerName.Trim(), DefaultName, StringComparison.OrdinalIgnoreCase);
 
-        string PlayerNameDisplay() => IsNameValid() ? _playerName.Trim() : "(nome inválido)";
+        string PlayerNameDisplay() => IsNameValid() ? _playerName.Trim() : UiText.Get("mp.srv.invalid_name_short");
 
         void TryOpenCreatePrivateRoom()
         {
@@ -267,20 +268,20 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (entry == null || entry.Origin != ServerOrigin.Favorite) return;
             string name = entry.Info?.ServerName ?? entry.DirectoryInfo?.Name ?? entry.Address.ToString();
             Telas.Confirmar(
-                "Remover dos favoritos",
-                $"Deseja remover \"{name}\" ({entry.Address}) da sua lista de favoritos?",
-                "Remover",
+                UiText.Get("mp.srv.remove_favorite"),
+                UiText.Format("mp.srv.remove_favorite_body", name, entry.Address),
+                UiText.Get("common.remove"),
                 RemoveSelected);
         }
 
         internal void OpenAddServerModal()
         {
             Telas.PedirTexto(
-                "Adicionar servidor ou sala por IP",
-                "Digite o endereço de um servidor dedicado ou o IP que um amigo enviou da sala privada.\nSem porta, usa a porta padrão 7777.",
-                "ex.: jogar.exemplo.com ou 26.10.20.30:7777",
+                UiText.Get("mp.srv.add_title"),
+                UiText.Get("mp.srv.add_body"),
+                UiText.Get("mp.srv.add_example"),
                 "",
-                "Adicionar",
+                UiText.Get("mp.srv.add"),
                 ValidateNewAddress,
                 text =>
                 {
@@ -299,9 +300,9 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             if (!ServerAddress.TryParse(text, out ServerAddress? address, out string? error)) return error;
             if (Servers.Entries.Any(e => e.Origin == ServerOrigin.Favorite && e.Address == address))
-                return "Esse servidor já está nos favoritos.";
+                return UiText.Get("mp.srv.already_favorite");
             if (Servers.Entries.Count(e => e.Origin == ServerOrigin.Favorite) >= ServerList.MaxFavorites)
-                return $"A lista já tem {ServerList.MaxFavorites} favoritos; remova algum antes.";
+                return UiText.Format("mp.srv.favorites_full", ServerList.MaxFavorites);
             return null;
         }
 
@@ -343,39 +344,39 @@ namespace PBSLoaderCommonMultiplayer.Client
         string EmptyListMessage() => _filter switch
         {
             ServerFilter.Public => _directoryError != null
-                ? "Lista pública indisponível no momento. Tente Atualizar ou use Favoritos / LAN."
-                : "Nenhum servidor público listado agora. Clique em Atualizar ou crie uma sala privada.",
-            ServerFilter.Favorite => "Nenhum servidor favorito salvo. Clique em Adicionar IP ou salve um servidor da lista.",
-            ServerFilter.Lan => "Nenhuma sala ou servidor encontrado na rede local (LAN, Radmin VPN ou Hamachi).",
-            _ => "Nenhum servidor encontrado. Clique em Criar sala, Adicionar IP ou Atualizar.",
+                ? UiText.Get("mp.srv.empty_public_down")
+                : UiText.Get("mp.srv.empty_public"),
+            ServerFilter.Favorite => UiText.Get("mp.srv.empty_favorites"),
+            ServerFilter.Lan => UiText.Get("mp.srv.empty_lan"),
+            _ => UiText.Get("mp.srv.empty_all"),
         };
 
         TelaCheia Build()
         {
-            TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "servidores", "Servidores");
+            TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "servidores", UiText.Get("mp.srv.title"));
             screen.Trilha = "Multiplayer";
             screen.Etapas = Steps;
             screen.Etapa = 0;
             screen.Lista(FilteredEntries, e => e.Info?.ServerName ?? e.DirectoryInfo?.Name ?? e.Address.ToString(), e => Selected = e, e => e == Selected,
-                    Summary, "Nenhum servidor na lista.", busca: true)
+                    Summary, UiText.Get("mp.srv.empty_list"), busca: true)
                 .Filtros(() => (int)_filter, i => _filter = (ServerFilter)Math.Clamp(i, 0, 3),
-                    () => $"Todos ({Servers.Entries.Count})",
-                    () => $"Públicos ({CountOrigin(ServerOrigin.Public)})",
-                    () => $"Favoritos ({CountOrigin(ServerOrigin.Favorite)})",
+                    () => UiText.Format("mp.srv.tab_all", Servers.Entries.Count),
+                    () => UiText.Format("mp.srv.tab_public", CountOrigin(ServerOrigin.Public)),
+                    () => UiText.Format("mp.srv.tab_favorites", CountOrigin(ServerOrigin.Favorite)),
                     () => $"LAN ({CountOrigin(ServerOrigin.Lan)})")
                 .TextoVazio(EmptyListMessage)
                 .Situacao(() => null, () => _transportError)
-                .AcaoDaLista("Criar sala", TryOpenCreatePrivateRoom, Icones.Pessoas, destaque: true)
-                .AcaoDaLista("Adicionar IP", OpenAddServerModal, Icones.Adicionar)
-                .AcaoDaLista("Atualizar", Refresh, Icones.Atualizar)
+                .AcaoDaLista(UiText.Get("mp.srv.create_room"), TryOpenCreatePrivateRoom, Icones.Pessoas, destaque: true)
+                .AcaoDaLista(UiText.Get("mp.srv.add_ip"), OpenAddServerModal, Icones.Adicionar)
+                .AcaoDaLista(UiText.Get("mp.refresh"), Refresh, Icones.Atualizar)
                 .Previa(() => null, () => _directoryLoading
-                    ? "Carregando lista pública de servidores…"
-                    : "Escolha um servidor na lista ou crie uma sala privada")
+                    ? UiText.Get("mp.srv.loading_public")
+                    : UiText.Get("mp.srv.pick_hint"))
                 .Resumo(BuildServerHero, "Multiplayer")
                 .Voltar(() => screen.Fechar())
-                .Avancar(() => Selected != null && IsPrivateRoom(Selected) ? "Escolher meu ônibus" : "Escolher ônibus",
+                .Avancar(() => Selected != null && IsPrivateRoom(Selected) ? UiText.Get("mp.srv.choose_my_bus") : UiText.Get("mp.choose_bus"),
                     () => Blocker() == null, OpenSelectedContent)
-                .Status(() => Blocker() ?? $"{Selected!.Info!.ServerName} · {Selected.Info.Players}/{Selected.Info.MaxPlayers} jogadores");
+                .Status(() => Blocker() ?? UiText.Format("mp.srv.status_line", Selected!.Info!.ServerName, Selected.Info.Players, Selected.Info.MaxPlayers));
             BuildDetails(screen.Detalhes);
             return screen;
         }
@@ -388,49 +389,49 @@ namespace PBSLoaderCommonMultiplayer.Client
                 int online = Servers.Entries.Count(e => e.State == ServerState.Online);
                 (string, string)[] hubMetrics =
                 {
-                    ("Motorista", PlayerNameDisplay()),
-                    ("Servidores no ar", $"{online}/{Servers.Entries.Count}"),
-                    ("Dedicados", "Mods automáticos"),
-                    ("Sala privada", "Ônibus livres"),
+                    (UiText.Get("mp.driver"), PlayerNameDisplay()),
+                    (UiText.Get("mp.srv.online"), $"{online}/{Servers.Entries.Count}"),
+                    (UiText.Get("mp.srv.dedicated"), UiText.Get("mp.srv.auto_mods")),
+                    (UiText.Get("mp.private_room"), UiText.Get("mp.srv.free_buses")),
                 };
                 string hubHighlight;
                 bool hubAlert = false;
                 if (!IsNameValid())
                 {
                     hubAlert = true;
-                    hubHighlight = "Seu nome de motorista está inválido. Clique em Alterar nome à direita antes de entrar ou criar uma sala.";
+                    hubHighlight = UiText.Get("mp.srv.hub_invalid_name");
                 }
                 else if (_directoryError != null)
                 {
                     hubAlert = true;
-                    hubHighlight = _directoryError + " Favoritos, rede local (LAN / Radmin) e Adicionar IP continuam funcionando.";
+                    hubHighlight = _directoryError + UiText.Get("mp.srv.hub_still_works");
                 }
                 else if (_directoryLoading)
                 {
-                    hubHighlight = "Consultando lista pública de servidores e rede local…";
+                    hubHighlight = UiText.Get("mp.srv.hub_querying");
                 }
                 else if (IsDefaultName())
                 {
-                    hubHighlight = "Dica: clique em Alterar nome à direita para trocar \"Jogador\" pelo seu apelido antes de dirigir com amigos.";
+                    hubHighlight = UiText.Get("mp.srv.hub_tip_name");
                 }
                 else
                 {
-                    hubHighlight = "Selecione um servidor à esquerda para ver detalhes, clique em Adicionar IP para colar o endereço de um amigo ou crie uma Sala Privada P2P.";
+                    hubHighlight = UiText.Get("mp.srv.hub_hint");
                 }
                 return new ResumoCentral(
                     "Multiplayer",
-                    "Servidores e Salas Privadas",
-                    "Dirija em servidores dedicados da comunidade ou abra uma sala privada direto com amigos via LAN, Radmin VPN ou Hamachi.",
+                    UiText.Get("mp.srv.hub_title"),
+                    UiText.Get("mp.srv.hub_body"),
                     hubMetrics,
                     hubHighlight,
                     hubAlert);
             }
 
-            string origin = IsPrivateRoom(entry) ? "Sala privada (P2P)" : OriginText(entry.Origin);
+            string origin = IsPrivateRoom(entry) ? UiText.Get("mp.private_room_p2p") : OriginText(entry.Origin);
             string title = entry.Info?.ServerName ?? entry.DirectoryInfo?.Name ?? entry.Address.ToString();
             string? mapName = entry.Info?.MapName ?? entry.DirectoryInfo?.Map;
             string subtitle = !string.IsNullOrEmpty(mapName)
-                ? $"Mapa: {mapName}  ·  {entry.Address}"
+                ? UiText.Format("mp.srv.map_address", mapName, entry.Address)
                 : entry.Address.ToString();
 
             string playersText = entry.Info != null
@@ -439,17 +440,17 @@ namespace PBSLoaderCommonMultiplayer.Client
                     ? $"{entry.DirectoryInfo.Players}/{entry.DirectoryInfo.MaxPlayers}"
                     : "—";
             string accessText = entry.Info != null
-                ? (entry.Info.PasswordRequired ? "Com senha" : "Aberto")
+                ? (entry.Info.PasswordRequired ? UiText.Get("mp.with_password") : UiText.Get("mp.srv.open"))
                 : entry.DirectoryInfo != null
-                    ? (entry.DirectoryInfo.PasswordRequired ? "Com senha" : "Aberto")
+                    ? (entry.DirectoryInfo.PasswordRequired ? UiText.Get("mp.with_password") : UiText.Get("mp.srv.open"))
                     : "—";
 
             (string, string)[] metrics =
             {
-                ("Situação", StateText(entry)),
-                ("Jogadores", playersText),
+                (UiText.Get("mp.srv.state"), StateText(entry)),
+                (UiText.Get("mp.players"), playersText),
                 ("Ping", entry.PingMs is int ms ? $"{ms} ms" : "—"),
-                ("Acesso", accessText),
+                (UiText.Get("mp.access"), accessText),
             };
 
             string? highlight;
@@ -457,7 +458,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (HasKeyMismatch(entry))
             {
                 alert = true;
-                highlight = $"Identidade alterada! {IdentityText(entry)}. Confira com o dono antes de aceitar à direita.";
+                highlight = UiText.Format("mp.srv.identity_changed_hl", IdentityText(entry));
             }
             else if (entry.State == ServerState.Online && entry.Info != null)
             {
@@ -467,20 +468,20 @@ namespace PBSLoaderCommonMultiplayer.Client
                     bool missingPassword = entry.Info.PasswordRequired && string.IsNullOrEmpty(Password);
                     alert = !hasMap || missingPassword;
                     highlight = !hasMap
-                        ? $"Mapa \"{entry.Info.MapName}\" não encontrado na sua pasta de mapas. Instale esse mapa para entrar nesta sala."
+                        ? UiText.Format("mp.srv.map_missing", entry.Info.MapName)
                         : missingPassword
-                            ? "Esta sala exige senha. Digite a senha na coluna à direita para continuar."
-                            : "Sala privada P2P pronta · Mapa instalado localmente — escolha qualquer ônibus seu.";
+                            ? UiText.Get("mp.srv.room_needs_password")
+                            : UiText.Get("mp.srv.room_ready");
                 }
                 else if (entry.Info.PasswordRequired && string.IsNullOrEmpty(Password))
                 {
                     alert = true;
-                    highlight = "Este servidor exige senha. Digite a senha na coluna à direita para continuar.";
+                    highlight = UiText.Get("mp.srv.server_needs_password");
                 }
                 else
                 {
-                    string content = entry.Info.CatalogSha256 != null ? "download automático" : "indisponível";
-                    highlight = $"Identidade: {IdentityText(entry)}  ·  Conteúdo: {content}";
+                    string content = entry.Info.CatalogSha256 != null ? UiText.Get("mp.srv.auto_download") : UiText.Get("mp.srv.unavailable");
+                    highlight = UiText.Format("mp.srv.identity_content", IdentityText(entry), content);
                 }
             }
             else if (entry.State is ServerState.NoResponse or ServerState.Incompatible or ServerState.NotFound)
@@ -490,7 +491,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             }
             else
             {
-                highlight = "Consultando informações do servidor…";
+                highlight = UiText.Get("mp.srv.querying_info");
             }
 
             return new ResumoCentral(origin, title, subtitle, metrics, highlight, alert);
@@ -500,39 +501,39 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             details
                 .Alerta(
-                    () => _directoryLoading ? "Atualizando lista pública de servidores…" : _directoryError,
+                    () => _directoryLoading ? UiText.Get("mp.srv.refreshing_public") : _directoryError,
                     () => _directoryError != null ? NivelAlerta.Aviso : NivelAlerta.Info,
-                    () => _directoryError != null ? "Lista pública indisponível" : null)
+                    () => _directoryError != null ? UiText.Get("mp.srv.public_down_title") : null)
                 .Alerta(
                     () => !IsNameValid()
-                        ? "Defina um nome válido antes de entrar em servidores ou criar salas."
+                        ? UiText.Get("mp.srv.set_valid_name")
                         : IsDefaultName()
-                            ? "Você ainda está usando o nome padrão \"Jogador\". Personalize para seus amigos te reconhecerem."
+                            ? UiText.Get("mp.srv.default_name_warning")
                             : null,
                     () => !IsNameValid() ? NivelAlerta.Perigo : NivelAlerta.Aviso,
-                    () => !IsNameValid() ? "Nome inválido" : "Seu apelido")
-                .Secao("Seu perfil")
-                .Valor("Motorista", PlayerNameDisplay)
-                .BotaoAcao("Alterar nome", () => OpenProfileModal(), icone: Icones.Contato)
+                    () => !IsNameValid() ? UiText.Get("mp.srv.invalid_name") : UiText.Get("mp.srv.your_nickname"))
+                .Secao(UiText.Get("mp.your_profile"))
+                .Valor(UiText.Get("mp.driver"), PlayerNameDisplay)
+                .BotaoAcao(UiText.Get("mp.srv.change_name"), () => OpenProfileModal(), icone: Icones.Contato)
                 .Se(() => Selected?.Info?.PasswordRequired == true)
-                .Secao("Acesso protegido")
-                .Alerta(() => string.IsNullOrEmpty(Password) ? "Digite a senha pedida por este servidor para liberar a entrada." : null, NivelAlerta.Aviso)
-                .Campo("Senha", () => Password, v => Password = v ?? "", "não fica salva no disco")
+                .Secao(UiText.Get("mp.srv.protected_access"))
+                .Alerta(() => string.IsNullOrEmpty(Password) ? UiText.Get("mp.srv.password_prompt") : null, NivelAlerta.Aviso)
+                .Campo(UiText.Get("mp.password"), () => Password, v => Password = v ?? "", UiText.Get("mp.srv.password_not_saved"))
                 .FimSe()
                 .Se(() => HasKeyMismatch(Selected))
-                .Secao("Segurança")
-                .Alerta(() => "A chave de identidade mudou desde a última conexão. Confirme com o dono antes de aceitar.", NivelAlerta.Perigo, "Identidade alterada")
-                .BotaoAcao("Revisar e aceitar nova chave", ConfirmNewIdentity, perigo: true, icone: Icones.Alerta)
+                .Secao(UiText.Get("mp.srv.security"))
+                .Alerta(() => UiText.Get("mp.srv.key_changed_alert"), NivelAlerta.Perigo, UiText.Get("mp.srv.identity_changed"))
+                .BotaoAcao(UiText.Get("mp.srv.review_key"), ConfirmNewIdentity, perigo: true, icone: Icones.Alerta)
                 .FimSe()
                 .Se(() => Selected != null)
-                .Secao("Ações do servidor")
-                .Valor("Identidade", () => IdentityShortText(Selected!))
+                .Secao(UiText.Get("mp.srv.actions"))
+                .Valor(UiText.Get("mp.srv.identity"), () => IdentityShortText(Selected!))
                 .FimSe()
                 .Se(() => Selected != null && Selected.Origin != ServerOrigin.Favorite)
-                .BotaoAcao("Salvar nos favoritos", SaveSelectedAsFavorite, icone: Icones.Estrela)
+                .BotaoAcao(UiText.Get("mp.srv.save_favorite"), SaveSelectedAsFavorite, icone: Icones.Estrela)
                 .FimSe()
                 .Se(() => Selected?.Origin == ServerOrigin.Favorite)
-                .BotaoAcao("Remover dos favoritos", ConfirmRemoveSelected, perigo: true, icone: Icones.Excluir)
+                .BotaoAcao(UiText.Get("mp.srv.remove_favorite"), ConfirmRemoveSelected, perigo: true, icone: Icones.Excluir)
                 .FimSe();
         }
 
@@ -542,15 +543,15 @@ namespace PBSLoaderCommonMultiplayer.Client
             TrustCheck check = _trust.Check(entry.Address.ToString(), entry.Info.ServerPublicKey);
             return check.Outcome switch
             {
-                TrustOutcome.Trusted => "Confirmada",
-                TrustOutcome.Mismatch => "Alterada!",
-                _ => "Primeiro acesso",
+                TrustOutcome.Trusted => UiText.Get("mp.srv.trust_confirmed"),
+                TrustOutcome.Mismatch => UiText.Get("mp.srv.trust_changed"),
+                _ => UiText.Get("mp.srv.trust_first"),
             };
         }
 
         static void NotifyAddressRejected(string text) =>
             PBSLoaderCommonUtils.Interface.Avisos.Notificar(PBSLoaderCommonMultiplayerMod.ModName, "endereco", PBSLoaderCommonUtils.Interface.Gravidade.Aviso,
-                "Endereço não adicionado", text);
+                UiText.Get("mp.srv.address_not_added"), text);
 
         void OpenSelectedContent()
         {
@@ -570,9 +571,9 @@ namespace PBSLoaderCommonMultiplayer.Client
             string shown = ServerIdentity.ShortFingerprintOf(check.PresentedFingerprint);
             return check.Outcome switch
             {
-                TrustOutcome.Trusted => $"{shown} (confirmada)",
-                TrustOutcome.Mismatch => $"ALTERADA! Nova: {shown} · Antes: {ServerIdentity.ShortFingerprintOf(check.SavedFingerprint!)}",
-                _ => $"{shown} (primeiro acesso)",
+                TrustOutcome.Trusted => UiText.Format("mp.srv.identity_confirmed", shown),
+                TrustOutcome.Mismatch => UiText.Format("mp.srv.identity_changed_detail", shown, ServerIdentity.ShortFingerprintOf(check.SavedFingerprint!)),
+                _ => UiText.Format("mp.srv.identity_first", shown),
             };
         }
 
@@ -583,12 +584,12 @@ namespace PBSLoaderCommonMultiplayer.Client
             TrustCheck check = _trust.Check(entry.Address.ToString(), entry.Info.ServerPublicKey);
             if (check.Outcome != TrustOutcome.Mismatch) return;
             Telas.Confirmar(
-                "A chave do servidor mudou",
-                $"O servidor {entry.Address} apresentou outra chave.\n" +
-                $"Anterior: {ServerIdentity.ShortFingerprintOf(check.SavedFingerprint!)}\n" +
-                $"Nova: {ServerIdentity.ShortFingerprintOf(check.PresentedFingerprint)}\n\n" +
-                "Aceite só se você souber que o dono reinstalou ou trocou a chave do servidor.",
-                "Aceitar nova chave",
+                UiText.Get("mp.srv.key_changed_title"),
+                UiText.Format("mp.srv.key_changed_l1", entry.Address) +
+                UiText.Format("mp.srv.key_changed_l2", ServerIdentity.ShortFingerprintOf(check.SavedFingerprint!)) +
+                UiText.Format("mp.srv.key_changed_l3", ServerIdentity.ShortFingerprintOf(check.PresentedFingerprint)) +
+                UiText.Get("mp.srv.key_changed_l4"),
+                UiText.Get("mp.srv.accept_key"),
                 () => _trust.Trust(entry.Address.ToString(), entry.Info.ServerPublicKey));
         }
 
@@ -596,21 +597,21 @@ namespace PBSLoaderCommonMultiplayer.Client
         internal string? Blocker()
         {
             if (_transportError != null) return _transportError;
-            if (!IsNameValid()) return "Defina um nome de motorista válido antes de entrar em um servidor.";
-            if (Selected == null) return "Escolha um servidor na lista ou clique em Criar sala.";
+            if (!IsNameValid()) return UiText.Get("mp.srv.block_name");
+            if (Selected == null) return UiText.Get("mp.srv.block_pick");
             return Selected.State switch
             {
-                ServerState.Online when Selected.Info!.CatalogSha256 == null => "Este servidor não oferece mapa e ônibus para baixar.",
+                ServerState.Online when Selected.Info!.CatalogSha256 == null => UiText.Get("mp.srv.block_no_catalog"),
                 ServerState.Online when IsPrivateRoom(Selected) && !HasLocalMap(Selected.Info!.MapName) =>
-                    $"Mapa \"{Selected.Info.MapName}\" não encontrado na sua pasta de mapas. Instale esse mapa para entrar nesta sala.",
-                ServerState.Online when HasKeyMismatch(Selected) => "A chave deste servidor mudou desde a última vez. Confira com o dono ou aceite a nova chave à direita.",
+                    UiText.Format("mp.srv.map_missing", Selected.Info.MapName),
+                ServerState.Online when HasKeyMismatch(Selected) => UiText.Get("mp.srv.block_key"),
                 ServerState.Online when Selected.Info!.PasswordRequired && string.IsNullOrEmpty(Password) =>
-                    "Este servidor exige senha. Digite a senha na coluna à direita.",
+                    UiText.Get("mp.srv.block_password"),
                 ServerState.Online => null,
-                ServerState.Incompatible => "O servidor usa outra versão do multiplayer. Atualize o mod ou peça ao dono do servidor.",
-                ServerState.NoResponse => "O servidor não respondeu. Confira o endereço e a porta, ou tente Atualizar.",
-                ServerState.NotFound => "Esse nome não foi encontrado. Confira o endereço.",
-                _ => "Consultando o servidor…",
+                ServerState.Incompatible => UiText.Get("mp.srv.block_version"),
+                ServerState.NoResponse => UiText.Get("mp.srv.block_no_response"),
+                ServerState.NotFound => UiText.Get("mp.srv.block_not_found"),
+                _ => UiText.Get("mp.srv.block_querying"),
             };
         }
 
@@ -628,17 +629,17 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         static string OriginText(ServerOrigin origin) => origin switch
         {
-            ServerOrigin.Favorite => "Favorito",
-            ServerOrigin.Public => "Público",
-            _ => "Rede local",
+            ServerOrigin.Favorite => UiText.Get("mp.srv.origin_favorite"),
+            ServerOrigin.Public => UiText.Get("mp.srv.origin_public"),
+            _ => UiText.Get("mp.srv.origin_lan"),
         };
 
         static string Summary(ServerEntry e)
         {
             string tag = e.Origin switch
             {
-                ServerOrigin.Lan => " · rede local",
-                ServerOrigin.Public => " · público",
+                ServerOrigin.Lan => UiText.Get("mp.srv.tag_lan"),
+                ServerOrigin.Public => UiText.Get("mp.srv.tag_public"),
                 _ => "",
             };
             if (e.State == ServerState.Online && e.Info != null)
@@ -650,12 +651,12 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         static string StateText(ServerEntry e) => e.State switch
         {
-            ServerState.Resolving => "Procurando o endereço…",
-            ServerState.Querying => "Consultando…",
-            ServerState.Online => "No ar",
-            ServerState.NoResponse => "Sem resposta",
-            ServerState.Incompatible => "Versão diferente",
-            _ => "Nome não encontrado",
+            ServerState.Resolving => UiText.Get("mp.srv.state_resolving"),
+            ServerState.Querying => UiText.Get("mp.srv.state_querying"),
+            ServerState.Online => UiText.Get("mp.srv.state_online"),
+            ServerState.NoResponse => UiText.Get("mp.srv.state_no_response"),
+            ServerState.Incompatible => UiText.Get("mp.srv.state_incompatible"),
+            _ => UiText.Get("mp.srv.state_not_found"),
         };
 
         public void Dispose()

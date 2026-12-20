@@ -753,3 +753,210 @@ perm.run	RODAR "{0}"?		RUN "{0}"?	¿EJECUTAR "{0}"?
 perm.body_bus	Este ônibus traz código próprio, de {0} (versão {1}). Ele roda com as mesmas permissões dos seus mods: só permita se você confia em quem fez.		This bus carries its own code, by {0} (version {1}). It runs with the same permissions as your mods: only allow it if you trust whoever made it.	Este autobús trae código propio, de {0} (versión {1}). Se ejecuta con los mismos permisos que tus mods: permítelo solo si confías en quien lo hizo.
 perm.body_map	Este mapa traz código próprio, de {0} (versão {1}). Ele roda com as mesmas permissões dos seus mods: só permita se você confia em quem fez.		This map carries its own code, by {0} (version {1}). It runs with the same permissions as your mods: only allow it if you trust whoever made it.	Este mapa trae código propio, de {0} (versión {1}). Se ejecuta con los mismos permisos que tus mods: permítelo solo si confías en quien lo hizo.
 updates.how_to	Para atualizar, feche o jogo e abra o PbsuLoader.		To update, close the game and open PbsuLoader.	Para actualizar, cierra el juego y abre PbsuLoader.
+# Multiplayer: servidores e sala privada
+mp.room	Sala		Room	Sala
+mp.step_server	Servidor		Server	Servidor
+mp.room.default_name	Sala de {0}		{0}'s room	Sala de {0}
+mp.room.default_name_plain	Sala Privada		Private Room	Sala Privada
+mp.room.switch_bus	Trocar ônibus		Switch bus	Cambiar autobús
+mp.room.trail_switch	Multiplayer · Troca de ônibus		Multiplayer · Bus switch	Multijugador · Cambio de autobús
+mp.room.switch_skin	Trocar pintura		Switch paint	Cambiar pintura
+mp.room.pick_your_bus	Escolha seu ônibus		Choose your bus	Elige tu autobús
+mp.room.trail	Multiplayer · Sala privada (P2P)		Multiplayer · Private room (P2P)	Multijugador · Sala privada (P2P)
+mp.pick_skin	Escolha a pintura		Choose the paint	Elige la pintura
+mp.room.address_copied	Endereço copiado		Address copied	Dirección copiada
+mp.room.address_copied_body	Envie {0} para seus amigos colarem em Multiplayer → Adicionar.		Send {0} to your friends to paste in Multiplayer → Add.	Envía {0} a tus amigos para que lo peguen en Multijugador → Añadir.
+mp.room.net_none	Sem rede detectada		No network detected	No se detectó red
+mp.room.net_vpn	Rede virtual pronta		Virtual network ready	Red virtual lista
+mp.room.net_lan	Somente rede local (LAN)		Local network only (LAN)	Solo red local (LAN)
+mp.room.net_none_body	Nenhum endereço IPv4 foi detectado. Verifique sua conexão ou abra o Radmin VPN / Hamachi.		No IPv4 address was detected. Check your connection or open Radmin VPN / Hamachi.	No se detectó ninguna dirección IPv4. Revisa tu conexión o abre Radmin VPN / Hamachi.
+mp.room.net_vpn_body	Rede virtual ({0}) detectada. Amigos na mesma rede veem a sala na aba LAN ou podem colar seu endereço em Adicionar IP.		Virtual network ({0}) detected. Friends on the same network see the room in the LAN tab or can paste your address in Add IP.	Red virtual ({0}) detectada. Los amigos en la misma red ven la sala en la pestaña LAN o pueden pegar tu dirección en Añadir IP.
+mp.room.net_lan_body	Nenhuma VPN detectada. Na mesma rede Wi-Fi/LAN funciona direto; para amigos fora de casa, conectem-se no Radmin VPN ou Hamachi.		No VPN detected. On the same Wi-Fi/LAN it works directly; for friends outside your home, connect through Radmin VPN or Hamachi.	No se detectó ninguna VPN. En la misma red Wi-Fi/LAN funciona directo; para amigos fuera de casa, conectaos por Radmin VPN o Hamachi.
+mp.room.create_title	Criar sala privada		Create private room	Crear sala privada
+mp.room.no_maps	Nenhum mapa mod (*.map.txt) encontrado na pasta de mapas.		No mod map (*.map.txt) found in the maps folder.	No se encontró ningún mapa mod (*.map.txt) en la carpeta de mapas.
+mp.room.refresh_maps	Atualizar mapas		Refresh maps	Actualizar mapas
+mp.private_room	Sala privada		Private room	Sala privada
+mp.choose_bus	Escolher ônibus		Choose bus	Elegir autobús
+mp.room.status_map	Mapa: {0} · até {1} jogadores		Map: {0} · up to {1} players	Mapa: {0} · hasta {1} jugadores
+mp.room.name_invalid	Seu nome de motorista é inválido. Altere antes de abrir a sala.		Your driver name is invalid. Change it before opening the room.	Tu nombre de conductor no es válido. Cámbialo antes de abrir la sala.
+mp.room.name_default	Você está usando o nome padrão "Jogador". Troque para seus amigos te identificarem facilmente.		You are using the default name "Jogador". Change it so your friends can easily identify you.	Estás usando el nombre predeterminado "Jogador". Cámbialo para que tus amigos te identifiquen fácilmente.
+mp.your_profile	Seu perfil		Your profile	Tu perfil
+mp.room.change_my_name	Alterar meu nome		Change my name	Cambiar mi nombre
+mp.room.settings	Configuração da sala		Room settings	Configuración de la sala
+mp.room.name	Nome da sala		Room name	Nombre de la sala
+mp.room.name_hint	nome exibido para seus amigos		name shown to your friends	nombre que verán tus amigos
+mp.room.name_required	Digite um nome para a sala.		Type a name for the room.	Escribe un nombre para la sala.
+mp.room.password_optional	Senha (opcional)		Password (optional)	Contraseña (opcional)
+mp.room.password_hint	vazio = sala aberta		empty = open room	vacío = sala abierta
+mp.room.player_limit	Limite de jogadores		Player limit	Límite de jugadores
+mp.room.invite	Convite para amigos		Invite friends	Invitar a amigos
+mp.room.your_address	Seu endereço		Your address	Tu dirección
+mp.room.no_ipv4	Nenhum IPv4 detectado		No IPv4 detected	No se detectó IPv4
+mp.room.copy_address	Copiar endereço		Copy address	Copiar dirección
+mp.room.advanced	Opções avançadas (porta e rede)		Advanced options (port and network)	Opciones avanzadas (puerto y red)
+mp.room.udp_port	Porta UDP		UDP port	Puerto UDP
+mp.room.port_hint	padrão 7777		default 7777	predeterminado 7777
+mp.room.port_rule	Use uma porta entre 1024 e 65535.		Use a port between 1024 and 65535.	Usa un puerto entre 1024 y 65535.
+mp.room.alternative	Alternativo		Alternative	Alternativa
+mp.n_skins	{0} pintura(s)		{0} paint(s)	{0} pintura(s)
+mp.room.no_buses	Nenhum ônibus mod (*.ini) encontrado na sua pasta de ônibus.		No mod bus (*.ini) found in your bus folder.	No se encontró ningún autobús mod (*.ini) en tu carpeta de autobuses.
+mp.refresh	Atualizar		Refresh	Actualizar
+mp.room.pick_any_bus	Escolha qualquer ônibus instalado no seu jogo		Pick any bus installed in your game	Elige cualquier autobús instalado en tu juego
+mp.choose_line	Escolher linha		Choose line	Elegir línea
+mp.room.pick_installed_bus	Escolha um ônibus instalado.		Pick an installed bus.	Elige un autobús instalado.
+mp.room.switch_to	Trocar para {0} (recarrega o mapa mantendo a sala)		Switch to {0} (reloads the map and keeps the room)	Cambiar a {0} (recarga el mapa y mantiene la sala)
+mp.room.bus_p2p	{0} · modo P2P com visual compartilhado		{0} · P2P mode with shared visuals	{0} · modo P2P con aspecto compartido
+mp.room.switch_note_host	Trocar de ônibus recarrega o mapa e reinicia o trajeto atual. Sua sala privada continua aberta sem desconectar seus amigos.		Switching bus reloads the map and restarts the current route. Your private room stays open without disconnecting your friends.	Cambiar de autobús recarga el mapa y reinicia el trayecto actual. Tu sala privada sigue abierta sin desconectar a tus amigos.
+mp.room.switch_note_guest	Trocar de ônibus recarrega o mapa e reinicia o trajeto atual, sem sair da sala privada.		Switching bus reloads the map and restarts the current route, without leaving the private room.	Cambiar de autobús recarga el mapa y reinicia el trayecto actual, sin salir de la sala privada.
+mp.room.switch_in_session	Troca durante a partida		Switching during the session	Cambio durante la partida
+mp.room.any_bus_note	Qualquer ônibus instalado pode ser usado — o visual é compartilhado direto com seus amigos.		Any installed bus can be used — the visuals are shared directly with your friends.	Se puede usar cualquier autobús instalado — el aspecto se comparte directamente con tus amigos.
+mp.driving_options	Opções de condução · {0}		Driving options · {0}	Opciones de conducción · {0}
+mp.room.local_skin	Pintura local		Local paint	Pintura local
+mp.no_skins	Sem pinturas cadastradas.		No paints registered.	No hay pinturas registradas.
+mp.room.choose_line_create	Escolher linha (criar sala)		Choose line (create room)	Elegir línea (crear sala)
+mp.skin_value	Pintura: {0}		Paint: {0}	Pintura: {0}
+mp.pick_a_skin	Escolha uma pintura.		Pick a paint.	Elige una pintura.
+mp.room.switch_note_host2	Trocar de ônibus recarrega o mapa e reinicia o trajeto atual. Sua sala continua aberta para seus amigos.		Switching bus reloads the map and restarts the current route. Your room stays open for your friends.	Cambiar de autobús recarga el mapa y reinicia el trayecto actual. Tu sala sigue abierta para tus amigos.
+mp.room.switch_note_guest2	Trocar de ônibus recarrega o mapa e reinicia o trajeto atual, sem sair da sala.		Switching bus reloads the map and restarts the current route, without leaving the room.	Cambiar de autobús recarga el mapa y reinicia el trayecto actual, sin salir de la sala.
+mp.summary	Resumo		Summary	Resumen
+mp.room.switch_confirm_host	\n\nComo você é o Host, a sala privada continuará aberta e seus amigos não serão desconectados.		\n\nSince you are the Host, the private room stays open and your friends will not be disconnected.	\n\nComo eres el Host, la sala privada seguirá abierta y tus amigos no se desconectarán.
+mp.room.switch_confirm_guest	\n\nVocê continuará conectado à sala privada.		\n\nYou will stay connected to the private room.	\n\nSeguirás conectado a la sala privada.
+mp.room.switch_now	Trocar ônibus agora?		Switch bus now?	¿Cambiar de autobús ahora?
+mp.room.switch_failed	Não deu para trocar o ônibus		Could not switch the bus	No se pudo cambiar el autobús
+mp.room.join_failed	Não deu para entrar na sala		Could not join the room	No se pudo entrar en la sala
+mp.room.block_name	Defina um nome de motorista válido antes de criar a sala.		Set a valid driver name before creating the room.	Define un nombre de conductor válido antes de crear la sala.
+mp.room.block_map	Escolha um mapa instalado para abrir a sala.		Pick an installed map to open the room.	Elige un mapa instalado para abrir la sala.
+mp.room.block_port	Porta UDP inválida (use 1024 a 65535).		Invalid UDP port (use 1024 to 65535).	Puerto UDP no válido (usa de 1024 a 65535).
+mp.room.no_ipv4_short	Sem IPv4		No IPv4	Sin IPv4
+mp.room.local_lan	LAN local		Local LAN	LAN local
+mp.room.limit	Limite		Limit	Límite
+mp.room.up_to	até {0}		up to {0}	hasta {0}
+mp.access	Acesso		Access	Acceso
+mp.room.open	Aberta		Open	Abierta
+mp.with_password	Com senha		Password protected	Con contraseña
+mp.room.network	Rede		Network	Red
+mp.room.configure_network	Configure Radmin VPN, Hamachi ou LAN		Set up Radmin VPN, Hamachi or LAN	Configura Radmin VPN, Hamachi o LAN
+mp.room.hero_no_net	Nenhum endereço de rede detectado. Verifique sua rede ou abra o Radmin VPN / Hamachi.		No network address detected. Check your network or open Radmin VPN / Hamachi.	No se detectó ninguna dirección de red. Revisa tu red o abre Radmin VPN / Hamachi.
+mp.room.hero_lan	Somente rede local (LAN) detectada. Todos precisam ter este mapa instalado; para amigos fora de casa, use Radmin VPN ou Hamachi.		Only local network (LAN) detected. Everyone needs this map installed; for friends outside your home, use Radmin VPN or Hamachi.	Solo se detectó red local (LAN). Todos necesitan tener este mapa instalado; para amigos fuera de casa, usa Radmin VPN o Hamachi.
+mp.room.hero_ok	Todos precisam ter este mapa instalado. Cada jogador escolhe qualquer ônibus próprio — o visual é enviado automaticamente.		Everyone needs this map installed. Each player picks any bus of their own — the visuals are sent automatically.	Todos necesitan tener este mapa instalado. Cada jugador elige cualquier autobús propio — el aspecto se envía automáticamente.
+mp.private_room_p2p	Sala privada (P2P)		Private room (P2P)	Sala privada (P2P)
+mp.room.suggested_address	Endereço sugerido: {0}		Suggested address: {0}	Dirección sugerida: {0}
+mp.mode	Modo		Mode	Modo
+mp.room.mode_full	P2P (LOD0 completo)		P2P (full LOD0)	P2P (LOD0 completo)
+mp.room.your_local_bus	Seu ônibus local		Your local bus	Tu autobús local
+mp.room.bus_shared_note	Este ônibus e a pintura escolhida serão compartilhados diretamente com quem entrar na sala.		This bus and the chosen paint will be shared directly with whoever joins the room.	Este autobús y la pintura elegida se compartirán directamente con quien entre en la sala.
+mp.room.mode_no_lod	P2P (sem LOD)		P2P (no LOD)	P2P (sin LOD)
+mp.room.selected_skin	Pintura selecionada		Selected paint	Pintura seleccionada
+mp.room.click_switch	Clique em Trocar ônibus para carregar este veículo sem fechar a sala.		Click Switch bus to load this vehicle without closing the room.	Pulsa Cambiar autobús para cargar este vehículo sin cerrar la sala.
+mp.room.go_line	Avance para escolher a linha e entrar na pista.		Continue to choose the line and hit the road.	Avanza para elegir la línea y salir a la carretera.
+mp.srv.network_error	Não deu para abrir a rede para consultar servidores.		Could not open the network to query servers.	No se pudo abrir la red para consultar servidores.
+mp.srv.bad_directory_url	URL do diretório público inválida nas preferências.		Invalid public directory URL in the preferences.	URL del directorio público no válida en las preferencias.
+mp.srv.directory_down	Lista pública indisponível no momento.		Public list unavailable right now.	Lista pública no disponible en este momento.
+mp.srv.name_title	Seu nome no multiplayer		Your multiplayer name	Tu nombre en el multijugador
+mp.srv.name_body	Este nome aparece acima do seu ônibus e na lista de jogadores (até {0} caracteres).		This name shows above your bus and in the player list (up to {0} characters).	Este nombre aparece encima de tu autobús y en la lista de jugadores (hasta {0} caracteres).
+mp.srv.name_example	ex.: MotoristaSP		e.g.: DriverNYC	ej.: ConductorMX
+mp.srv.save_name	Salvar nome		Save name	Guardar nombre
+mp.srv.name_rule	Digite de 1 a {0} caracteres válidos (sem caracteres de controle).		Type 1 to {0} valid characters (no control characters).	Escribe de 1 a {0} caracteres válidos (sin caracteres de control).
+mp.srv.invalid_name_short	(nome inválido)		(invalid name)	(nombre no válido)
+mp.srv.remove_favorite	Remover dos favoritos		Remove from favorites	Quitar de favoritos
+mp.srv.remove_favorite_body	Deseja remover "{0}" ({1}) da sua lista de favoritos?		Remove "{0}" ({1}) from your favorites list?	¿Quieres quitar "{0}" ({1}) de tu lista de favoritos?
+mp.srv.add_title	Adicionar servidor ou sala por IP		Add server or room by IP	Añadir servidor o sala por IP
+mp.srv.add_body	Digite o endereço de um servidor dedicado ou o IP que um amigo enviou da sala privada.\nSem porta, usa a porta padrão 7777.		Type the address of a dedicated server or the IP a friend sent from their private room.\nWithout a port, the default port 7777 is used.	Escribe la dirección de un servidor dedicado o la IP que un amigo envió desde su sala privada.\nSin puerto, se usa el puerto predeterminado 7777.
+mp.srv.add_example	ex.: jogar.exemplo.com ou 26.10.20.30:7777		e.g.: play.example.com or 26.10.20.30:7777	ej.: jugar.ejemplo.com o 26.10.20.30:7777
+mp.srv.add	Adicionar		Add	Añadir
+mp.srv.already_favorite	Esse servidor já está nos favoritos.		This server is already in your favorites.	Ese servidor ya está en favoritos.
+mp.srv.favorites_full	A lista já tem {0} favoritos; remova algum antes.		The list already has {0} favorites; remove one first.	La lista ya tiene {0} favoritos; quita alguno antes.
+mp.srv.empty_public_down	Lista pública indisponível no momento. Tente Atualizar ou use Favoritos / LAN.		Public list unavailable right now. Try Refresh or use Favorites / LAN.	Lista pública no disponible en este momento. Prueba Actualizar o usa Favoritos / LAN.
+mp.srv.empty_public	Nenhum servidor público listado agora. Clique em Atualizar ou crie uma sala privada.		No public servers listed right now. Click Refresh or create a private room.	No hay servidores públicos ahora. Pulsa Actualizar o crea una sala privada.
+mp.srv.empty_favorites	Nenhum servidor favorito salvo. Clique em Adicionar IP ou salve um servidor da lista.		No favorite servers saved. Click Add IP or save a server from the list.	No hay servidores favoritos guardados. Pulsa Añadir IP o guarda un servidor de la lista.
+mp.srv.empty_lan	Nenhuma sala ou servidor encontrado na rede local (LAN, Radmin VPN ou Hamachi).		No room or server found on the local network (LAN, Radmin VPN or Hamachi).	No se encontró ninguna sala ni servidor en la red local (LAN, Radmin VPN o Hamachi).
+mp.srv.empty_all	Nenhum servidor encontrado. Clique em Criar sala, Adicionar IP ou Atualizar.		No servers found. Click Create room, Add IP or Refresh.	No se encontraron servidores. Pulsa Crear sala, Añadir IP o Actualizar.
+mp.srv.title	Servidores		Servers	Servidores
+mp.srv.empty_list	Nenhum servidor na lista.		No servers in the list.	No hay servidores en la lista.
+mp.srv.tab_all	Todos ({0})		All ({0})	Todos ({0})
+mp.srv.tab_public	Públicos ({0})		Public ({0})	Públicos ({0})
+mp.srv.tab_favorites	Favoritos ({0})		Favorites ({0})	Favoritos ({0})
+mp.srv.create_room	Criar sala		Create room	Crear sala
+mp.srv.add_ip	Adicionar IP		Add IP	Añadir IP
+mp.srv.loading_public	Carregando lista pública de servidores…		Loading public server list…	Cargando la lista pública de servidores…
+mp.srv.pick_hint	Escolha um servidor na lista ou crie uma sala privada		Pick a server from the list or create a private room	Elige un servidor de la lista o crea una sala privada
+mp.srv.choose_my_bus	Escolher meu ônibus		Choose my bus	Elegir mi autobús
+mp.srv.status_line	{0} · {1}/{2} jogadores		{0} · {1}/{2} players	{0} · {1}/{2} jugadores
+mp.driver	Motorista		Driver	Conductor
+mp.srv.online	Servidores no ar		Servers online	Servidores en línea
+mp.srv.dedicated	Dedicados		Dedicated	Dedicados
+mp.srv.auto_mods	Mods automáticos		Automatic mods	Mods automáticos
+mp.srv.free_buses	Ônibus livres		Any bus	Autobuses libres
+mp.srv.hub_invalid_name	Seu nome de motorista está inválido. Clique em Alterar nome à direita antes de entrar ou criar uma sala.		Your driver name is invalid. Click Change name on the right before joining or creating a room.	Tu nombre de conductor no es válido. Pulsa Cambiar nombre a la derecha antes de entrar o crear una sala.
+mp.srv.hub_still_works	 Favoritos, rede local (LAN / Radmin) e Adicionar IP continuam funcionando.		 Favorites, local network (LAN / Radmin) and Add IP still work.	 Favoritos, red local (LAN / Radmin) y Añadir IP siguen funcionando.
+mp.srv.hub_querying	Consultando lista pública de servidores e rede local…		Querying the public server list and local network…	Consultando la lista pública de servidores y la red local…
+mp.srv.hub_tip_name	Dica: clique em Alterar nome à direita para trocar "Jogador" pelo seu apelido antes de dirigir com amigos.		Tip: click Change name on the right to replace "Jogador" with your nickname before driving with friends.	Consejo: pulsa Cambiar nombre a la derecha para cambiar "Jogador" por tu apodo antes de conducir con amigos.
+mp.srv.hub_hint	Selecione um servidor à esquerda para ver detalhes, clique em Adicionar IP para colar o endereço de um amigo ou crie uma Sala Privada P2P.		Select a server on the left to see details, click Add IP to paste a friend's address, or create a P2P Private Room.	Selecciona un servidor a la izquierda para ver detalles, pulsa Añadir IP para pegar la dirección de un amigo o crea una Sala Privada P2P.
+mp.srv.hub_title	Servidores e Salas Privadas		Servers and Private Rooms	Servidores y Salas Privadas
+mp.srv.hub_body	Dirija em servidores dedicados da comunidade ou abra uma sala privada direto com amigos via LAN, Radmin VPN ou Hamachi.		Drive on community dedicated servers or open a private room directly with friends over LAN, Radmin VPN or Hamachi.	Conduce en servidores dedicados de la comunidad o abre una sala privada directa con amigos por LAN, Radmin VPN o Hamachi.
+mp.srv.map_address	Mapa: {0}  ·  {1}		Map: {0}  ·  {1}	Mapa: {0}  ·  {1}
+mp.srv.open	Aberto		Open	Abierto
+mp.srv.state	Situação		Status	Estado
+mp.players	Jogadores		Players	Jugadores
+mp.srv.identity_changed_hl	Identidade alterada! {0}. Confira com o dono antes de aceitar à direita.		Identity changed! {0}. Check with the owner before accepting on the right.	¡Identidad cambiada! {0}. Confírmalo con el dueño antes de aceptar a la derecha.
+mp.srv.map_missing	Mapa "{0}" não encontrado na sua pasta de mapas. Instale esse mapa para entrar nesta sala.		Map "{0}" not found in your maps folder. Install that map to join this room.	Mapa "{0}" no encontrado en tu carpeta de mapas. Instala ese mapa para entrar en esta sala.
+mp.srv.room_needs_password	Esta sala exige senha. Digite a senha na coluna à direita para continuar.		This room requires a password. Type it in the right column to continue.	Esta sala requiere contraseña. Escríbela en la columna derecha para continuar.
+mp.srv.room_ready	Sala privada P2P pronta · Mapa instalado localmente — escolha qualquer ônibus seu.		P2P private room ready · Map installed locally — pick any of your buses.	Sala privada P2P lista · Mapa instalado localmente — elige cualquiera de tus autobuses.
+mp.srv.server_needs_password	Este servidor exige senha. Digite a senha na coluna à direita para continuar.		This server requires a password. Type it in the right column to continue.	Este servidor requiere contraseña. Escríbela en la columna derecha para continuar.
+mp.srv.auto_download	download automático		automatic download	descarga automática
+mp.srv.unavailable	indisponível		unavailable	no disponible
+mp.srv.identity_content	Identidade: {0}  ·  Conteúdo: {1}		Identity: {0}  ·  Content: {1}	Identidad: {0}  ·  Contenido: {1}
+mp.srv.querying_info	Consultando informações do servidor…		Querying server information…	Consultando información del servidor…
+mp.srv.refreshing_public	Atualizando lista pública de servidores…		Refreshing public server list…	Actualizando la lista pública de servidores…
+mp.srv.public_down_title	Lista pública indisponível		Public list unavailable	Lista pública no disponible
+mp.srv.set_valid_name	Defina um nome válido antes de entrar em servidores ou criar salas.		Set a valid name before joining servers or creating rooms.	Define un nombre válido antes de entrar en servidores o crear salas.
+mp.srv.default_name_warning	Você ainda está usando o nome padrão "Jogador". Personalize para seus amigos te reconhecerem.		You are still using the default name "Jogador". Personalize it so your friends recognize you.	Todavía usas el nombre predeterminado "Jogador". Personalízalo para que tus amigos te reconozcan.
+mp.srv.invalid_name	Nome inválido		Invalid name	Nombre no válido
+mp.srv.your_nickname	Seu apelido		Your nickname	Tu apodo
+mp.srv.change_name	Alterar nome		Change name	Cambiar nombre
+mp.srv.protected_access	Acesso protegido		Protected access	Acceso protegido
+mp.srv.password_prompt	Digite a senha pedida por este servidor para liberar a entrada.		Type the password this server asks for to unlock entry.	Escribe la contraseña que pide este servidor para poder entrar.
+mp.password	Senha		Password	Contraseña
+mp.srv.password_not_saved	não fica salva no disco		not saved to disk	no se guarda en el disco
+mp.srv.security	Segurança		Security	Seguridad
+mp.srv.key_changed_alert	A chave de identidade mudou desde a última conexão. Confirme com o dono antes de aceitar.		The identity key changed since the last connection. Confirm with the owner before accepting.	La clave de identidad cambió desde la última conexión. Confírmalo con el dueño antes de aceptar.
+mp.srv.identity_changed	Identidade alterada		Identity changed	Identidad cambiada
+mp.srv.review_key	Revisar e aceitar nova chave		Review and accept new key	Revisar y aceptar la nueva clave
+mp.srv.actions	Ações do servidor		Server actions	Acciones del servidor
+mp.srv.identity	Identidade		Identity	Identidad
+mp.srv.save_favorite	Salvar nos favoritos		Save to favorites	Guardar en favoritos
+mp.srv.trust_confirmed	Confirmada		Confirmed	Confirmada
+mp.srv.trust_changed	Alterada!		Changed!	¡Cambiada!
+mp.srv.trust_first	Primeiro acesso		First access	Primer acceso
+mp.srv.address_not_added	Endereço não adicionado		Address not added	Dirección no añadida
+mp.srv.identity_confirmed	{0} (confirmada)		{0} (confirmed)	{0} (confirmada)
+mp.srv.identity_changed_detail	ALTERADA! Nova: {0} · Antes: {1}		CHANGED! New: {0} · Before: {1}	¡CAMBIADA! Nueva: {0} · Antes: {1}
+mp.srv.identity_first	{0} (primeiro acesso)		{0} (first access)	{0} (primer acceso)
+mp.srv.key_changed_title	A chave do servidor mudou		The server key changed	La clave del servidor cambió
+mp.srv.key_changed_l1	O servidor {0} apresentou outra chave.\n		Server {0} presented a different key.\n	El servidor {0} presentó otra clave.\n
+mp.srv.key_changed_l2	Anterior: {0}\n		Previous: {0}\n	Anterior: {0}\n
+mp.srv.key_changed_l3	Nova: {0}\n\n		New: {0}\n\n	Nueva: {0}\n\n
+mp.srv.key_changed_l4	Aceite só se você souber que o dono reinstalou ou trocou a chave do servidor.		Only accept if you know the owner reinstalled or changed the server key.	Acepta solo si sabes que el dueño reinstaló o cambió la clave del servidor.
+mp.srv.accept_key	Aceitar nova chave		Accept new key	Aceptar nueva clave
+mp.srv.block_name	Defina um nome de motorista válido antes de entrar em um servidor.		Set a valid driver name before joining a server.	Define un nombre de conductor válido antes de entrar en un servidor.
+mp.srv.block_pick	Escolha um servidor na lista ou clique em Criar sala.		Pick a server from the list or click Create room.	Elige un servidor de la lista o pulsa Crear sala.
+mp.srv.block_no_catalog	Este servidor não oferece mapa e ônibus para baixar.		This server does not offer a map and buses to download.	Este servidor no ofrece mapa ni autobuses para descargar.
+mp.srv.block_key	A chave deste servidor mudou desde a última vez. Confira com o dono ou aceite a nova chave à direita.		This server's key changed since last time. Check with the owner or accept the new key on the right.	La clave de este servidor cambió desde la última vez. Confírmalo con el dueño o acepta la nueva clave a la derecha.
+mp.srv.block_password	Este servidor exige senha. Digite a senha na coluna à direita.		This server requires a password. Type it in the right column.	Este servidor requiere contraseña. Escríbela en la columna derecha.
+mp.srv.block_version	O servidor usa outra versão do multiplayer. Atualize o mod ou peça ao dono do servidor.		The server uses another multiplayer version. Update the mod or ask the server owner.	El servidor usa otra versión del multijugador. Actualiza el mod o pídeselo al dueño del servidor.
+mp.srv.block_no_response	O servidor não respondeu. Confira o endereço e a porta, ou tente Atualizar.		The server did not respond. Check the address and port, or try Refresh.	El servidor no respondió. Revisa la dirección y el puerto, o prueba Actualizar.
+mp.srv.block_not_found	Esse nome não foi encontrado. Confira o endereço.		That name was not found. Check the address.	No se encontró ese nombre. Revisa la dirección.
+mp.srv.block_querying	Consultando o servidor…		Querying the server…	Consultando el servidor…
+mp.srv.origin_favorite	Favorito		Favorite	Favorito
+mp.srv.origin_public	Público		Public	Público
+mp.srv.origin_lan	Rede local		Local network	Red local
+mp.srv.tag_lan	 · rede local		 · local network	 · red local
+mp.srv.tag_public	 · público		 · public	 · público
+mp.srv.state_resolving	Procurando o endereço…		Looking up the address…	Buscando la dirección…
+mp.srv.state_querying	Consultando…		Querying…	Consultando…
+mp.srv.state_online	No ar		Online	En línea
+mp.srv.state_no_response	Sem resposta		No response	Sin respuesta
+mp.srv.state_incompatible	Versão diferente		Different version	Versión diferente
+mp.srv.state_not_found	Nome não encontrado		Name not found	Nombre no encontrado
+mp.room.default_skin_label	(Pintura padrão)		(Default paint)	(Pintura predeterminada)
+mp.room.switch_confirm	Carregar "{0}"{1}?\n\nO mapa será recarregado e o trajeto atual será reiniciado.{2}		Load "{0}"{1}?\n\nThe map will reload and the current route will restart.{2}	¿Cargar "{0}"{1}?\n\nEl mapa se recargará y el trayecto actual se reiniciará.{2}

@@ -11,6 +11,7 @@ using PBSLoaderCommonMultiplayer.Protocol.Host;
 using PBSLoaderCommonMultiplayer.Protocol.Servers;
 using PBSLoaderCommonUtils.Partida;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -30,8 +31,8 @@ namespace PBSLoaderCommonMultiplayer.Client
     /// </summary>
     internal sealed class PrivateRoomScreens : IDisposable
     {
-        static readonly string[] HostSteps = { "Sala", "Ônibus", "Pintura", "Linha" };
-        static readonly string[] GuestSteps = { "Servidor", "Ônibus", "Pintura", "Linha" };
+        static string[] HostSteps => new[] { UiText.Get("mp.room"), UiText.Get("mods.origin_bus"), UiText.Get("select.paint"), UiText.Get("select.line") };
+        static string[] GuestSteps => new[] { UiText.Get("mp.step_server"), UiText.Get("mods.origin_bus"), UiText.Get("select.paint"), UiText.Get("select.line") };
         static readonly byte[] MaxPlayerOptions = { 4, 8, 12, 16 };
         const string DefaultSkinLabel = "(Pintura padrão)";
 
@@ -98,7 +99,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (string.IsNullOrWhiteSpace(_roomName))
             {
                 string who = (_playerName() ?? "").Trim();
-                _roomName = who.Length > 0 ? $"Sala de {who}" : "Sala Privada";
+                _roomName = who.Length > 0 ? UiText.Format("mp.room.default_name", who) : UiText.Get("mp.room.default_name_plain");
             }
             RefreshLocalMaps();
             RefreshShareAddresses();
@@ -133,21 +134,21 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             if (_inSessionMode)
             {
-                Buses.Titulo = "Trocar ônibus";
-                Buses.Trilha = "Multiplayer · Troca de ônibus";
+                Buses.Titulo = UiText.Get("mp.room.switch_bus");
+                Buses.Trilha = UiText.Get("mp.room.trail_switch");
                 Buses.Etapas = null;
-                Skins.Titulo = "Trocar pintura";
-                Skins.Trilha = "Multiplayer · Troca de ônibus";
+                Skins.Titulo = UiText.Get("mp.room.switch_skin");
+                Skins.Trilha = UiText.Get("mp.room.trail_switch");
                 Skins.Etapas = null;
             }
             else
             {
                 string[] steps = _isHostFlow ? HostSteps : GuestSteps;
-                Buses.Titulo = "Escolha seu ônibus";
-                Buses.Trilha = "Multiplayer · Sala privada (P2P)";
+                Buses.Titulo = UiText.Get("mp.room.pick_your_bus");
+                Buses.Trilha = UiText.Get("mp.room.trail");
                 Buses.Etapas = steps;
-                Skins.Titulo = "Escolha a pintura";
-                Skins.Trilha = "Multiplayer · Sala privada (P2P)";
+                Skins.Titulo = UiText.Get("mp.pick_skin");
+                Skins.Trilha = UiText.Get("mp.room.trail");
                 Skins.Etapas = steps;
             }
         }
@@ -223,8 +224,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             PBSLoaderCommonUtils.Interface.Avisos.Notificar(
                 PBSLoaderCommonMultiplayerMod.ModName, "p2p-ip",
                 PBSLoaderCommonUtils.Interface.Gravidade.Info,
-                "Endereço copiado",
-                $"Envie {addr} para seus amigos colarem em Multiplayer → Adicionar.");
+                UiText.Get("mp.room.address_copied"),
+                UiText.Format("mp.room.address_copied_body", addr));
         }
 
         bool HasVpnAddress() =>
@@ -243,9 +244,9 @@ namespace PBSLoaderCommonMultiplayer.Client
         }
 
         string NetworkAlertTitle() =>
-            _shareAddresses.Count == 0 ? "Sem rede detectada"
-            : HasVpnAddress() ? "Rede virtual pronta"
-            : "Somente rede local (LAN)";
+            _shareAddresses.Count == 0 ? UiText.Get("mp.room.net_none")
+            : HasVpnAddress() ? UiText.Get("mp.room.net_vpn")
+            : UiText.Get("mp.room.net_lan");
 
         NivelAlerta NetworkAlertLevel() =>
             _shareAddresses.Count == 0 ? NivelAlerta.Perigo
@@ -254,58 +255,58 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         string NetworkAlertBody() =>
             _shareAddresses.Count == 0
-                ? "Nenhum endereço IPv4 foi detectado. Verifique sua conexão ou abra o Radmin VPN / Hamachi."
+                ? UiText.Get("mp.room.net_none_body")
                 : HasVpnAddress()
-                    ? $"Rede virtual ({_shareAddresses[0].Label}) detectada. Amigos na mesma rede veem a sala na aba LAN ou podem colar seu endereço em Adicionar IP."
-                    : "Nenhuma VPN detectada. Na mesma rede Wi-Fi/LAN funciona direto; para amigos fora de casa, conectem-se no Radmin VPN ou Hamachi.";
+                    ? UiText.Format("mp.room.net_vpn_body", _shareAddresses[0].Label)
+                    : UiText.Get("mp.room.net_lan_body");
 
         TelaCheia BuildCreateRoom()
         {
-            TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "criar-sala", "Criar sala privada");
-            screen.Trilha = "Multiplayer · Sala privada (P2P)";
+            TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "criar-sala", UiText.Get("mp.room.create_title"));
+            screen.Trilha = UiText.Get("mp.room.trail");
             screen.Etapas = HostSteps;
             screen.Etapa = 0;
             screen.Lista(() => _maps, m => m.Name, m => { _selectedMap = m; _enterError = null; }, m => m == _selectedMap,
-                    m => m.MapFile, "Nenhum mapa mod (*.map.txt) encontrado na pasta de mapas.", busca: true)
-                .AcaoDaLista("Atualizar mapas", () => { RefreshLocalMaps(); RefreshShareAddresses(); }, Icones.Atualizar)
-                .Resumo(BuildCreateHero, "Sala privada")
+                    m => m.MapFile, UiText.Get("mp.room.no_maps"), busca: true)
+                .AcaoDaLista(UiText.Get("mp.room.refresh_maps"), () => { RefreshLocalMaps(); RefreshShareAddresses(); }, Icones.Atualizar)
+                .Resumo(BuildCreateHero, UiText.Get("mp.private_room"))
                 .Voltar(_backToServers)
-                .Avancar(() => "Escolher ônibus", () => CreateRoomBlocker() == null, () =>
+                .Avancar(() => UiText.Get("mp.choose_bus"), () => CreateRoomBlocker() == null, () =>
                 {
                     RefreshLocalBuses();
                     ConfigureBusAndSkinChrome();
                     Buses.Abrir();
                 })
-                .Status(() => CreateRoomBlocker() ?? $"Mapa: {_selectedMap!.Name} · até {MaxPlayerOptions[_maxPlayersIndex]} jogadores");
+                .Status(() => CreateRoomBlocker() ?? UiText.Format("mp.room.status_map", _selectedMap!.Name, MaxPlayerOptions[_maxPlayersIndex]));
 
             screen.Detalhes
                 .Se(IsPlayerNameDefaultOrInvalid)
                 .Alerta(
                     () => Protocol.Validation.TextRules.NormalizePlayerName((_playerName() ?? "").Trim()) == null
-                        ? "Seu nome de motorista é inválido. Altere antes de abrir a sala."
-                        : "Você está usando o nome padrão \"Jogador\". Troque para seus amigos te identificarem facilmente.",
+                        ? UiText.Get("mp.room.name_invalid")
+                        : UiText.Get("mp.room.name_default"),
                     () => Protocol.Validation.TextRules.NormalizePlayerName((_playerName() ?? "").Trim()) == null ? NivelAlerta.Perigo : NivelAlerta.Aviso,
-                    () => "Seu perfil")
-                .BotaoAcao("Alterar meu nome", _openProfileModal, icone: Icones.Contato)
+                    () => UiText.Get("mp.your_profile"))
+                .BotaoAcao(UiText.Get("mp.room.change_my_name"), _openProfileModal, icone: Icones.Contato)
                 .FimSe()
-                .Secao("Configuração da sala")
-                .Campo("Nome da sala", () => _roomName, v => _roomName = v ?? "", "nome exibido para seus amigos",
-                    v => string.IsNullOrWhiteSpace(v) ? "Digite um nome para a sala." : null)
-                .Campo("Senha (opcional)", () => _roomPassword, v => _roomPassword = v ?? "", "vazio = sala aberta")
-                .Secao("Limite de jogadores")
+                .Secao(UiText.Get("mp.room.settings"))
+                .Campo(UiText.Get("mp.room.name"), () => _roomName, v => _roomName = v ?? "", UiText.Get("mp.room.name_hint"),
+                    v => string.IsNullOrWhiteSpace(v) ? UiText.Get("mp.room.name_required") : null)
+                .Campo(UiText.Get("mp.room.password_optional"), () => _roomPassword, v => _roomPassword = v ?? "", UiText.Get("mp.room.password_hint"))
+                .Secao(UiText.Get("mp.room.player_limit"))
                 .Abas(() => _maxPlayersIndex, i => _maxPlayersIndex = Math.Clamp(i, 0, MaxPlayerOptions.Length - 1),
                     () => "4", () => "8", () => "12", () => "16")
-                .Secao("Convite para amigos")
+                .Secao(UiText.Get("mp.room.invite"))
                 .Alerta(NetworkAlertBody, NetworkAlertLevel, NetworkAlertTitle)
-                .Valor("Seu endereço", () => _shareAddresses.Count > 0 ? $"{_shareAddresses[0].AddressText} ({_shareAddresses[0].Label})" : "Nenhum IPv4 detectado")
-                .BotaoAcao("Copiar endereço", CopyPrimaryAddress, icone: Icones.Link)
-                .SecaoRecolhivel("Opções avançadas (porta e rede)", () => _showAdvancedNetwork, v => _showAdvancedNetwork = v)
+                .Valor(UiText.Get("mp.room.your_address"), () => _shareAddresses.Count > 0 ? $"{_shareAddresses[0].AddressText} ({_shareAddresses[0].Label})" : UiText.Get("mp.room.no_ipv4"))
+                .BotaoAcao(UiText.Get("mp.room.copy_address"), CopyPrimaryAddress, icone: Icones.Link)
+                .SecaoRecolhivel(UiText.Get("mp.room.advanced"), () => _showAdvancedNetwork, v => _showAdvancedNetwork = v)
                 .Se(() => _showAdvancedNetwork)
-                .Campo("Porta UDP", () => _portText, v => { _portText = v ?? ""; RefreshShareAddresses(); }, "padrão 7777",
-                    _ => IsPortValid() ? null : "Use uma porta entre 1024 e 65535.")
+                .Campo(UiText.Get("mp.room.udp_port"), () => _portText, v => { _portText = v ?? ""; RefreshShareAddresses(); }, UiText.Get("mp.room.port_hint"),
+                    _ => IsPortValid() ? null : UiText.Get("mp.room.port_rule"))
                 .FimSe()
                 .Se(() => _showAdvancedNetwork && _shareAddresses.Count > 1)
-                .Valor("Alternativo", () => $"{_shareAddresses[1].AddressText} ({_shareAddresses[1].Label})")
+                .Valor(UiText.Get("mp.room.alternative"), () => $"{_shareAddresses[1].AddressText} ({_shareAddresses[1].Label})")
                 .FimSe();
 
             return screen;
@@ -313,16 +314,16 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         TelaCheia BuildBuses()
         {
-            TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "p2p-onibus", "Escolha seu ônibus");
-            screen.Trilha = "Multiplayer · Sala privada (P2P)";
+            TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "p2p-onibus", UiText.Get("mp.room.pick_your_bus"));
+            screen.Trilha = UiText.Get("mp.room.trail");
             screen.Etapas = HostSteps;
             screen.Etapa = 1;
             screen.Lista(() => _buses, b => b.DisplayName, SelectBus, b => b == _selectedBus,
-                    b => b.Skins.Count > 0 ? $"{b.Skins.Count} pintura(s)" : "Pintura padrão",
-                    "Nenhum ônibus mod (*.ini) encontrado na sua pasta de ônibus.", busca: true)
-                .AcaoDaLista("Atualizar", RefreshLocalBuses, Icones.Atualizar)
-                .Previa(() => BusPreviewTexture(_selectedBus), () => _selectedBus == null ? "Escolha qualquer ônibus instalado no seu jogo" : _selectedBus.DisplayName)
-                .Resumo(BuildBusHero, "Prévia")
+                    b => b.Skins.Count > 0 ? UiText.Format("mp.n_skins", b.Skins.Count) : UiText.Get("meta.default_paint"),
+                    UiText.Get("mp.room.no_buses"), busca: true)
+                .AcaoDaLista(UiText.Get("mp.refresh"), RefreshLocalBuses, Icones.Atualizar)
+                .Previa(() => BusPreviewTexture(_selectedBus), () => _selectedBus == null ? UiText.Get("mp.room.pick_any_bus") : _selectedBus.DisplayName)
+                .Resumo(BuildBusHero, UiText.Get("fullscreen.preview"))
                 .Voltar(() =>
                 {
                     if (_inSessionMode)
@@ -340,7 +341,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                         _backToServers();
                     }
                 })
-                .Avancar(() => _selectedBus is { Skins.Count: > 0 } ? "Escolher pintura" : (_inSessionMode ? "Trocar ônibus" : "Escolher linha"),
+                .Avancar(() => _selectedBus is { Skins.Count: > 0 } ? UiText.Get("select.choose_paint") : (_inSessionMode ? UiText.Get("mp.room.switch_bus") : UiText.Get("mp.choose_line")),
                     () => _selectedBus != null && _selectedMap != null,
                     () =>
                     {
@@ -358,25 +359,25 @@ namespace PBSLoaderCommonMultiplayer.Client
                         }
                     })
                 .Status(() => _enterError ?? (_selectedBus == null
-                    ? "Escolha um ônibus instalado."
+                    ? UiText.Get("mp.room.pick_installed_bus")
                     : _inSessionMode
-                        ? $"Trocar para {_selectedBus.DisplayName} (recarrega o mapa mantendo a sala)"
-                        : $"{_selectedBus.DisplayName} · modo P2P com visual compartilhado"));
+                        ? UiText.Format("mp.room.switch_to", _selectedBus.DisplayName)
+                        : UiText.Format("mp.room.bus_p2p", _selectedBus.DisplayName)));
 
             screen.Detalhes
                 .Se(() => _inSessionMode)
                 .Alerta(
                     () => _isHostFlow
-                        ? "Trocar de ônibus recarrega o mapa e reinicia o trajeto atual. Sua sala privada continua aberta sem desconectar seus amigos."
-                        : "Trocar de ônibus recarrega o mapa e reinicia o trajeto atual, sem sair da sala privada.",
+                        ? UiText.Get("mp.room.switch_note_host")
+                        : UiText.Get("mp.room.switch_note_guest"),
                     NivelAlerta.Aviso,
-                    "Troca durante a partida")
+                    UiText.Get("mp.room.switch_in_session"))
                 .FimSe()
-                .Secao("Sala privada")
-                .Valor("Sala", CurrentRoomDisplayName)
-                .Valor("Mapa", () => _selectedMap?.Name ?? "—")
-                .Alerta(() => "Qualquer ônibus instalado pode ser usado — o visual é compartilhado direto com seus amigos.", NivelAlerta.Info)
-                .SecaoRecolhivel(() => $"Opções de condução · {ContentScreens.VehicleOptionsSummary()}", () => _showDrivingOptions, v => _showDrivingOptions = v)
+                .Secao(UiText.Get("mp.private_room"))
+                .Valor(UiText.Get("mp.room"), CurrentRoomDisplayName)
+                .Valor(UiText.Get("mods.origin_map"), () => _selectedMap?.Name ?? "—")
+                .Alerta(() => UiText.Get("mp.room.any_bus_note"), NivelAlerta.Info)
+                .SecaoRecolhivel(() => UiText.Format("mp.driving_options", ContentScreens.VehicleOptionsSummary()), () => _showDrivingOptions, v => _showDrivingOptions = v)
                 .Se(() => _showDrivingOptions);
             ContentScreens.AddVehicleOptions(screen.Detalhes);
             screen.Detalhes.FimSe();
@@ -385,36 +386,36 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         TelaCheia BuildSkins()
         {
-            TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "p2p-pintura", "Escolha a pintura");
-            screen.Trilha = "Multiplayer · Sala privada (P2P)";
+            TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "p2p-pintura", UiText.Get("mp.pick_skin"));
+            screen.Trilha = UiText.Get("mp.room.trail");
             screen.Etapas = HostSteps;
             screen.Etapa = 2;
             screen.Lista(SkinList, SkinDisplayName, SelectSkin, s => s == _selectedSkin,
-                    s => s == DefaultSkinLabel ? "Padrão" : "Pintura local",
-                    "Sem pinturas cadastradas.", busca: true)
+                    s => s == DefaultSkinLabel ? UiText.Get("select.default") : UiText.Get("mp.room.local_skin"),
+                    UiText.Get("mp.no_skins"), busca: true)
                 .Previa(SkinPreviewTexture, () => _selectedBus?.DisplayName ?? "")
-                .Resumo(BuildSkinHero, "Pintura")
+                .Resumo(BuildSkinHero, UiText.Get("select.paint"))
                 .Voltar(() => Buses.Abrir())
-                .Avancar(() => _inSessionMode ? "Trocar ônibus" : (_isHostFlow ? "Escolher linha (criar sala)" : "Escolher linha"),
+                .Avancar(() => _inSessionMode ? UiText.Get("mp.room.switch_bus") : (_isHostFlow ? UiText.Get("mp.room.choose_line_create") : UiText.Get("mp.choose_line")),
                     () => _selectedBus != null && _selectedMap != null,
                     () => FinishSelection(_selectedSkin == DefaultSkinLabel ? null : _selectedSkin))
-                .Status(() => _enterError ?? (_selectedSkin != null ? $"Pintura: {SkinDisplayName(_selectedSkin)}" : "Escolha uma pintura."));
+                .Status(() => _enterError ?? (_selectedSkin != null ? UiText.Format("mp.skin_value", SkinDisplayName(_selectedSkin)) : UiText.Get("mp.pick_a_skin")));
 
             screen.Detalhes
                 .Se(() => _inSessionMode)
                 .Alerta(
                     () => _isHostFlow
-                        ? "Trocar de ônibus recarrega o mapa e reinicia o trajeto atual. Sua sala continua aberta para seus amigos."
-                        : "Trocar de ônibus recarrega o mapa e reinicia o trajeto atual, sem sair da sala.",
+                        ? UiText.Get("mp.room.switch_note_host2")
+                        : UiText.Get("mp.room.switch_note_guest2"),
                     NivelAlerta.Aviso,
-                    "Troca durante a partida")
+                    UiText.Get("mp.room.switch_in_session"))
                 .FimSe()
-                .Secao("Resumo")
-                .Valor("Sala", CurrentRoomDisplayName)
-                .Valor("Mapa", () => _selectedMap?.Name ?? "—")
-                .Valor("Ônibus", () => _selectedBus?.DisplayName ?? "—")
-                .Valor("Pintura", () => _selectedSkin != null ? SkinDisplayName(_selectedSkin) : "Padrão")
-                .SecaoRecolhivel(() => $"Opções de condução · {ContentScreens.VehicleOptionsSummary()}", () => _showDrivingOptions, v => _showDrivingOptions = v)
+                .Secao(UiText.Get("mp.summary"))
+                .Valor(UiText.Get("mp.room"), CurrentRoomDisplayName)
+                .Valor(UiText.Get("mods.origin_map"), () => _selectedMap?.Name ?? "—")
+                .Valor(UiText.Get("mods.origin_bus"), () => _selectedBus?.DisplayName ?? "—")
+                .Valor(UiText.Get("select.paint"), () => _selectedSkin != null ? SkinDisplayName(_selectedSkin) : UiText.Get("select.default"))
+                .SecaoRecolhivel(() => UiText.Format("mp.driving_options", ContentScreens.VehicleOptionsSummary()), () => _showDrivingOptions, v => _showDrivingOptions = v)
                 .Se(() => _showDrivingOptions);
             ContentScreens.AddVehicleOptions(screen.Detalhes);
             screen.Detalhes.FimSe();
@@ -430,19 +431,19 @@ namespace PBSLoaderCommonMultiplayer.Client
                 LocalMapInfo map = _selectedMap;
                 LocalBusInfo bus = _selectedBus;
                 string extra = _isHostFlow
-                    ? "\n\nComo você é o Host, a sala privada continuará aberta e seus amigos não serão desconectados."
-                    : "\n\nVocê continuará conectado à sala privada.";
+                    ? UiText.Get("mp.room.switch_confirm_host")
+                    : UiText.Get("mp.room.switch_confirm_guest");
                 Telas.Confirmar(
-                    "Trocar ônibus agora?",
-                    $"Carregar \"{bus.DisplayName}\"{(skin != null ? $" ({SkinDisplayName(skin)})" : "")}?\n\nO mapa será recarregado e o trajeto atual será reiniciado.{extra}",
-                    "Trocar ônibus",
+                    UiText.Get("mp.room.switch_now"),
+                    UiText.Format("mp.room.switch_confirm", bus.DisplayName, skin != null ? $" ({SkinDisplayName(skin)})" : "", extra),
+                    UiText.Get("mp.room.switch_bus"),
                     () =>
                     {
                         string? err = _switchVehicle(map, bus, skin);
                         if (err != null)
                         {
                             _enterError = err;
-                            ErrorModal.Show("Não deu para trocar o ônibus", err);
+                            ErrorModal.Show(UiText.Get("mp.room.switch_failed"), err);
                             return;
                         }
                         ClearPreviews();
@@ -473,7 +474,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (error != null)
             {
                 _enterError = error;
-                ErrorModal.Show("Não deu para entrar na sala", error);
+                ErrorModal.Show(UiText.Get("mp.room.join_failed"), error);
                 return;
             }
             ClearPreviews();
@@ -483,33 +484,33 @@ namespace PBSLoaderCommonMultiplayer.Client
         string? CreateRoomBlocker()
         {
             if (Protocol.Validation.TextRules.NormalizePlayerName((_playerName() ?? "").Trim()) == null)
-                return "Defina um nome de motorista válido antes de criar a sala.";
-            if (_selectedMap == null) return "Escolha um mapa instalado para abrir a sala.";
-            if (string.IsNullOrWhiteSpace(_roomName)) return "Digite um nome para a sala.";
-            if (!IsPortValid()) return "Porta UDP inválida (use 1024 a 65535).";
+                return UiText.Get("mp.room.block_name");
+            if (_selectedMap == null) return UiText.Get("mp.room.block_map");
+            if (string.IsNullOrWhiteSpace(_roomName)) return UiText.Get("mp.room.name_required");
+            if (!IsPortValid()) return UiText.Get("mp.room.block_port");
             return null;
         }
 
         ResumoCentral? BuildCreateHero()
         {
             if (_selectedMap == null) return null;
-            string netKind = _shareAddresses.Count == 0 ? "Sem IPv4" : HasVpnAddress() ? _shareAddresses[0].Label : "LAN local";
+            string netKind = _shareAddresses.Count == 0 ? UiText.Get("mp.room.no_ipv4_short") : HasVpnAddress() ? _shareAddresses[0].Label : UiText.Get("mp.room.local_lan");
             (string, string)[] metrics =
             {
-                ("Mapa", _selectedMap.Name),
-                ("Limite", $"até {MaxPlayerOptions[_maxPlayersIndex]}"),
-                ("Acesso", string.IsNullOrEmpty(_roomPassword) ? "Aberta" : "Com senha"),
-                ("Rede", netKind),
+                (UiText.Get("mods.origin_map"), _selectedMap.Name),
+                (UiText.Get("mp.room.limit"), UiText.Format("mp.room.up_to", MaxPlayerOptions[_maxPlayersIndex])),
+                (UiText.Get("mp.access"), string.IsNullOrEmpty(_roomPassword) ? UiText.Get("mp.room.open") : UiText.Get("mp.with_password")),
+                (UiText.Get("mp.room.network"), netKind),
             };
-            string addr = _shareAddresses.Count > 0 ? $"{_shareAddresses[0].AddressText} ({_shareAddresses[0].Label})" : "Configure Radmin VPN, Hamachi ou LAN";
+            string addr = _shareAddresses.Count > 0 ? $"{_shareAddresses[0].AddressText} ({_shareAddresses[0].Label})" : UiText.Get("mp.room.configure_network");
             bool alert = _shareAddresses.Count == 0 || !HasVpnAddress();
             string highlight = _shareAddresses.Count == 0
-                ? "Nenhum endereço de rede detectado. Verifique sua rede ou abra o Radmin VPN / Hamachi."
+                ? UiText.Get("mp.room.hero_no_net")
                 : !HasVpnAddress()
-                    ? "Somente rede local (LAN) detectada. Todos precisam ter este mapa instalado; para amigos fora de casa, use Radmin VPN ou Hamachi."
-                    : "Todos precisam ter este mapa instalado. Cada jogador escolhe qualquer ônibus próprio — o visual é enviado automaticamente.";
-            return new ResumoCentral("Sala privada (P2P)", string.IsNullOrWhiteSpace(_roomName) ? "Sala Privada" : _roomName.Trim(),
-                $"Endereço sugerido: {addr}", metrics, highlight, alert);
+                    ? UiText.Get("mp.room.hero_lan")
+                    : UiText.Get("mp.room.hero_ok");
+            return new ResumoCentral(UiText.Get("mp.private_room_p2p"), string.IsNullOrWhiteSpace(_roomName) ? UiText.Get("mp.room.default_name_plain") : _roomName.Trim(),
+                UiText.Format("mp.room.suggested_address", addr), metrics, highlight, alert);
         }
 
         ResumoCentral? BuildBusHero()
@@ -517,28 +518,28 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (_selectedBus == null) return null;
             (string, string)[] metrics =
             {
-                ("Mapa", _selectedMap?.Name ?? "—"),
-                ("Pinturas", _selectedBus.Skins.Count.ToString(CultureInfo.InvariantCulture)),
-                ("Modo", "P2P (LOD0 completo)"),
+                (UiText.Get("mods.origin_map"), _selectedMap?.Name ?? "—"),
+                (UiText.Get("meta.paints"), _selectedBus.Skins.Count.ToString(CultureInfo.InvariantCulture)),
+                (UiText.Get("mp.mode"), UiText.Get("mp.room.mode_full")),
             };
-            return new ResumoCentral("Seu ônibus local", _selectedBus.DisplayName, _selectedBus.Id, metrics,
-                "Este ônibus e a pintura escolhida serão compartilhados diretamente com quem entrar na sala.");
+            return new ResumoCentral(UiText.Get("mp.room.your_local_bus"), _selectedBus.DisplayName, _selectedBus.Id, metrics,
+                UiText.Get("mp.room.bus_shared_note"));
         }
 
         ResumoCentral? BuildSkinHero()
         {
             if (_selectedBus == null) return null;
-            string skinName = _selectedSkin != null ? SkinDisplayName(_selectedSkin) : "Padrão";
+            string skinName = _selectedSkin != null ? SkinDisplayName(_selectedSkin) : UiText.Get("select.default");
             (string, string)[] metrics =
             {
-                ("Ônibus", _selectedBus.DisplayName),
-                ("Mapa", _selectedMap?.Name ?? "—"),
-                ("Modo", "P2P (sem LOD)"),
+                (UiText.Get("mods.origin_bus"), _selectedBus.DisplayName),
+                (UiText.Get("mods.origin_map"), _selectedMap?.Name ?? "—"),
+                (UiText.Get("mp.mode"), UiText.Get("mp.room.mode_no_lod")),
             };
-            return new ResumoCentral("Pintura selecionada", skinName, _selectedBus.DisplayName, metrics,
+            return new ResumoCentral(UiText.Get("mp.room.selected_skin"), skinName, _selectedBus.DisplayName, metrics,
                 _inSessionMode
-                    ? "Clique em Trocar ônibus para carregar este veículo sem fechar a sala."
-                    : "Avance para escolher a linha e entrar na pista.");
+                    ? UiText.Get("mp.room.click_switch")
+                    : UiText.Get("mp.room.go_line"));
         }
 
         IReadOnlyList<string> SkinList() =>
@@ -546,12 +547,12 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         string CurrentRoomDisplayName() =>
             _isHostFlow
-                ? (string.IsNullOrWhiteSpace(_roomName) ? "Sala Privada" : _roomName.Trim())
-                : (_guestServer?.Info?.ServerName ?? _guestServer?.Address.ToString() ?? "Sala Privada");
+                ? (string.IsNullOrWhiteSpace(_roomName) ? UiText.Get("mp.room.default_name_plain") : _roomName.Trim())
+                : (_guestServer?.Info?.ServerName ?? _guestServer?.Address.ToString() ?? UiText.Get("mp.room.default_name_plain"));
 
         static string SkinDisplayName(string skinFile)
         {
-            if (skinFile == DefaultSkinLabel) return DefaultSkinLabel;
+            if (skinFile == DefaultSkinLabel) return UiText.Get("mp.room.default_skin_label");
             string stem = Path.GetFileNameWithoutExtension(skinFile);
             return string.IsNullOrWhiteSpace(stem) ? skinFile : stem;
         }

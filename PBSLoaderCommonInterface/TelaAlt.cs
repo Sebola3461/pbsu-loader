@@ -620,7 +620,9 @@ namespace PBSLoaderCommonInterface
     // MepCanvasPC.Update, MepMobileControls.Update e VPStandardInputMep.UpdateVehicle/FixedUpdateVehicle.
     internal static class BloqueioAltDirecao
     {
-        static readonly bool _suportaOcultarAlt = Sdk.Atende(Sdk.Versao, "2.6.0");
+        // Sdk.Versao é const e seria copiada para esta DLL na compilação; a versão instalada vem do MelonInfo da Utils.
+        static readonly bool _suportaOcultarAlt = Sdk.Atende(
+            System.Reflection.CustomAttributeExtensions.GetCustomAttribute<MelonLoader.MelonInfoAttribute>(typeof(Sdk).Assembly)?.Version, "2.6.0");
         static int _ocultarProfundidade;
 
         [MethodImpl(MethodImplOptions.NoInlining)]

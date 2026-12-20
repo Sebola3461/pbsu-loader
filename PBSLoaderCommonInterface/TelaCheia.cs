@@ -3,6 +3,7 @@ using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -100,9 +101,9 @@ namespace PBSLoaderCommonInterface
         internal Func<Texture> Imagem;
         internal Func<string> NotaDaPrevia;
         internal Func<ResumoCentral> ResumoCentro;
-        internal string TituloVisor = "Prévia";
+        internal string TituloVisor = UiText.Get("fullscreen.preview");
         internal Action AoVoltar;
-        internal string RotuloVoltar = "Voltar";
+        internal string RotuloVoltar = UiText.Get("common.back");
         internal Func<string> RotuloAvancar;
         internal Func<bool> PodeAvancar;
         internal Action AoAvancar;
@@ -142,7 +143,7 @@ namespace PBSLoaderCommonInterface
                 return r;
             };
             Escolher = i => { if (i >= 0 && i < ultimo.Count) escolher(ultimo[i]); };
-            Vazio = vazio;
+            Vazio = UiText.Native(vazio);
             ComBusca = busca;
             return this;
         }
@@ -204,7 +205,7 @@ namespace PBSLoaderCommonInterface
         public TelaCheia Voltar(Action acao, string rotulo = "Voltar")
         {
             AoVoltar = acao;
-            RotuloVoltar = rotulo ?? "Voltar";
+            RotuloVoltar = rotulo ?? UiText.Get("common.back");
             return this;
         }
 
@@ -303,8 +304,8 @@ namespace PBSLoaderCommonInterface
             var botoes = Kit.Novo("Botoes", janela);
             Kit.Linha(botoes, 12, 0, TextAnchor.MiddleRight);
             Kit.Tam(botoes, -1, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, "Cancelar", Ico.Fechar, Estilo.Secundario, Cancelar, 44).btn, 180, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, rotuloConfirmar ?? "Confirmar", Ico.Marca, Estilo.Primario, Aceitar, 44).btn, 220, 44);
+            Kit.Tam(Kit.NovoBotao(botoes, UiText.Get("common.cancel"), Ico.Fechar, Estilo.Secundario, Cancelar, 44).btn, 180, 44);
+            Kit.Tam(Kit.NovoBotao(botoes, rotuloConfirmar ?? UiText.Get("common.confirm"), Ico.Marca, Estilo.Primario, Aceitar, 44).btn, 220, 44);
             _confirmar = confirmar;
             _cancelar = cancelar;
             _podeConfirmar = null;
@@ -376,8 +377,8 @@ namespace PBSLoaderCommonInterface
             var botoes = Kit.Novo("Botoes", janela);
             Kit.Linha(botoes, 12);
             Kit.Tam(botoes, -1, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, "Cancelar", Ico.Fechar, Estilo.Secundario, Cancelar, 44).btn, 190, 44);
-            btnConfirmar = Kit.NovoBotao(botoes, rotuloConfirmar ?? "Confirmar", Ico.Marca, Estilo.Primario, Aceitar, 44);
+            Kit.Tam(Kit.NovoBotao(botoes, UiText.Get("common.cancel"), Ico.Fechar, Estilo.Secundario, Cancelar, 44).btn, 190, 44);
+            btnConfirmar = Kit.NovoBotao(botoes, rotuloConfirmar ?? UiText.Get("common.confirm"), Ico.Marca, Estilo.Primario, Aceitar, 44);
             Kit.Tam(btnConfirmar.btn, -1, 44, 1);
 
             _podeConfirmar = () =>
@@ -422,8 +423,8 @@ namespace PBSLoaderCommonInterface
             var botoes = Kit.Novo("Botoes", janela);
             Kit.Linha(botoes, 12);
             Kit.Tam(botoes, -1, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, rotuloFechar ?? "Fechar", Ico.Fechar, Estilo.Secundario, Cancelar, 44).btn, 190, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, rotuloAcao ?? "Abrir", Ico.Avancar, Estilo.Primario, Aceitar, 44).btn, -1, 44, 1);
+            Kit.Tam(Kit.NovoBotao(botoes, UiText.Native(rotuloFechar) ?? UiText.Get("common.close"), Ico.Fechar, Estilo.Secundario, Cancelar, 44).btn, 190, 44);
+            Kit.Tam(Kit.NovoBotao(botoes, rotuloAcao ?? UiText.Get("common.open"), Ico.Avancar, Estilo.Primario, Aceitar, 44).btn, -1, 44, 1);
 
             if (!string.IsNullOrEmpty(rotuloNaoMostrar) && aoNaoMostrar != null)
             {

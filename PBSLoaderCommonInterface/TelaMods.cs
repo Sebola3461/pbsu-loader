@@ -7,6 +7,7 @@ using PBSLoaderCommonUtils.Conteudo;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -113,7 +114,7 @@ namespace PBSLoaderCommonInterface
             var tit = Kit.Novo("Titulos", cab);
             Kit.Coluna(tit, 2, 0, TextAnchor.MiddleLeft);
             Kit.Tam(tit, -1, 56, 1);
-            Kit.Tam(Kit.Trilha(tit, "Mods", 12), -1, 16);
+            Kit.Tam(Kit.Trilha(tit, UiText.Get("common.mods"), 12), -1, 16);
             _titulo = Kit.Texto(tit, "", 26, Theme.Texto, true);
             _titulo.horizontalOverflow = HorizontalWrapMode.Overflow;
             Kit.Tam(_titulo, -1, 32);
@@ -128,9 +129,9 @@ namespace PBSLoaderCommonInterface
             var rod = Kit.Novo("Rodape", direita);
             Kit.Linha(rod, 12);
             Kit.Tam(rod, -1, 44);
-            var nota = Kit.Texto(rod, "As mudanças valem na hora. Alguns mods só aplicam certas opções ao recomeçar a viagem.", 12, Theme.TextoMudo);
+            var nota = Kit.Texto(rod, UiText.Get("mods.changes_apply"), 12, Theme.TextoMudo);
             Kit.Tam(nota, -1, 44, 1);
-            Kit.Tam(Kit.NovoBotao(rod, "Concluir", Ico.Marca, Estilo.Primario, Fechar, 44).btn, 180, 44);
+            Kit.Tam(Kit.NovoBotao(rod, UiText.Get("common.done"), Ico.Marca, Estilo.Primario, Fechar, 44).btn, 180, 44);
 
             _canvas.SetActive(false);
         }
@@ -154,7 +155,7 @@ namespace PBSLoaderCommonInterface
             foreach (var kv in PainelMods.Mods)
                 if (vistos.Add(kv.Key) && kv.Value.acoes.Count > 0)
                     l.Add((kv.Key, kv.Value.titulo ?? kv.Key, kv.Value.icone ?? Ico.Ferramenta));
-            if (Pacotes.Todos.Count > 0) l.Add((Scripts, "Scripts de ônibus e mapa", Ico.Cadeado));
+            if (Pacotes.Todos.Count > 0) l.Add((Scripts, UiText.Get("mods.scripts"), Ico.Cadeado));
             // Os scripts de ônibus e mapa aparecem com o nome e o ícone do lugar de onde vieram.
             for (int i = 0; i < l.Count; i++)
             {
@@ -182,7 +183,7 @@ namespace PBSLoaderCommonInterface
             return null;
         }
 
-        static readonly string[] NomesDosGrupos = { "Geral", "Mods", "Deste ônibus", "Deste mapa" };
+        static string[] NomesDosGrupos => new[] { UiText.Get("mods.group_general"), UiText.Get("common.mods"), UiText.Get("mods.group_bus"), UiText.Get("mods.group_map") };
 
         static int Grupo(string id)
         {
@@ -250,17 +251,17 @@ namespace PBSLoaderCommonInterface
 
             var cat = MelonPreferences.GetCategory(id);
             PainelMods.Mods.TryGetValue(id, out var info);
-            _titulo.text = (info?.titulo ?? (id == Proprio ? "Interface" : Limpar(cat?.DisplayName ?? id))).ToUpperInvariant();
+            _titulo.text = (info?.titulo ?? (id == Proprio ? UiText.Get("mods.interface") : Limpar(cat?.DisplayName ?? id))).ToUpperInvariant();
             var dn = cat?.DisplayName ?? "";
             int p = dn.IndexOf(" (", StringComparison.Ordinal);
-            _subtitulo.text = id == Proprio ? "Sons, atalhos e aparência da interface"
+            _subtitulo.text = id == Proprio ? UiText.Get("mods.interface_hint")
                 : p > 0 ? dn.Substring(p + 2).TrimEnd(')') : "";
             _subtitulo.gameObject.SetActive(_subtitulo.text.Length > 0);
 
             var itens = new List<GameObject>();
             if (info != null && info.acoes.Count > 0)
             {
-                itens.Add(Secao("Ações").gameObject);
+                itens.Add(Secao(UiText.Get("mods.actions")).gameObject);
                 var s = Cartao();
                 itens.Add(s.gameObject);
                 bool primeira = true;
@@ -270,7 +271,7 @@ namespace PBSLoaderCommonInterface
                     primeira = false;
                     var ctrl = Linha(s, rotulo, descricao);
                     var a = acao;
-                    var b = Kit.NovoBotao(ctrl, "Abrir", Ico.Avancar, Estilo.Secundario, () =>
+                    var b = Kit.NovoBotao(ctrl, UiText.Get("common.open"), Ico.Avancar, Estilo.Secundario, () =>
                     {
                         Fechar(); // o painel do mod aparece sem o nosso por cima
                         try { a(); } catch (Exception e) { MelonLogger.Warning($"[Mods] ação '{rotulo}' falhou: {e.Message}"); }
@@ -289,7 +290,7 @@ namespace PBSLoaderCommonInterface
                     if (e == null || e.IsHidden || (info != null && info.ocultas.Contains(e.Identifier))) continue;
                     if (cartao == null)
                     {
-                        itens.Add(Secao("Opções").gameObject);
+                        itens.Add(Secao(UiText.Get("mods.options")).gameObject);
                         cartao = Cartao();
                         itens.Add(cartao.gameObject);
                     }
@@ -304,7 +305,7 @@ namespace PBSLoaderCommonInterface
             if (deste.Count > 0)
             {
                 TeclasDoJogo.Reler();
-                itens.Add(Secao("Atalhos").gameObject);
+                itens.Add(Secao(UiText.Get("mods.shortcuts")).gameObject);
                 var s = Cartao();
                 itens.Add(s.gameObject);
                 for (int i = 0; i < deste.Count; i++)
@@ -315,7 +316,7 @@ namespace PBSLoaderCommonInterface
             }
             if (itens.Count == 0)
             {
-                var t = Kit.Texto(_conteudo, "Este mod não tem opções nem ações para mostrar.", 14, Theme.TextoMudo);
+                var t = Kit.Texto(_conteudo, UiText.Get("mods.empty"), 14, Theme.TextoMudo);
                 Kit.Tam(t, -1, 40);
             }
             _scroll.verticalNormalizedPosition = 1f;
@@ -511,15 +512,15 @@ namespace PBSLoaderCommonInterface
             Kit.AoQuadro(b.go, () =>
             {
                 bool esperando = _capturando == e;
-                b.Rotulo(esperando ? "Aperte uma tecla…" : NomeTecla((KeyCode)e.BoxedValue));
+                b.Rotulo(esperando ? UiText.Get("mods.press_key") : NomeTecla((KeyCode)e.BoxedValue));
                 b.Selecionado(esperando);
             });
         }
 
         static string NomeTecla(KeyCode k) => k switch
         {
-            KeyCode.BackQuote => "` (crase)",
-            KeyCode.None => "Nenhuma",
+            KeyCode.BackQuote => UiText.Get("mods.key_backquote"),
+            KeyCode.None => UiText.Get("mods.key_none"),
             _ => k.ToString(),
         };
 
@@ -527,19 +528,19 @@ namespace PBSLoaderCommonInterface
 
         static string Estado(Pacote p) => p.Estado switch
         {
-            EstadoDoPacote.Ativo => "Rodando",
-            EstadoDoPacote.Inativo => "Permitido (o ônibus/mapa dele não está em jogo)",
-            EstadoDoPacote.AguardandoPermissao => "Esperando a sua resposta",
-            EstadoDoPacote.Recusado => "Bloqueado" + (p.Detalhe.Length > 0 ? ": " + p.Detalhe : ""),
-            EstadoDoPacote.Falhou => "Desligado por erro: " + p.Detalhe,
+            EstadoDoPacote.Ativo => UiText.Get("mods.script_running"),
+            EstadoDoPacote.Inativo => UiText.Get("mods.script_idle"),
+            EstadoDoPacote.AguardandoPermissao => UiText.Get("mods.script_waiting"),
+            EstadoDoPacote.Recusado => UiText.Get("mods.script_blocked") + (p.Detalhe.Length > 0 ? ": " + p.Detalhe : ""),
+            EstadoDoPacote.Falhou => UiText.Get("mods.script_failed") + p.Detalhe,
             _ => p.Estado.ToString(),
         };
 
         static void MostrarScripts()
         {
-            _titulo.text = "SCRIPTS DE ÔNIBUS E MAPA";
-            _subtitulo.text = "Código que veio dentro de um ônibus ou mapa. Ele roda com as mesmas permissões dos mods: só permita o que vem de quem você confia. "
-                            + "A permissão vale para esta versão do arquivo; uma atualização pergunta de novo.";
+            _titulo.text = UiText.Get("mods.scripts_title");
+            _subtitulo.text = UiText.Get("mods.scripts_intro")
+                            + UiText.Get("mods.scripts_intro2");
             _subtitulo.gameObject.SetActive(true);
             var itens = new List<GameObject>();
             foreach (var p in Pacotes.Todos)
@@ -548,7 +549,7 @@ namespace PBSLoaderCommonInterface
                 itens.Add(Secao(p.Nome).gameObject);
                 var c = Cartao();
                 itens.Add(c.gameObject);
-                Valor(c, "Origem", $"{(p.Origem == OrigemDoPacote.Onibus ? "Ônibus" : "Mapa")} · {p.Autor} · versão {p.Versao}");
+                Valor(c, UiText.Get("mods.origin"), UiText.Format("mods.origin_value", UiText.Get(p.Origem == OrigemDoPacote.Onibus ? "mods.origin_bus" : "mods.origin_map"), p.Autor, p.Versao));
                 Kit.Divisoria(c);
                 var est = Linha(c, "Estado", null);
                 var t = Kit.Texto(est, "", 14, Theme.TextoDim, false, TextAnchor.MiddleRight);
@@ -556,13 +557,13 @@ namespace PBSLoaderCommonInterface
                 Kit.Tam(t, 300, 40);
                 Kit.AoQuadro(t.gameObject, () => { var e = Estado(pac); if (t.text != e) t.text = e; t.color = pac.Ativo ? Theme.ImpactoLeve : pac.Estado == EstadoDoPacote.Falhou ? Theme.PerigoTexto : Theme.TextoDim; });
                 Kit.Divisoria(c);
-                Valor(c, "Arquivo", p.Sha256.Length >= 16 ? "SHA-256 " + p.Sha256.Substring(0, 16) + "…" : "—", p.Pasta);
+                Valor(c, UiText.Get("mods.file"), p.Sha256.Length >= 16 ? "SHA-256 " + p.Sha256.Substring(0, 16) + "…" : "—", p.Pasta);
                 if (p.Estado != EstadoDoPacote.Falhou && p.Sha256.Length > 0)
                 {
                     Kit.Divisoria(c);
-                    var ctrl = Linha(c, "Permissão", "Permitir grava a decisão; bloquear desliga na hora e não pergunta mais para esta versão.");
+                    var ctrl = Linha(c, UiText.Get("mods.permission"), UiText.Get("mods.permission_hint"));
                     bool permitido = Pacotes.Permissao(p) == Decisao.Permitir;
-                    var b = Kit.NovoBotao(ctrl, permitido ? "Bloquear" : "Permitir", permitido ? Ico.Cadeado : Ico.Marca,
+                    var b = Kit.NovoBotao(ctrl, permitido ? UiText.Get("mods.block") : UiText.Get("mods.allow"), permitido ? Ico.Cadeado : Ico.Marca,
                         permitido ? Estilo.Perigo : Estilo.Primario, () =>
                         {
                             if (Pacotes.Permissao(pac) == Decisao.Permitir) Pacotes.Revogar(pac); else Pacotes.Permitir(pac);
@@ -589,9 +590,9 @@ namespace PBSLoaderCommonInterface
         static void MostrarAtalhos()
         {
             TeclasDoJogo.Reler(); // o jogador pode ter remapeado os controles do jogo desde a última vez
-            _titulo.text = "ATALHOS";
-            _subtitulo.text = "Clique num atalho e aperte a combinação nova. Esc cancela, Backspace deixa sem atalho. "
-                            + "Conflitos com o jogo ou com outro mod aparecem em amarelo.";
+            _titulo.text = UiText.Get("mods.shortcuts_title");
+            _subtitulo.text = UiText.Get("mods.shortcuts_intro")
+                            + UiText.Get("mods.shortcuts_conflicts");
             _subtitulo.gameObject.SetActive(true);
             var itens = new List<GameObject>();
             var mods = new List<string>();
@@ -613,7 +614,7 @@ namespace PBSLoaderCommonInterface
             }
             if (itens.Count == 0)
             {
-                var t = Kit.Texto(_conteudo, "Nenhum mod registrou atalhos.", 14, Theme.TextoMudo);
+                var t = Kit.Texto(_conteudo, UiText.Get("mods.no_shortcuts"), 14, Theme.TextoMudo);
                 Kit.Tam(t, -1, 40);
             }
             _scroll.verticalNormalizedPosition = 1f;
@@ -625,8 +626,8 @@ namespace PBSLoaderCommonInterface
         static void AtalhoLinha(Transform cartao, Atalho a)
         {
             var desc = a.Descricao ?? "";
-            if (a.SoComPainel) desc = (desc.Length > 0 ? desc + " " : "") + "Só com o painel do mod aberto.";
-            if (a.DeSegurar) desc = (desc.Length > 0 ? desc + " " : "") + "Segure a tecla.";
+            if (a.SoComPainel) desc = (desc.Length > 0 ? desc + " " : "") + UiText.Get("mods.shortcut_panel_only");
+            if (a.DeSegurar) desc = (desc.Length > 0 ? desc + " " : "") + UiText.Get("mods.shortcut_hold");
             var ctrl = Linha(cartao, a.Nome, desc);
 
             var rotulos = ctrl.parent.Find("Rotulos");
@@ -635,7 +636,7 @@ namespace PBSLoaderCommonInterface
             conflito.verticalOverflow = VerticalWrapMode.Overflow;
             Kit.AoQuadro(conflito.gameObject, () =>
             {
-                var txt = a.Conflitos.Count > 0 ? "Conflito: " + string.Join("; ", a.Conflitos) : "";
+                var txt = a.Conflitos.Count > 0 ? UiText.Get("mods.conflict") + string.Join("; ", a.Conflitos) : "";
                 if (conflito.text != txt) conflito.text = txt;
                 if (conflito.enabled != (txt.Length > 0)) conflito.enabled = txt.Length > 0;
             });
@@ -651,7 +652,7 @@ namespace PBSLoaderCommonInterface
             Kit.AoQuadro(b.go, () =>
             {
                 bool esperando = _capturandoAtalho == a;
-                b.Rotulo(esperando ? "Aperte as teclas…" : a.Combinacao.Legivel());
+                b.Rotulo(esperando ? UiText.Get("mods.press_keys") : a.Combinacao.Legivel());
                 b.Selecionado(esperando);
             });
             var padrao = Kit.NovoBotao(ctrl, null, Ico.Reset, Estilo.Secundario, () =>

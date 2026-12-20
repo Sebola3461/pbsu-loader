@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -11,11 +12,11 @@ namespace PBSLoaderCommonInterface
         internal const string DiscordUrl = "https://discord.gg/ZwFQaFtxYv";
         internal const string FacebookUrl = "https://web.facebook.com/groups/1424036196559314";
 
-        internal const string Title = "Aviso";
-        internal const string AffiliationText =
-            "O PBSLoader é um projeto da comunidade, feito por fãs. Não tem qualquer ligação ou afiliação com a MEP.";
-        internal const string MobileText =
-            "Não existe versão do PBSLoader para celular. Ele roda só no PC; um aplicativo para celular com esse nome não é nosso.";
+        internal static string Title => UiText.Get("common.notice");
+        internal static string AffiliationText =>
+            UiText.Get("notice.affiliation");
+        internal static string MobileText =>
+            UiText.Get("notice.mobile");
 
         static GameObject _canvas;
         static bool _shownThisSession;
@@ -87,12 +88,12 @@ namespace PBSLoaderCommonInterface
             var actions = Kit.Novo("Acoes", column);
             Kit.Linha(actions, 0, 0, TextAnchor.MiddleCenter);
             Kit.Tam(actions, -1, 48);
-            Kit.Tam(Kit.NovoBotao(actions, "Continuar", Ico.Avancar, Estilo.Primario, () => Close("botão"), 48, 16, TextAnchor.MiddleCenter).btn, 260, 48);
+            Kit.Tam(Kit.NovoBotao(actions, UiText.Get("common.continue"), Ico.Avancar, Estilo.Primario, () => Close("botão"), 48, 16, TextAnchor.MiddleCenter).btn, 260, 48);
 
             var support = Kit.Ancorar(Kit.Novo("Suporte", root), new Vector2(0.5f, 0f), new Vector2(0, 56), new Vector2(880, 0));
             Kit.Coluna(support, 12, 0, TextAnchor.LowerCenter);
             support.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var label = Kit.Rotulo(support, "Grupos de suporte", 13);
+            var label = Kit.Rotulo(support, UiText.Get("notice.support_groups"), 13);
             label.alignment = TextAnchor.MiddleCenter;
             Kit.Tam(label, -1, 18);
             var links = Kit.Novo("Links", support);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -73,7 +74,7 @@ namespace PBSLoaderCommonInterface
 
             if (_tela.ComBusca)
             {
-                var busca = Kit.Campo(col, "Buscar", s => { _tela.Busca = s ?? ""; _proximaLeitura = 0f; }, null);
+                var busca = Kit.Campo(col, UiText.Get("common.search"), s => { _tela.Busca = s ?? ""; _proximaLeitura = 0f; }, null);
                 busca.text = _tela.Busca;
                 Kit.Tam(busca, -1, 40);
             }
@@ -143,7 +144,7 @@ namespace PBSLoaderCommonInterface
             texto.horizontalOverflow = HorizontalWrapMode.Wrap;
             texto.verticalOverflow = VerticalWrapMode.Overflow;
             Kit.Tam(texto, -1, 60);
-            tentar = Kit.NovoBotao(estado, "Tentar de novo", Ico.Atualizar, Estilo.Secundario, () => _tela.Rodar(_tela.TentarDeNovo), 40);
+            tentar = Kit.NovoBotao(estado, UiText.Get("common.retry"), Ico.Atualizar, Estilo.Secundario, () => _tela.Rodar(_tela.TentarDeNovo), 40);
             Kit.Tam(tentar.btn, 220, 40);
             estado.gameObject.SetActive(false);
             return estado;
@@ -160,14 +161,14 @@ namespace PBSLoaderCommonInterface
             else _visiveis.Clear();
 
             string textoVazio = (_tela.VazioDinamico != null ? _tela.Ler(_tela.VazioDinamico) : null) ?? _tela.Vazio;
-            string aviso = carregando ?? erro ?? (_visiveis.Count == 0 ? (_todas.Count == 0 ? textoVazio : "Nada encontrado na busca.") : null);
+            string aviso = carregando ?? erro ?? (_visiveis.Count == 0 ? (_todas.Count == 0 ? textoVazio : UiText.Get("common.no_results")) : null);
             bool mostrar = aviso != null;
             if (estado.gameObject.activeSelf != mostrar) estado.gameObject.SetActive(mostrar);
             if (mostrar && textoEstado.text != aviso) textoEstado.text = aviso;
             tentar.Visivel(erro != null && _tela.TentarDeNovo != null);
             _conteudoLista.gameObject.SetActive(!mostrar);
 
-            string c = carregando != null || erro != null ? "" : _visiveis.Count == 1 ? "1 item" : _visiveis.Count + " itens";
+            string c = carregando != null || erro != null ? "" : _visiveis.Count == 1 ? UiText.Get("common.one_item") : UiText.Format("common.n_items", _visiveis.Count);
             if (contagem.text != c) contagem.text = c;
             if (_visiveis.Count != _linhas.Count) RefazerLinhas();
             else AtualizarLinhas();
@@ -246,13 +247,13 @@ namespace PBSLoaderCommonInterface
             _detalhes = Kit.Lista(col, out _, 0);
             MontarDetalhes();
 
-            var cta = Kit.NovoBotao(col, "Continuar", Ico.Avancar, Estilo.Primario, _tela.ApertarAvancar, 52, 15);
+            var cta = Kit.NovoBotao(col, UiText.Get("common.continue"), Ico.Avancar, Estilo.Primario, _tela.ApertarAvancar, 52, 15);
             Kit.Tam(cta.btn, -1, 52);
             Kit.AoQuadro(col.gameObject, () =>
             {
                 cta.Visivel(_tela.AoAvancar != null);
                 if (_tela.AoAvancar == null) return;
-                cta.Rotulo(_tela.Ler(_tela.RotuloAvancar) ?? "Continuar");
+                cta.Rotulo(_tela.Ler(_tela.RotuloAvancar) ?? UiText.Get("common.continue"));
                 cta.Interagivel(_tela.LerBool(_tela.PodeAvancar, true));
             });
         }

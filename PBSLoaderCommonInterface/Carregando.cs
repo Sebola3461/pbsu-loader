@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -47,7 +48,7 @@ namespace PBSLoaderCommonInterface
             Segurar(25f);
             if (_canvas.activeSelf) return;
             _linhas.Clear(); _ultimoStatus = _ultimoDetalhe = null; _log.text = "";
-            _status.text = "Preparando o mapa e os veículos";
+            _status.text = UiText.Get("loading.preparing_map");
             _detalhe.text = "";
             _mostrado = 0f;
             _canvas.SetActive(true);
@@ -109,7 +110,7 @@ namespace PBSLoaderCommonInterface
             if (!ativo) { Indeterminada(); return; }
 
             var st = Orig.Limpo(TextoSeAtivo("texto progresso loading"));
-            if (string.IsNullOrEmpty(st)) st = "Preparando o mapa e os veículos";
+            if (string.IsNullOrEmpty(st)) st = UiText.Get("loading.preparing_map");
             if (_status.text != st) _status.text = st;
             var det = Tela.NomeLegivel(TextoSeAtivo("texto progresso detalhe")) ?? "";
             if (_detalhe.text != det) _detalhe.text = det;
@@ -195,7 +196,7 @@ namespace PBSLoaderCommonInterface
 
             Kit.Atmosfera(raiz);
             raiz.GetComponent<Image>().raycastTarget = true; // bloqueia cliques durante o carregamento
-            Kit.Cabecalho(raiz, "Proton Bus", "Carregando partida", out _, out _);
+            Kit.Cabecalho(raiz, "Proton Bus", UiText.Get("loading.title"), out _, out _);
 
             // Bloco no canto inferior esquerdo, como a apresentação de etapa do DiRT Rally 2.0:
             // título enorme em negrito itálico, status embaixo e o percentual grande em vermelho.
@@ -212,8 +213,8 @@ namespace PBSLoaderCommonInterface
             var titulos = Kit.Novo("Titulos", topo);
             Kit.Coluna(titulos, 4, 0, TextAnchor.LowerLeft);
             Kit.Tam(titulos, -1, 120, 1);
-            Kit.Tam(Kit.Trilha(titulos, "Carregando partida", 14), -1, 18);
-            var titulo = Kit.Texto(titulos, "Preparando a viagem", 56, Theme.Texto, true);
+            Kit.Tam(Kit.Trilha(titulos, UiText.Get("loading.title"), 14), -1, 18);
+            var titulo = Kit.Texto(titulos, UiText.Get("loading.preparing_trip"), 56, Theme.Texto, true);
             titulo.horizontalOverflow = HorizontalWrapMode.Overflow;
             Kit.Tam(titulo, -1, 64);
             _status = Kit.Texto(titulos, "", 16, Theme.TextoDim);
@@ -243,7 +244,7 @@ namespace PBSLoaderCommonInterface
             _detalhe = Kit.Texto(linhaLog, "", 13, Theme.TextoDim, false, TextAnchor.UpperRight);
             Kit.Tam(_detalhe, 520, 80);
 
-            Kit.Rodape(raiz, () => "Proton Bus  ·  Carregando " + (_ultimoDetalhe ?? "partida"));
+            Kit.Rodape(raiz, () => UiText.Format("loading.footer", _ultimoDetalhe ?? UiText.Get("loading.session_word")));
 
             _canvas.SetActive(false);
         }

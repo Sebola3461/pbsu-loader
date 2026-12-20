@@ -155,26 +155,26 @@ namespace PBSLoaderCommonInterface
         void ColunaJogar()
         {
             var col = Coluna("Jogar", 440, false);
-            Secao(col, "Jogar", false);
-            AcaoPrincipal(col, 1, "btIniciar Jogo", "txt Iniciar Jogo", "Iniciar jogo", "Escolher veículo, pintura, mapa e linha", true);
-            AcaoPrincipal(col, 2, "btContinuar Jogo", "txt Continuar Jogo", "Continuar jogo", "Retomar a última viagem", false);
-            AcaoPrincipal(col, 3, ME + "/btCarregar Salvo", ME + "/txt Carregar Salvo", "Carregar salvo", "Abrir uma viagem salva", false, ME);
+            Secao(col, UiText.Get("menu.play"), false);
+            AcaoPrincipal(col, 1, "btIniciar Jogo", "txt Iniciar Jogo", UiText.Get("menu.start"), UiText.Get("menu.start_hint"), true);
+            AcaoPrincipal(col, 2, "btContinuar Jogo", "txt Continuar Jogo", UiText.Get("menu.continue"), UiText.Get("menu.continue_hint"), false);
+            AcaoPrincipal(col, 3, ME + "/btCarregar Salvo", ME + "/txt Carregar Salvo", UiText.Get("menu.load"), UiText.Get("menu.load_hint"), false, ME);
             AcoesDeMods(col, 4);
 
-            Secao(col, "Ajustes");
-            Kit.NovoBotao(col, "Condições da viagem", Ico.Nuvem, Estilo.Fantasma, () => AbrirCondicoes(true), 40);
-            Navega(Item(col, ME + "/btOpcoesGraficas", Ico.Config, "Configurações", null));
-            Item(col, ME + "/btTeclado", Ico.Teclado, "Controles", null);
+            Secao(col, UiText.Get("menu.settings_section"));
+            Kit.NovoBotao(col, UiText.Get("menu.trip_conditions"), Ico.Nuvem, Estilo.Fantasma, () => AbrirCondicoes(true), 40);
+            Navega(Item(col, ME + "/btOpcoesGraficas", Ico.Config, UiText.Get("menu.settings"), null));
+            Item(col, ME + "/btTeclado", Ico.Teclado, UiText.Get("menu.controls"), null);
 
-            Secao(col, "Mods");
-            Item(col, ME + "/btMods", Ico.Pasta, "Abrir pasta dos mods", null);
-            Item(col, ME + "/btBaixarMods", Ico.Download, "Baixar mods", null);
-            Kit.NovoBotao(col, "Opções dos mods", Ico.Config, Estilo.Fantasma, () => PainelMods.Abrir(), 40);
+            Secao(col, UiText.Get("common.mods"));
+            Item(col, ME + "/btMods", Ico.Pasta, UiText.Get("menu.open_mods_folder"), null);
+            Item(col, ME + "/btBaixarMods", Ico.Download, UiText.Get("menu.download_mods"), null);
+            Kit.NovoBotao(col, UiText.Get("menu.mod_options"), Ico.Config, Estilo.Fantasma, () => PainelMods.Abrir(), 40);
 
             Kit.Espaco(col, -1, -1, true);
             // Aviso só quando o jogo o exibe (versão não suportada).
-            Aviso(col, "painel aviso nao suporado/txt pagamento urbano", Theme.Aviso, "Aviso");
-            var pol = Botao(col, ME + "/txt Politica de Privacidade", null, Estilo.Fantasma, "Política de privacidade", "", ME, altura: 32);
+            Aviso(col, "painel aviso nao suporado/txt pagamento urbano", Theme.Aviso, UiText.Get("common.notice"));
+            var pol = Botao(col, ME + "/txt Politica de Privacidade", null, Estilo.Fantasma, UiText.Get("menu.privacy"), "", ME, altura: 32);
             pol.maiusculas = false;
             pol.rotulo.fontSize = 13;
             pol.visual.tN = Theme.TextoMudo; // link discreto (o motor de estados pinta o texto)
@@ -244,24 +244,24 @@ namespace PBSLoaderCommonInterface
             var cab = Kit.Novo("Cabecalho", card);
             Kit.Linha(cab, 12);
             Kit.Tam(cab, -1, 40);
-            Kit.Tam(Kit.Texto(cab, "Condições da viagem", 22, Theme.Texto, true), -1, 40, 1);
+            Kit.Tam(Kit.Texto(cab, UiText.Get("menu.trip_conditions"), 22, Theme.Texto, true), -1, 40, 1);
             Kit.NovoBotao(cab, null, Ico.Fechar, Estilo.Icone, () => AbrirCondicoes(false), 36);
             Kit.Divisoria(card);
 
             var cond = Kit.Novo("Condicoes", card);
             Kit.Coluna(cond, 8);
-            Secao(cond, "Clima e horário");
-            ChaveExplicadaF(cond, P(ME + "/tgJogarANoite"), "Viajar à noite",
-                "Inicia a partida no período noturno (luzes e faróis acesos).", ate: P(ME));
-            ChaveExplicadaF(cond, P(ME + "/tgHorarioLocal"), "Usar horário local",
-                "Sincroniza a hora do simulador com o relógio do seu computador.", ate: P(ME));
-            Chave(cond, ME + "/tgChuva", ME, moldura: true, rotuloFixo: "Chuva");
-            Chave(cond, ME + "/tgNeve", ME, moldura: true, rotuloFixo: "Neve");
+            Secao(cond, UiText.Get("menu.weather_time"));
+            ChaveExplicadaF(cond, P(ME + "/tgJogarANoite"), UiText.Get("menu.night"),
+                UiText.Get("menu.night_hint"), ate: P(ME));
+            ChaveExplicadaF(cond, P(ME + "/tgHorarioLocal"), UiText.Get("menu.local_time"),
+                UiText.Get("menu.local_time_hint"), ate: P(ME));
+            Chave(cond, ME + "/tgChuva", ME, moldura: true, rotuloFixo: UiText.Get("menu.rain"));
+            Chave(cond, ME + "/tgNeve", ME, moldura: true, rotuloFixo: UiText.Get("menu.snow"));
 
-            Secao(cond, "Passageiros e diagnóstico");
-            Chave(cond, ME + "/tgMascaras", ME, moldura: true, rotuloFixo: "Passageiros usando máscara");
-            ChaveExplicadaF(cond, P(ME + "/tgSystemInfo"), "Mostrar informações do sistema",
-                "Exibe FPS e uso de memória no topo da tela.", "DIAGNÓSTICO", Theme.Dado, ate: P(ME));
+            Secao(cond, UiText.Get("menu.passengers_diagnostics"));
+            Chave(cond, ME + "/tgMascaras", ME, moldura: true, rotuloFixo: UiText.Get("menu.masks"));
+            ChaveExplicadaF(cond, P(ME + "/tgSystemInfo"), UiText.Get("menu.system_info"),
+                UiText.Get("menu.system_info_hint"), UiText.Get("menu.diagnostics"), Theme.Dado, ate: P(ME));
 
             _condicoes.AddComponent<Button>().onClick.AddListener((UnityEngine.Events.UnityAction)(System.Action)(() => AbrirCondicoes(false)));
             _condicoes.SetActive(false);
@@ -283,7 +283,7 @@ namespace PBSLoaderCommonInterface
         // Cartão de aviso espelhando um aviso do jogo: marca colorida à esquerda.
         void Aviso(Transform pai, string caminho, Color cor, string rotulo)
         {
-            var card = Kit.Painel(pai, "Aviso", Theme.Tingir(Theme.Painel, cor, 0.08f));
+            var card = Kit.Painel(pai, UiText.Get("common.notice"), Theme.Tingir(Theme.Painel, cor, 0.08f));
             Kit.Marca(card, cor, 3);
             var vl = Kit.Coluna(card, 6);
             Kit.Pad(vl, 16, 14, 12, 12);

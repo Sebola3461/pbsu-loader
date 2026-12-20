@@ -116,3 +116,101 @@ native.system_time	Hora do sistema	System Time	System Time	Hora del sistema
 native.summer	Verão	Summer	Summer	Verano
 native.fall	Outono	Fall	Fall	Otoño
 native.winter	Inverno	Winter	Winter	Invierno
+# Interface: menu, carregamento, aviso, painéis, telas cheias e mods
+menu.play	Jogar		Play	Jugar
+menu.start	Iniciar jogo		Start game	Iniciar juego
+menu.start_hint	Escolher veículo, pintura, mapa e linha		Choose vehicle, paint, map and route	Elegir vehículo, pintura, mapa y línea
+menu.continue	Continuar jogo		Continue game	Continuar juego
+menu.continue_hint	Retomar a última viagem		Resume the last trip	Retomar el último viaje
+menu.load	Carregar salvo		Load save	Cargar partida
+menu.load_hint	Abrir uma viagem salva		Open a saved trip	Abrir un viaje guardado
+menu.settings_section	Ajustes		Settings	Ajustes
+menu.trip_conditions	Condições da viagem		Trip conditions	Condiciones del viaje
+menu.settings	Configurações		Settings	Configuración
+menu.controls	Controles		Controls	Controles
+common.mods	Mods		Mods	Mods
+menu.open_mods_folder	Abrir pasta dos mods		Open mods folder	Abrir carpeta de mods
+menu.download_mods	Baixar mods		Download mods	Descargar mods
+menu.mod_options	Opções dos mods		Mod options	Opciones de los mods
+common.notice	Aviso		Notice	Aviso
+menu.privacy	Política de privacidade		Privacy policy	Política de privacidad
+menu.weather_time	Clima e horário		Weather and time	Clima y horario
+menu.night	Viajar à noite		Travel at night	Viajar de noche
+menu.night_hint	Inicia a partida no período noturno (luzes e faróis acesos).		Starts the session at night (lights and headlights on).	Inicia la partida de noche (luces y faros encendidos).
+menu.local_time	Usar horário local		Use local time	Usar la hora local
+menu.local_time_hint	Sincroniza a hora do simulador com o relógio do seu computador.		Syncs the simulator time with your computer clock.	Sincroniza la hora del simulador con el reloj de tu ordenador.
+menu.rain	Chuva		Rain	Lluvia
+menu.snow	Neve		Snow	Nieve
+menu.passengers_diagnostics	Passageiros e diagnóstico		Passengers and diagnostics	Pasajeros y diagnóstico
+menu.masks	Passageiros usando máscara		Passengers wearing masks	Pasajeros con mascarilla
+menu.system_info	Mostrar informações do sistema		Show system information	Mostrar información del sistema
+menu.system_info_hint	Exibe FPS e uso de memória no topo da tela.		Shows FPS and memory usage at the top of the screen.	Muestra los FPS y el uso de memoria en la parte superior de la pantalla.
+menu.diagnostics	DIAGNÓSTICO		DIAGNOSTICS	DIAGNÓSTICO
+loading.preparing_map	Preparando o mapa e os veículos		Preparing the map and vehicles	Preparando el mapa y los vehículos
+loading.title	Carregando partida		Loading session	Cargando partida
+loading.preparing_trip	Preparando a viagem		Preparing the trip	Preparando el viaje
+notice.affiliation	O PBSLoader é um projeto da comunidade, feito por fãs. Não tem qualquer ligação ou afiliação com a MEP.		PBSLoader is a community project made by fans. It has no connection or affiliation with MEP.	PBSLoader es un proyecto de la comunidad, hecho por fans. No tiene ninguna relación ni afiliación con MEP.
+notice.mobile	Não existe versão do PBSLoader para celular. Ele roda só no PC; um aplicativo para celular com esse nome não é nosso.		There is no PBSLoader for phones. It only runs on PC; a phone app with this name is not ours.	No existe versión de PBSLoader para móvil. Solo funciona en PC; una aplicación para móvil con ese nombre no es nuestra.
+common.continue	Continuar		Continue	Continuar
+notice.support_groups	Grupos de suporte		Support groups	Grupos de soporte
+panels.type_number	Digite um número		Enter a number	Escribe un número
+common.nothing_to_show	Nada para mostrar		Nothing to show	Nada para mostrar
+panels.open_hint	Abre o painel por cima do jogo		Opens the panel over the game	Abre el panel sobre el juego
+common.search	Buscar		Search	Buscar
+fullscreen.preview	Prévia		Preview	Vista previa
+common.back	Voltar		Back	Volver
+common.nothing_to_show_dot	Nada para mostrar.		Nothing to show.	Nada para mostrar.
+common.cancel	Cancelar		Cancel	Cancelar
+common.confirm	Confirmar		Confirm	Confirmar
+common.not_now	Agora não		Not now	Ahora no
+common.close	Fechar		Close	Cerrar
+common.open	Abrir		Open	Abrir
+common.retry	Tentar de novo		Try again	Reintentar
+common.no_results	Nada encontrado na busca.		Nothing found.	No se encontró nada.
+common.one_item	1 item		1 item	1 elemento
+mods.changes_apply	As mudanças valem na hora. Alguns mods só aplicam certas opções ao recomeçar a viagem.		Changes apply immediately. Some mods only apply certain options when the trip restarts.	Los cambios se aplican al momento. Algunos mods solo aplican ciertas opciones al reiniciar el viaje.
+common.done	Concluir		Done	Listo
+mods.scripts	Scripts de ônibus e mapa		Bus and map scripts	Scripts de autobús y mapa
+mods.group_general	Geral		General	General
+mods.group_bus	Deste ônibus		This bus	De este autobús
+mods.group_map	Deste mapa		This map	De este mapa
+mods.interface	Interface		Interface	Interfaz
+mods.interface_hint	Sons, atalhos e aparência da interface		Interface sounds, shortcuts and appearance	Sonidos, atajos y apariencia de la interfaz
+mods.actions	Ações		Actions	Acciones
+mods.options	Opções		Options	Opciones
+mods.shortcuts	Atalhos		Shortcuts	Atajos
+mods.empty	Este mod não tem opções nem ações para mostrar.		This mod has no options or actions to show.	Este mod no tiene opciones ni acciones para mostrar.
+mods.press_key	Aperte uma tecla…		Press a key…	Pulsa una tecla…
+mods.key_backquote	` (crase)		` (backquote)	` (acento grave)
+mods.key_none	Nenhuma		None	Ninguna
+mods.script_running	Rodando		Running	En ejecución
+mods.script_idle	Permitido (o ônibus/mapa dele não está em jogo)		Allowed (its bus/map is not in play)	Permitido (su autobús/mapa no está en juego)
+mods.script_waiting	Esperando a sua resposta		Waiting for your answer	Esperando tu respuesta
+mods.script_blocked	Bloqueado		Blocked	Bloqueado
+mods.script_failed	Desligado por erro: 		Turned off by an error: 	Desactivado por un error: 
+mods.scripts_title	SCRIPTS DE ÔNIBUS E MAPA		BUS AND MAP SCRIPTS	SCRIPTS DE AUTOBÚS Y MAPA
+mods.scripts_intro	Código que veio dentro de um ônibus ou mapa. Ele roda com as mesmas permissões dos mods: só permita o que vem de quem você confia. 		Code that came inside a bus or map. It runs with the same permissions as mods: only allow what comes from people you trust. 	Código que vino dentro de un autobús o mapa. Se ejecuta con los mismos permisos que los mods: permite solo lo que venga de quien confías. 
+mods.scripts_intro2	A permissão vale para esta versão do arquivo; uma atualização pergunta de novo.		The permission applies to this version of the file; an update asks again.	El permiso vale para esta versión del archivo; una actualización vuelve a preguntar.
+mods.origin	Origem		Source	Origen
+mods.file	Arquivo		File	Archivo
+mods.permission	Permissão		Permission	Permiso
+mods.permission_hint	Permitir grava a decisão; bloquear desliga na hora e não pergunta mais para esta versão.		Allow saves the decision; block turns it off right away and stops asking for this version.	Permitir guarda la decisión; bloquear lo desactiva al momento y no vuelve a preguntar para esta versión.
+mods.block	Bloquear		Block	Bloquear
+mods.allow	Permitir		Allow	Permitir
+mods.shortcuts_title	ATALHOS		SHORTCUTS	ATAJOS
+mods.shortcuts_intro	Clique num atalho e aperte a combinação nova. Esc cancela, Backspace deixa sem atalho. 		Click a shortcut and press the new combination. Esc cancels, Backspace leaves it empty. 	Haz clic en un atajo y pulsa la nueva combinación. Esc cancela, Retroceso lo deja sin atajo. 
+mods.shortcuts_conflicts	Conflitos com o jogo ou com outro mod aparecem em amarelo.		Conflicts with the game or another mod show in yellow.	Los conflictos con el juego o con otro mod aparecen en amarillo.
+mods.no_shortcuts	Nenhum mod registrou atalhos.		No mod registered shortcuts.	Ningún mod registró atajos.
+mods.shortcut_panel_only	Só com o painel do mod aberto.		Only with the mod panel open.	Solo con el panel del mod abierto.
+mods.shortcut_hold	Segure a tecla.		Hold the key.	Mantén pulsada la tecla.
+mods.conflict	Conflito: 		Conflict: 	Conflicto: 
+mods.press_keys	Aperte as teclas…		Press the keys…	Pulsa las teclas…
+panels.range	Entre {0} e {1}		Between {0} and {1}	Entre {0} y {1}
+panels.shortcut_name	Painel: {0}		Panel: {0}	Panel: {0}
+panels.shortcut_hint	Abre e fecha o painel {0}		Opens and closes the {0} panel	Abre y cierra el panel {0}
+common.n_items	{0} itens		{0} items	{0} elementos
+mods.origin_value	{0} · {1} · versão {2}		{0} · {1} · version {2}	{0} · {1} · versión {2}
+mods.origin_bus	Ônibus		Bus	Autobús
+mods.origin_map	Mapa		Map	Mapa
+loading.footer	Proton Bus  ·  Carregando {0}		Proton Bus  ·  Loading {0}	Proton Bus  ·  Cargando {0}
+loading.session_word	partida		session	partida

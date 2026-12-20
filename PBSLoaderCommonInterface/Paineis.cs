@@ -4,6 +4,7 @@ using System.Globalization;
 using MelonLoader;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -102,10 +103,10 @@ namespace PBSLoaderCommonInterface
         public Painel Barra(string rotulo, Func<float> valor01, Func<string> texto = null) => Add(new Item { Tipo = Tipo.Barra, Rotulo = rotulo, Numero = valor01, Texto = texto });
         /// <summary>Botão que roda <paramref name="acao"/>.</summary>
         public Painel Botao(string rotulo, Action acao, string textoDoBotao = "Executar", string descricao = null) =>
-            Add(new Item { Tipo = Tipo.Botao, Rotulo = rotulo, Acao = acao, Texto = () => textoDoBotao, Descricao = descricao });
+            Add(new Item { Tipo = Tipo.Botao, Rotulo = rotulo, Acao = acao, Texto = () => UiText.Native(textoDoBotao), Descricao = descricao });
         /// <summary>Botão destrutivo (vermelho) que roda <paramref name="acao"/>.</summary>
         public Painel BotaoPerigo(string rotulo, Action acao, string textoDoBotao = "Remover", string descricao = null) =>
-            Add(new Item { Tipo = Tipo.Botao, Rotulo = rotulo, Acao = acao, Texto = () => textoDoBotao, Descricao = descricao, Perigo = true });
+            Add(new Item { Tipo = Tipo.Botao, Rotulo = rotulo, Acao = acao, Texto = () => UiText.Native(textoDoBotao), Descricao = descricao, Perigo = true });
         /// <summary>Botão de largura total (secundário, destaque primário ou destrutivo), com ícone opcional.</summary>
         public Painel BotaoAcao(string rotulo, Action acao, bool perigo = false, bool destaque = false, string icone = null) =>
             Add(new Item { Tipo = Tipo.BotaoAcao, Rotulo = rotulo, Acao = acao, Perigo = perigo, Destaque = destaque, Icone = icone });
@@ -140,8 +141,8 @@ namespace PBSLoaderCommonInterface
         {
             string Erro(string s)
             {
-                if (!LerNumero(s, out var v)) return "Digite um número";
-                if (v < min || v > max) return $"Entre {Num(min, formato)} e {Num(max, formato)}";
+                if (!LerNumero(s, out var v)) return UiText.Get("panels.type_number");
+                if (v < min || v > max) return UiText.Format("panels.range", Num(min, formato), Num(max, formato));
                 return null;
             }
             Campo(rotulo, () => Num(ler(), formato), s => { if (LerNumero(s, out var v) && v != ler()) mudar(v); }, descricao, Erro);
@@ -178,7 +179,7 @@ namespace PBSLoaderCommonInterface
             }
             return Add(new Item
             {
-                Tipo = Tipo.Lista, Linhas = Linhas, Altura = altura, Vazio = vazio, Compacta = compacta,
+                Tipo = Tipo.Lista, Linhas = Linhas, Altura = altura, Vazio = UiText.Native(vazio), Compacta = compacta,
                 Escolher = i => { if (i >= 0 && i < ultimo.Count) escolher(ultimo[i]); },
             });
         }
@@ -273,9 +274,9 @@ namespace PBSLoaderCommonInterface
             var novo = new Painel(mod, id, titulo);
             _todos.Add(novo);
             if (atalho != null)
-                novo.Atalho = PBSLoaderCommonUtils.Entrada.Atalhos.Registrar(mod, "Painel_" + id, "Painel: " + titulo, atalho, novo.Alternar,
-                    "Abre e fecha o painel " + titulo);
-            PainelMods.Acao(mod, titulo, novo.Abrir, "Abre o painel por cima do jogo");
+                novo.Atalho = PBSLoaderCommonUtils.Entrada.Atalhos.Registrar(mod, "Painel_" + id, UiText.Format("panels.shortcut_name", titulo), atalho, novo.Alternar,
+                    UiText.Format("panels.shortcut_hint", titulo));
+            PainelMods.Acao(mod, titulo, novo.Abrir, UiText.Get("panels.open_hint"));
             return novo;
         }
 
@@ -601,7 +602,7 @@ namespace PBSLoaderCommonInterface
                     }
                 case Painel.Tipo.Busca:
                     {
-                        var campo = Kit.Campo(j, it.Rotulo ?? "Buscar", s => Rodar(p, () => it.MudarTexto(s)), null);
+                        var campo = Kit.Campo(j, it.Rotulo ?? UiText.Get("common.search"), s => Rodar(p, () => it.MudarTexto(s)), null);
                         Kit.Tam(campo, -1, 34);
                         Kit.Espaco(j, 4);
                         break;

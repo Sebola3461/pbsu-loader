@@ -4,6 +4,7 @@ using MelonLoader;
 using PBSLoaderCommonUtils;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 [assembly: MelonInfo(typeof(PBSLoaderCommonInterface.PBSLoaderCommonInterfaceMod), "PBSLoaderCommonInterface", "0.15.0", "nzrn")]
 [assembly: MelonGame(null, "Proton Bus Simulator")]
@@ -25,11 +26,11 @@ namespace PBSLoaderCommonInterface
             () => new TelaPausa(), () => new TelaSalvar(), () => new TelaControles(),
             // Painéis dentro da partida, organizados e explicados em português
             () => new TelaEspelhos(),
-            () => new TelaPainelAuto("botoesAjustesCargas", "Carga e reboque"),
+            () => new TelaPainelAuto("botoesAjustesCargas", UiText.Get("panels.cargo_trailer")),
             () => new TelaMaisOpcoes(),
             () => new TelaLuzDia(),
             () => new TelaEfeitos(),
-            () => new TelaPainelAuto("botoesAjusteIluminacao", "Cor do ambiente e iluminação"),
+            () => new TelaPainelAuto("botoesAjusteIluminacao", UiText.Get("panels.ambient_lighting")),
             () => new TelaTerreno(),
         };
 
@@ -49,25 +50,25 @@ namespace PBSLoaderCommonInterface
         public override void OnInitializeMelon()
         {
             var cat = MelonPreferences.CreateCategory("PBSLoaderCommonInterface", "UI Moderna");
-            _ativo = cat.CreateEntry("UiNovaAtiva", true, "Usa a UI nova nas telas redesenhadas");
-            _rodarForaDeFoco = cat.CreateEntry("RodarForaDeFoco", true, "Continuar rodando fora de foco",
-                "O jogo não pausa ao trocar de janela (Alt+Tab). O teclado e o volante só respondem com o jogo em foco.");
+            _ativo = cat.CreateEntry("UiNovaAtiva", true, UiText.Get("prefs.new_ui"));
+            _rodarForaDeFoco = cat.CreateEntry("RodarForaDeFoco", true, UiText.Get("prefs.run_unfocused"),
+                UiText.Get("prefs.run_unfocused_hint"));
             // Atalhos ficam no registro comum (PBSLoaderCommonUtils, categoria "Atalhos"), com os dos outros mods.
-            Atalhos.Registrar("PBSLoaderCommonInterface", "Alternar", "Interface nova ou original", "Ctrl+Alt+F2", () =>
+            Atalhos.Registrar("PBSLoaderCommonInterface", "Alternar", UiText.Get("shortcuts.toggle_ui"), "Ctrl+Alt+F2", () =>
             {
                 _ativo.Value = !_ativo.Value;
                 LoggerInstance.Msg(_ativo.Value ? "UI nova ligada" : "UI original");
             });
-            Atalhos.Registrar("PBSLoaderCommonInterface", "GravarUi", "Gravar a hierarquia da interface", "", () =>
+            Atalhos.Registrar("PBSLoaderCommonInterface", "GravarUi", UiText.Get("shortcuts.dump_ui"), "", () =>
             {
                 Gravar("manual");
                 foreach (var t in _telas)
                     try { Auditar(t, true); } catch (Exception e) { LoggerInstance.Warning("Falha na auditoria: " + e.Message); }
-            }, "Depuração: grava a UI em UserData e audita o layout");
-            TelaAlt.TeclaMenu = Atalhos.Registrar("PBSLoaderCommonInterface", "MenuLateral", "Menu lateral da viagem", "BackQuote",
-                descricao: "Abre e fecha o menu lateral durante a partida");
-            TelaAlt.TeclaCarroceria = Atalhos.Registrar("PBSLoaderCommonInterface", "Carroceria", "Painel da carroceria", "LeftAlt",
-                descricao: "Abre e fecha o painel da direita com luzes, portas, ar-condicionado e outros controles do ônibus");
+            }, UiText.Get("shortcuts.dump_ui_hint"));
+            TelaAlt.TeclaMenu = Atalhos.Registrar("PBSLoaderCommonInterface", "MenuLateral", UiText.Get("shortcuts.side_menu"), "BackQuote",
+                descricao: UiText.Get("shortcuts.side_menu_hint"));
+            TelaAlt.TeclaCarroceria = Atalhos.Registrar("PBSLoaderCommonInterface", "Carroceria", UiText.Get("shortcuts.body_panel"), "LeftAlt",
+                descricao: UiText.Get("shortcuts.body_panel_hint"));
             // Até a 0.14 o atalho vinha vazio e ficou gravado assim no .cfg de quem já jogou. Passa para o Alt uma vez só:
             // quem limpar o atalho depois não o vê voltar.
             var carroceriaNoAlt = cat.CreateEntry("CarroceriaNoAlt", false, is_hidden: true);
@@ -90,8 +91,8 @@ namespace PBSLoaderCommonInterface
             Localization.NativeTextCollector.CreatePreferences(cat);
             PermissaoScripts.Iniciar();
             TesteSdk.Iniciar();
-            Atalhos.Registrar("PBSLoaderCommonInterface", "Painel", "Mostrar ou esconder o painel de condução", "", HudPainel.Alternar,
-                "Velocidade, rotação e luzes no canto inferior direito");
+            Atalhos.Registrar("PBSLoaderCommonInterface", "Painel", UiText.Get("shortcuts.driving_panel"), "", HudPainel.Alternar,
+                UiText.Get("shortcuts.driving_panel_hint"));
             Inspecao.DiagnosticoFontes("Bahnschrift SemiBold Condensed", "Bahnschrift Condensed", "Bahnschrift", "Segoe UI");
             Inspecao.Iniciar(() => _telas);
         }
@@ -106,15 +107,15 @@ namespace PBSLoaderCommonInterface
         {
             if (!CameraLivre.DesativadoPorLegado)
             {
-                PainelMods.Nome(CameraLivre.Categoria, "Câmera livre 360°", Ico.Camera);
+                PainelMods.Nome(CameraLivre.Categoria, UiText.Get("core.free_camera"), Ico.Camera);
                 PainelMods.Faixa(CameraLivre.Categoria, "Sensibilidade", 0.5f, 10f, 0.1f);
                 PainelMods.Faixa(CameraLivre.Categoria, "LimitePitch", 30f, 89f, 1f);
             }
             if (!AndarAPe.DesativadoPorLegado)
             {
-                PainelMods.Nome(AndarAPe.Categoria, "Andar a pé", Ico.Contato);
-                PainelMods.Acao(AndarAPe.Categoria, "Descer ou subir no ônibus", AndarAPe.Alternar,
-                    "Desce com o ônibus parado; sobe perto de uma porta ou no posto do motorista");
+                PainelMods.Nome(AndarAPe.Categoria, UiText.Get("core.walk"), Ico.Contato);
+                PainelMods.Acao(AndarAPe.Categoria, UiText.Get("core.walk_toggle"), AndarAPe.Alternar,
+                    UiText.Get("core.walk_toggle_hint"));
                 PainelMods.Faixa(AndarAPe.Categoria, "VelocidadeAndar", 0.5f, 3f, 0.1f);
                 PainelMods.Faixa(AndarAPe.Categoria, "VelocidadeCorrer", 2f, 10f, 0.1f);
                 PainelMods.Faixa(AndarAPe.Categoria, "VelocidadeAgachado", 0.3f, 2f, 0.1f);

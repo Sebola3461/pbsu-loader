@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PBSLoaderCommonUtils;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -17,13 +18,13 @@ namespace PBSLoaderCommonInterface
     // Os comandos vêm do Comandos; o estado (botão aceso) do PBSLoaderCommonUtils.Veiculo.
     internal sealed partial class TelaAlt
     {
-        static readonly (string grupo, (string caminho, string icone, string rotulo)[] itens)[] FuncoesCarroceria =
+        static (string grupo, (string caminho, string icone, string rotulo)[] itens)[] FuncoesCarroceria => new[]
         {
-            ("Condução", new[] { ("btTravaDiferencial", (string)null, "Trava do diferencial") }),
-            ("Janelas e cabine", new[] { ("btJanelasPeds", Ico.Janela, "Janelas dos passageiros"), ("btJanelaMoto", Ico.Janela, "Janela do motorista"),
-                                         ("btTampoes", Ico.Cadeado, "Tampões do teto"), ("btParasol", Ico.Brilho, "Para-sol") }),
-            ("Limpadores", new[] { ("btLimpador1", Ico.Girar, "Limpador 1"), ("btLimpador 1 rapido", Ico.Girar, "Limpador 1 rápido"),
-                                   ("btLimpador 2", Ico.Girar, "Limpador 2"), ("btLimpador 2 rapido", Ico.Girar, "Limpador 2 rápido") }),
+            (UiText.Get("body.driving"), new[] { ("btTravaDiferencial", (string)null, UiText.Get("body.diff_lock")) }),
+            (UiText.Get("body.windows_cab"), new[] { ("btJanelasPeds", Ico.Janela, UiText.Get("body.passenger_windows")), ("btJanelaMoto", Ico.Janela, UiText.Get("body.driver_window")),
+                                         ("btTampoes", Ico.Cadeado, UiText.Get("body.roof_hatches")), ("btParasol", Ico.Brilho, UiText.Get("body.sun_visor")) }),
+            (UiText.Get("body.wipers"), new[] { ("btLimpador1", Ico.Girar, UiText.Get("body.wiper_1")), ("btLimpador 1 rapido", Ico.Girar, UiText.Get("body.wiper_1_fast")),
+                                   ("btLimpador 2", Ico.Girar, UiText.Get("body.wiper_2")), ("btLimpador 2 rapido", Ico.Girar, UiText.Get("body.wiper_2_fast")) }),
         };
 
         const float LarguraCarroceria = 300;
@@ -53,7 +54,7 @@ namespace PBSLoaderCommonInterface
             var fechar = Kit.NovoBotao(cab, null, Ico.SetaDir, Estilo.Icone, () => AbrirCarroceria(false), 40);
             fechar.visual.som = Som.Efeito.Cancelar;
             fechar.visual.dica = Kit.Dica(fechar.go.GetComponent<RectTransform>(), "Fechar");
-            var tit = Kit.Texto(cab, "Carroceria", 20, Theme.Texto, true, TextAnchor.MiddleRight);
+            var tit = Kit.Texto(cab, UiText.Get("body.title"), 20, Theme.Texto, true, TextAnchor.MiddleRight);
             tit.horizontalOverflow = HorizontalWrapMode.Overflow;
             Kit.Tam(tit, -1, 30, 1);
             Kit.Divisoria(_carroceria);
@@ -144,7 +145,7 @@ namespace PBSLoaderCommonInterface
         // Animações do mod do ônibus (btAnim ... btAnim (9)), em grade de 5; o grupo some sem nenhuma.
         void AnimacoesCarroceria(Transform pai)
         {
-            var rotulo = RotuloGrupo(pai, "Animações");
+            var rotulo = RotuloGrupo(pai, UiText.Get("alt.animations"));
             RectTransform linha = null;
             for (int i = 0; i < Animacoes.Length; i++)
             {
@@ -190,50 +191,50 @@ namespace PBSLoaderCommonInterface
             for (int i = _dinamico.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(_dinamico.GetChild(i).gameObject);
             if (!Veiculo.Existe) return;
 
-            Grupo("Luzes");
-            Bloco("Farol baixo", Ico.Lampada, Comandos.FarolBaixo, () => Veiculo.Luzes.Farol == Farol.Baixo);
-            Bloco("Farol alto", Ico.Lampada, Comandos.FarolAlto, () => Veiculo.Luzes.Farol == Farol.Alto);
-            Bloco("Pisca-alerta", Ico.Alerta, Comandos.PiscaAlerta, () => Veiculo.Luzes.Seta == Seta.Alerta);
+            Grupo(UiText.Get("settings.lights"));
+            Bloco(UiText.Get("body.low_beam"), Ico.Lampada, Comandos.FarolBaixo, () => Veiculo.Luzes.Farol == Farol.Baixo);
+            Bloco(UiText.Get("body.high_beam"), Ico.Lampada, Comandos.FarolAlto, () => Veiculo.Luzes.Farol == Farol.Alto);
+            Bloco(UiText.Get("body.hazards"), Ico.Alerta, Comandos.PiscaAlerta, () => Veiculo.Luzes.Seta == Seta.Alerta);
             for (int n = 1; n <= 3; n++)
             {
                 if (!Comandos.TemLuzInterna(n)) continue;
                 int k = n;
-                Bloco("Salão " + k, Ico.Lampada, () => Comandos.LuzInterna(k), () => Comandos.LuzInternaAcesa(k));
+                Bloco(UiText.Format("body.saloon", k), Ico.Lampada, () => Comandos.LuzInterna(k), () => Comandos.LuzInternaAcesa(k));
             }
 
             if (Veiculo.Portas.Todas.Count > 0)
             {
-                Grupo("Portas");
+                Grupo(UiText.Get("meta.doors"));
                 bool doisLados = Veiculo.Portas.Esquerdas > 0 && Veiculo.Portas.Direitas > 0;
                 foreach (var p in Veiculo.Portas.Todas)
                 {
                     var porta = p;
-                    string nome = "Porta " + porta.Numero + (doisLados ? (porta.Lado == Lado.Direito ? " dir." : " esq.") : porta.Lado == Lado.Esquerdo ? " esq." : "");
+                    string nome = UiText.Format("body.door", porta.Numero) + (doisLados ? (porta.Lado == Lado.Direito ? UiText.Get("body.door_right") : UiText.Get("body.door_left")) : porta.Lado == Lado.Esquerdo ? UiText.Get("body.door_left") : "");
                     Bloco(nome, Ico.Abrir, () => Comandos.Porta(porta), () => porta.Aberta);
                 }
-                if (Veiculo.Portas.Todas.Count > 1) Bloco("Todas", Ico.Abrir, Comandos.TodasAsPortas, () => Veiculo.Portas.AlgumaAberta);
+                if (Veiculo.Portas.Todas.Count > 1) Bloco(UiText.Get("body.all"), Ico.Abrir, Comandos.TodasAsPortas, () => Veiculo.Portas.AlgumaAberta);
             }
 
             if (Veiculo.Suspensao.TemAr && Comandos.TemComandoSuspensao)
             {
-                Grupo("Suspensão");
-                Bloco("Ajoelhar", Ico.Abaixo, Comandos.Ajoelhar, () => Veiculo.Suspensao.Nivel == "ajoelhado");
-                Bloco("Elevar", null, Comandos.Elevar, () => Veiculo.Suspensao.Nivel == "elevado");
+                Grupo(UiText.Get("body.suspension"));
+                Bloco(UiText.Get("body.kneel"), Ico.Abaixo, Comandos.Ajoelhar, () => Veiculo.Suspensao.Nivel == "ajoelhado");
+                Bloco(UiText.Get("body.raise"), null, Comandos.Elevar, () => Veiculo.Suspensao.Nivel == "elevado");
             }
 
             if (Veiculo.Cabine.TemArCondicionado)
             {
-                Grupo("Ar-condicionado");
-                Bloco("Ligado", Ico.Nuvem, Comandos.ArCondicionado, () => Veiculo.Cabine.ArCondicionadoLigado);
-                Bloco("Ventilador", Ico.Girar, Comandos.ArCondicionadoVentilador, null, () => "Ventilador " + Veiculo.Cabine.ArCondicionadoVentilador);
+                Grupo(UiText.Get("body.air_conditioning"));
+                Bloco(UiText.Get("common.on"), Ico.Nuvem, Comandos.ArCondicionado, () => Veiculo.Cabine.ArCondicionadoLigado);
+                Bloco(UiText.Get("body.fan"), Ico.Girar, Comandos.ArCondicionadoVentilador, null, () => UiText.Format("body.fan_level", Veiculo.Cabine.ArCondicionadoVentilador));
                 Passo(() => Veiculo.Cabine.TemperaturaAlvo + " °C", () => Comandos.ArCondicionadoTemperatura(-1), () => Comandos.ArCondicionadoTemperatura(1));
             }
 
             if (Veiculo.Cambio.RetarderNiveis > 0)
             {
-                Grupo("Retarder");
-                Passo(() => $"Nível {Veiculo.Cambio.RetarderNivel} de {Veiculo.Cambio.RetarderNiveis}", Comandos.RetarderMenos, Comandos.RetarderMais);
-                Bloco("Automático", Ico.Girar, Comandos.RetarderAuto, () => Comandos.RetarderAutomatico);
+                Grupo(UiText.Get("body.retarder"));
+                Passo(() => UiText.Format("body.retarder_level", Veiculo.Cambio.RetarderNivel, Veiculo.Cambio.RetarderNiveis), Comandos.RetarderMenos, Comandos.RetarderMais);
+                Bloco(UiText.Get("select.automatic"), Ico.Girar, Comandos.RetarderAuto, () => Comandos.RetarderAutomatico);
             }
         }
 
@@ -295,7 +296,7 @@ namespace PBSLoaderCommonInterface
             Kit.Ancorar(_chevronCarroceria, new Vector2(1, 0.5f), new Vector2(-Margem, 0), new Vector2(44, 44));
             b.go.GetComponent<LayoutElement>().ignoreLayout = true;
             string tecla = TeclaCarroceria != null && !TeclaCarroceria.Combinacao.Vazia ? " (" + TeclaCarroceria.Combinacao.Legivel() + ")" : "";
-            b.visual.dica = Kit.Dica(_chevronCarroceria, "Controles da carroceria" + tecla);
+            b.visual.dica = Kit.Dica(_chevronCarroceria, UiText.Get("body.controls_hint") + tecla);
             var grupo = b.go.AddComponent<CanvasGroup>();
             Kit.AoQuadro(b.go, () => grupo.alpha = Mathf.Lerp(0.45f, 1f, b.visual.h));
         }

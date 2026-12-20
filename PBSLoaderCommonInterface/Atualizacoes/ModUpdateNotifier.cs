@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using MelonLoader;
 using PBSLoaderCommonUtils;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface.Atualizacoes
 {
@@ -31,8 +32,8 @@ namespace PBSLoaderCommonInterface.Atualizacoes
 
         internal static void CreatePreferences(MelonPreferences_Category cat)
         {
-            _enabled = cat.CreateEntry("AvisarAtualizacoes", true, "Avisar atualizações dos mods",
-                "Ao abrir o jogo, confere no GitHub se há versão nova dos mods do PBSLoader e avisa no menu principal.");
+            _enabled = cat.CreateEntry("AvisarAtualizacoes", true, UiText.Get("prefs.update_notices"),
+                UiText.Get("prefs.update_notices_hint"));
         }
 
         /// <summary>Dispara a consulta em segundo plano; chamar depois que todos os mods carregaram.</summary>
@@ -109,12 +110,12 @@ namespace PBSLoaderCommonInterface.Atualizacoes
 
             string url = updates.Select(u => u.ReleaseUrl).Distinct().Count() == 1 ? updates[0].ReleaseUrl : "https://github.com/Sebola3461/pbsu-loader/releases";
             Telas.Aviso(
-                updates.Count == 1 ? "Atualização disponível" : "Atualizações disponíveis",
-                ModUpdateCheck.Describe(updates) + "\n\nPara atualizar, feche o jogo e abra o PbsuLoader.",
-                "Ver no GitHub",
+                updates.Count == 1 ? UiText.Get("updates.one") : UiText.Get("updates.many"),
+                ModUpdateCheck.Describe(updates) + "\n\n" + UiText.Get("updates.how_to"),
+                UiText.Get("updates.view"),
                 () => Application.OpenURL(url),
-                "Agora não",
-                "Não avisar destas versões",
+                UiText.Get("common.not_now"),
+                UiText.Get("updates.dismiss"),
                 () =>
                 {
                     saved.Gravar(DismissedKey, signature);

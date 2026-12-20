@@ -11,6 +11,7 @@ using MelonLoader.Utils;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface.Garagem
 {
@@ -27,7 +28,7 @@ namespace PBSLoaderCommonInterface.Garagem
     {
         internal static MelonPreferences_Entry<bool> Pref;
         internal static void CriarPreferencias(MelonPreferences_Category cat) =>
-            Pref = cat.CreateEntry("Previa3D", true, "Prévia 3D girando nas telas de veículo e pintura");
+            Pref = cat.CreateEntry("Previa3D", true, UiText.Get("prefs.preview_3d"));
 
         const int Camada = 31;
         // Orçamento de montagem por frame; maior com a tela escura do cinema (ninguém vê o frame).

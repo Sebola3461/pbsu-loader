@@ -5,6 +5,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using MelonLoader;
 using MelonLoader.Utils;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -44,10 +45,10 @@ namespace PBSLoaderCommonInterface
 
         internal static void CriarPreferencias(MelonPreferences_Category cat)
         {
-            PrefEfeitos = cat.CreateEntry("SonsEfeitos", true, "Efeitos sonoros da interface (hover, clique, voltar)");
-            PrefVolumeEfeitos = cat.CreateEntry("SonsVolumeEfeitos", 0.7f, "Volume dos efeitos da interface (0 a 1)");
-            PrefMusica = cat.CreateEntry("SonsMusica", true, "Música nos menus e no carregamento");
-            PrefVolumeMusica = cat.CreateEntry("SonsVolumeMusica", 0.45f, "Volume da música dos menus (0 a 1)");
+            PrefEfeitos = cat.CreateEntry("SonsEfeitos", true, UiText.Get("prefs.ui_sounds"));
+            PrefVolumeEfeitos = cat.CreateEntry("SonsVolumeEfeitos", 0.7f, UiText.Get("prefs.ui_sounds_volume"));
+            PrefMusica = cat.CreateEntry("SonsMusica", true, UiText.Get("prefs.menu_music"));
+            PrefVolumeMusica = cat.CreateEntry("SonsVolumeMusica", 0.45f, UiText.Get("prefs.menu_music_volume"));
         }
 
         // Os sons padrão vêm dentro da DLL e vão para a pasta só quando faltam: quem trocou um som pelo seu não perde a troca.

@@ -3,6 +3,7 @@ using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using MelonLoader;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -96,8 +97,8 @@ namespace PBSLoaderCommonInterface
         internal static void CriarPreferencias(MelonPreferences_Category cat)
         {
             PrefFonteDisplay = cat.CreateEntry("FonteDisplay", "Bahnschrift SemiBold Condensed;Bahnschrift Condensed;Bahnschrift;Segoe UI",
-                "Títulos, botões, rótulos e números (fontes instaladas para todos os usuários)");
-            PrefFonteCorpo = cat.CreateEntry("FonteCorpo", "Bahnschrift;Segoe UI", "Parágrafos e textos longos");
+                UiText.Get("prefs.display_font"));
+            PrefFonteCorpo = cat.CreateEntry("FonteCorpo", "Bahnschrift;Segoe UI", UiText.Get("prefs.body_font"));
         }
 
         internal static void Carregar()

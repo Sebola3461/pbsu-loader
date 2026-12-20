@@ -1,6 +1,7 @@
 using PBSLoaderCommonUtils.Conteudo;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -25,11 +26,10 @@ namespace PBSLoaderCommonInterface
             _canvas.SetActive(true);
 
             var card = Kit.Modal(_canvas.transform, 640, out _modal);
-            Kit.Trilha(card, p.Origem == OrigemDoPacote.Onibus ? "Scripts deste ônibus" : "Scripts deste mapa", 12);
-            var t = Kit.Texto(card, $"RODAR \"{p.Nome.ToUpperInvariant()}\"?", 24, Theme.Texto, true);
+            Kit.Trilha(card, p.Origem == OrigemDoPacote.Onibus ? UiText.Get("perm.bus_scripts") : UiText.Get("perm.map_scripts"), 12);
+            var t = Kit.Texto(card, UiText.Format("perm.run", p.Nome.ToUpperInvariant()), 24, Theme.Texto, true);
             t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
-            Kit.Paragrafo(card, $"Este {(p.Origem == OrigemDoPacote.Onibus ? "ônibus" : "mapa")} traz código próprio, de {p.Autor} (versão {p.Versao}). "
-                + "Ele roda com as mesmas permissões dos seus mods: só permita se você confia em quem fez.");
+            Kit.Paragrafo(card, UiText.Format(p.Origem == OrigemDoPacote.Onibus ? "perm.body_bus" : "perm.body_map", p.Autor, p.Versao));
             var sha = Kit.Texto(card, "SHA-256 " + p.Sha256, 11, Theme.TextoMudo);
             sha.horizontalOverflow = HorizontalWrapMode.Wrap; sha.verticalOverflow = VerticalWrapMode.Overflow;
             var pasta = Kit.Texto(card, p.Pasta, 11, Theme.TextoMudo);
@@ -38,9 +38,9 @@ namespace PBSLoaderCommonInterface
             var botoes = Kit.Novo("Botoes", card);
             Kit.Linha(botoes, 10, 0, TextAnchor.MiddleRight);
             Kit.Tam(botoes, -1, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, "Nunca", Ico.Cadeado, Estilo.Fantasma, () => Confirmacao.Responder(Decisao.SempreRecusar), 44).btn, 150, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, "Agora não", Ico.Fechar, Estilo.Secundario, () => Confirmacao.Responder(Decisao.Recusar), 44).btn, 160, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, "Permitir", Ico.Marca, Estilo.Primario, () => Confirmacao.Responder(Decisao.Permitir), 44).btn, 170, 44);
+            Kit.Tam(Kit.NovoBotao(botoes, UiText.Get("native.nunca"), Ico.Cadeado, Estilo.Fantasma, () => Confirmacao.Responder(Decisao.SempreRecusar), 44).btn, 150, 44);
+            Kit.Tam(Kit.NovoBotao(botoes, UiText.Get("common.not_now"), Ico.Fechar, Estilo.Secundario, () => Confirmacao.Responder(Decisao.Recusar), 44).btn, 160, 44);
+            Kit.Tam(Kit.NovoBotao(botoes, UiText.Get("mods.allow"), Ico.Marca, Estilo.Primario, () => Confirmacao.Responder(Decisao.Permitir), 44).btn, 170, 44);
             Anim.Aparecer(_modal, card);
         }
 

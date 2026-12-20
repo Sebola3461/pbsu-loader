@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using MelonLoader;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -18,8 +19,8 @@ namespace PBSLoaderCommonInterface
 
         internal static void CriarPreferencias(MelonPreferences_Category cat)
         {
-            _pref = cat.CreateEntry("RegistrarDesempenho", false, "Registrar quadros lentos no log",
-                "Diagnóstico: grava no Latest.log cada quadro lento com o tempo gasto pela interface. Deixe desligado no dia a dia.");
+            _pref = cat.CreateEntry("RegistrarDesempenho", false, UiText.Get("prefs.log_slow_frames"),
+                UiText.Get("prefs.log_slow_frames_hint"));
             _pelaLinhaDeComando = Array.Exists(Environment.GetCommandLineArgs(), a =>
                 a == "--pbsloadercommoninterface-desempenho" || a.StartsWith("--pbsloadercommoninterface-tour", StringComparison.Ordinal));
         }

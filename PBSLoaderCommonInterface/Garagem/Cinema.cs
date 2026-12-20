@@ -5,6 +5,7 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using MelonLoader;
 using UnityEngine;
 using UnityEngine.Rendering;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface.Garagem
 {
@@ -16,7 +17,7 @@ namespace PBSLoaderCommonInterface.Garagem
     {
         internal static MelonPreferences_Entry<bool> PrefCinema;
         internal static void CriarPreferenciasCinema(MelonPreferences_Category cat) =>
-            PrefCinema = cat.CreateEntry("CinemaMenu", true, "Fundo do menu com cinematográficas dos ônibus em 3D");
+            PrefCinema = cat.CreateEntry("CinemaMenu", true, UiText.Get("prefs.menu_cinema"));
 
         const int CamadaPiso = 30; // o piso numa camada própria: a luz de teto só ilumina o chão
 

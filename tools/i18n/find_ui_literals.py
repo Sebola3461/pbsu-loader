@@ -22,7 +22,7 @@ DISPLAY_CONTEXT = re.compile(
 
 
 def is_ui_text(text, line):
-    if len(text) < 2 or "/" in text or "\\\\" in text:
+    if len(text) < 2 or ("/" in text and " " not in text) or "\\\\" in text:
         return False
     if not re.search(r"[A-Za-zÀ-ú]", text):
         return False

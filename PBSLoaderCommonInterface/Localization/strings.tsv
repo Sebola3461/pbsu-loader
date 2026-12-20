@@ -632,3 +632,124 @@ meta.minibus	Micro-ônibus		Minibus	Microbús
 meta.mass	Massa: {0} t		Mass: {0} t	Masa: {0} t
 meta.n_doors	{0} portas		{0} doors	{0} puertas
 meta.n_controls	{0} comandos no painel		{0} dashboard controls	{0} mandos en el panel
+# Interface: menu lateral, carroceria, HUD, permissões, atualizações e preferências
+prefs.update_notices	Avisar atualizações dos mods		Notify mod updates	Avisar de actualizaciones de los mods
+prefs.update_notices_hint	Ao abrir o jogo, confere no GitHub se há versão nova dos mods do PBSLoader e avisa no menu principal.		When the game opens, checks GitHub for new versions of the PBSLoader mods and shows a notice in the main menu.	Al abrir el juego, comprueba en GitHub si hay versiones nuevas de los mods de PBSLoader y avisa en el menú principal.
+updates.one	Atualização disponível		Update available	Actualización disponible
+updates.many	Atualizações disponíveis		Updates available	Actualizaciones disponibles
+updates.view	Ver no GitHub		View on GitHub	Ver en GitHub
+updates.dismiss	Não avisar destas versões		Don't notify about these versions	No avisar de estas versiones
+prefs.log_slow_frames	Registrar quadros lentos no log		Log slow frames	Registrar fotogramas lentos en el log
+prefs.log_slow_frames_hint	Diagnóstico: grava no Latest.log cada quadro lento com o tempo gasto pela interface. Deixe desligado no dia a dia.		Diagnostics: writes each slow frame to Latest.log with the time spent by the interface. Leave it off day to day.	Diagnóstico: guarda en Latest.log cada fotograma lento con el tiempo que gastó la interfaz. Déjalo desactivado en el día a día.
+prefs.menu_cinema	Fundo do menu com cinematográficas dos ônibus em 3D		Menu background with 3D bus cinematics	Fondo del menú con cinemáticas de autobuses en 3D
+prefs.preview_3d	Prévia 3D girando nas telas de veículo e pintura		Rotating 3D preview on the vehicle and paint screens	Vista previa 3D giratoria en las pantallas de vehículo y pintura
+prefs.mod_cards	Cartões dos mods na tela		Mod cards on screen	Tarjetas de los mods en pantalla
+prefs.mod_cards_hint	Valores que os mods mostram durante a direção, no canto superior direito		Values the mods show while driving, in the top right corner	Valores que muestran los mods durante la conducción, en la esquina superior derecha
+prefs.vehicle_alerts	Avisos do veículo na tela		Vehicle alerts on screen	Avisos del vehículo en pantalla
+prefs.vehicle_alerts_hint	Avisos e falhas do veículo (ar, portas e o que outros mods informarem) no canto inferior direito		Vehicle alerts and failures (air, doors and whatever other mods report) in the bottom right corner	Avisos y fallos del vehículo (aire, puertas y lo que informen otros mods) en la esquina inferior derecha
+prefs.alerts_height	Altura dos avisos		Alerts height	Altura de los avisos
+prefs.alerts_height_hint	Distância do painel de condução e dos avisos até a borda de baixo da tela (em 1080p), para não cobrir o painel do jogo		Distance from the driving panel and alerts to the bottom edge of the screen (at 1080p), so they do not cover the game's dashboard	Distancia del panel de conducción y de los avisos al borde inferior de la pantalla (en 1080p), para no tapar el panel del juego
+prefs.driving_panel	Painel de condução na tela		Driving panel on screen	Panel de conducción en pantalla
+prefs.driving_panel_hint	Velocidade, rotação, marcha e luzes do painel (setas, farol, freio de mão, porta, parada solicitada, ar) no canto inferior direito		Speed, RPM, gear and dashboard lights (indicators, headlights, handbrake, door, stop requested, air) in the bottom right corner	Velocidad, revoluciones, marcha y luces del panel (intermitentes, faros, freno de mano, puerta, parada solicitada, aire) en la esquina inferior derecha
+prefs.styled_radar	Radar / GPS estilizado		Styled radar / GPS	Radar / GPS estilizado
+prefs.styled_radar_hint	Enquadra o minimapa do jogo no canto inferior esquerdo, alinhado com as sidebars		Frames the game's minimap in the bottom left corner, aligned with the sidebars	Enmarca el minimapa del juego en la esquina inferior izquierda, alineado con las barras laterales
+prefs.styled_mirrors	Espelhos virtuais estilizados		Styled virtual mirrors	Espejos virtuales estilizados
+prefs.styled_mirrors_hint	Enquadra os retrovisores virtuais com bordas e rótulos discretos		Frames the virtual mirrors with subtle borders and labels	Enmarca los retrovisores virtuales con bordes y etiquetas discretos
+hud.left_mirror	ESPELHO ESQUERDO		LEFT MIRROR	ESPEJO IZQUIERDO
+hud.right_mirror	ESPELHO DIREITO		RIGHT MIRROR	ESPEJO DERECHO
+panels.ambient_lighting	Cor do ambiente e iluminação		Ambient color and lighting	Color del entorno e iluminación
+prefs.new_ui	Usa a UI nova nas telas redesenhadas		Uses the new UI on the redesigned screens	Usa la nueva interfaz en las pantallas rediseñadas
+prefs.run_unfocused	Continuar rodando fora de foco		Keep running when unfocused	Seguir funcionando sin foco
+prefs.run_unfocused_hint	O jogo não pausa ao trocar de janela (Alt+Tab). O teclado e o volante só respondem com o jogo em foco.		The game does not pause when you switch windows (Alt+Tab). The keyboard and wheel only respond with the game in focus.	El juego no se pausa al cambiar de ventana (Alt+Tab). El teclado y el volante solo responden con el juego en primer plano.
+shortcuts.toggle_ui	Interface nova ou original		New or original interface	Interfaz nueva u original
+shortcuts.dump_ui	Gravar a hierarquia da interface		Save the interface hierarchy	Guardar la jerarquía de la interfaz
+shortcuts.dump_ui_hint	Depuração: grava a UI em UserData e audita o layout		Debug: saves the UI to UserData and audits the layout	Depuración: guarda la interfaz en UserData y audita el diseño
+shortcuts.side_menu	Menu lateral da viagem		Trip side menu	Menú lateral del viaje
+shortcuts.side_menu_hint	Abre e fecha o menu lateral durante a partida		Opens and closes the side menu during the session	Abre y cierra el menú lateral durante la partida
+shortcuts.body_panel	Painel da carroceria		Body panel	Panel de la carrocería
+shortcuts.body_panel_hint	Abre e fecha o painel da direita com luzes, portas, ar-condicionado e outros controles do ônibus		Opens and closes the right panel with lights, doors, air conditioning and other bus controls	Abre y cierra el panel derecho con luces, puertas, aire acondicionado y otros controles del autobús
+shortcuts.driving_panel	Mostrar ou esconder o painel de condução		Show or hide the driving panel	Mostrar u ocultar el panel de conducción
+shortcuts.driving_panel_hint	Velocidade, rotação e luzes no canto inferior direito		Speed, RPM and lights in the bottom right corner	Velocidad, revoluciones y luces en la esquina inferior derecha
+core.free_camera	Câmera livre 360°		360° free camera	Cámara libre 360°
+core.walk	Andar a pé		Walk on foot	Caminar a pie
+core.walk_toggle	Descer ou subir no ônibus		Get off or on the bus	Bajar o subir al autobús
+core.walk_toggle_hint	Desce com o ônibus parado; sobe perto de uma porta ou no posto do motorista		Gets off with the bus stopped; gets on near a door or at the driver's seat	Baja con el autobús parado; sube cerca de una puerta o en el puesto del conductor
+perm.bus_scripts	Scripts deste ônibus		Scripts of this bus	Scripts de este autobús
+perm.map_scripts	Scripts deste mapa		Scripts of this map	Scripts de este mapa
+prefs.ui_sounds	Efeitos sonoros da interface (hover, clique, voltar)		Interface sound effects (hover, click, back)	Efectos de sonido de la interfaz (pasar, clic, volver)
+prefs.ui_sounds_volume	Volume dos efeitos da interface (0 a 1)		Interface effects volume (0 to 1)	Volumen de los efectos de la interfaz (0 a 1)
+prefs.menu_music	Música nos menus e no carregamento		Music in menus and loading	Música en los menús y en la carga
+prefs.menu_music_volume	Volume da música dos menus (0 a 1)		Menu music volume (0 to 1)	Volumen de la música de los menús (0 a 1)
+alt.trip	Viagem		Trip	Viaje
+alt.destination_sign	Destino e letreiro		Destination and sign	Destino y letrero
+alt.trip_report	Relatório da viagem		Trip report	Informe del viaje
+alt.cab	Cabine		Cab	Cabina
+alt.screen	Tela		Screen	Pantalla
+alt.resolution	Resolução		Resolution	Resolución
+alt.toggle_fullscreen	Alternar tela cheia		Toggle fullscreen	Alternar pantalla completa
+alt.system	Sistema		System	Sistema
+alt.reload_radio	Recarregar músicas da rádio		Reload radio songs	Recargar canciones de la radio
+alt.mod_tools	Ferramentas de mod		Mod tools	Herramientas de mod
+alt.telemetry	Telemetria		Telemetry	Telemetría
+alt.inspector	Inspetor técnico		Technical inspector	Inspector técnico
+alt.aero_surfaces	Superfícies aerodinâmicas		Aerodynamic surfaces	Superficies aerodinámicas
+alt.poly_counter	Contador de polígonos		Polygon counter	Contador de polígonos
+alt.control_mode	Modo de controle		Control mode	Modo de control
+alt.wheel_logitech	Volante Logitech (antigo)		Logitech wheel (legacy)	Volante Logitech (antiguo)
+alt.wheel_thrustmaster	Volante Thrustmaster (antigo)		Thrustmaster wheel (legacy)	Volante Thrustmaster (antiguo)
+alt.sensitivity	Sensibilidade e opções		Sensitivity and options	Sensibilidad y opciones
+alt.remap	Remapear controles		Remap controls	Reasignar controles
+alt.photos	Fotos		Photos	Fotos
+alt.take_photo	Tirar foto		Take photo	Hacer foto
+alt.photo_360	Foto 360°		360° photo	Foto 360°
+alt.trip_menu	Menu da viagem		Trip menu	Menú del viaje
+alt.others	Outros		Others	Otros
+alt.vehicle_functions	Funções do veículo		Vehicle functions	Funciones del vehículo
+alt.animations	Animações		Animations	Animaciones
+alt.environment_interface	Ambiente e interface		Environment and interface	Entorno e interfaz
+alt.weather_sky	Clima e céu		Weather and sky	Clima y cielo
+alt.quick_fog	Neblina rápida		Quick fog	Niebla rápida
+alt.panels_screen	Painéis e tela		Panels and screen	Paneles y pantalla
+alt.driving_hud	Painel de condução (HUD)		Driving panel (HUD)	Panel de conducción (HUD)
+alt.console	Console		Console	Consola
+alt.weather	Clima		Weather	Clima
+alt.menu_f4	Menu F4		F4 menu	Menú F4
+alt.radar	Radar		Radar	Radar
+alt.hud_panel	Painel HUD		HUD panel	Panel HUD
+body.driving	Condução		Driving	Conducción
+body.diff_lock	Trava do diferencial		Differential lock	Bloqueo del diferencial
+body.windows_cab	Janelas e cabine		Windows and cab	Ventanas y cabina
+body.passenger_windows	Janelas dos passageiros		Passenger windows	Ventanas de los pasajeros
+body.driver_window	Janela do motorista		Driver window	Ventana del conductor
+body.roof_hatches	Tampões do teto		Roof hatches	Escotillas del techo
+body.sun_visor	Para-sol		Sun visor	Parasol
+body.wipers	Limpadores		Wipers	Limpiaparabrisas
+body.wiper_1	Limpador 1		Wiper 1	Limpiaparabrisas 1
+body.wiper_1_fast	Limpador 1 rápido		Wiper 1 fast	Limpiaparabrisas 1 rápido
+body.wiper_2	Limpador 2		Wiper 2	Limpiaparabrisas 2
+body.wiper_2_fast	Limpador 2 rápido		Wiper 2 fast	Limpiaparabrisas 2 rápido
+body.low_beam	Farol baixo		Low beam	Luz de cruce
+body.high_beam	Farol alto		High beam	Luz larga
+body.hazards	Pisca-alerta		Hazard lights	Luces de emergencia
+body.all	Todas		All	Todas
+body.suspension	Suspensão		Suspension	Suspensión
+body.kneel	Ajoelhar		Kneel	Arrodillar
+body.raise	Elevar		Raise	Elevar
+body.air_conditioning	Ar-condicionado		Air conditioning	Aire acondicionado
+body.fan	Ventilador		Fan	Ventilador
+body.retarder	Retarder		Retarder	Retarder
+body.controls_hint	Controles da carroceria		Body controls	Controles de la carrocería
+prefs.display_font	Títulos, botões, rótulos e números (fontes instaladas para todos os usuários)		Titles, buttons, labels and numbers (fonts installed for all users)	Títulos, botones, etiquetas y números (fuentes instaladas para todos los usuarios)
+prefs.body_font	Parágrafos e textos longos		Paragraphs and long texts	Párrafos y textos largos
+alt.trip_menu_hint	Menu da viagem ({0})		Trip menu ({0})	Menú del viaje ({0})
+body.title	Carroceria		Body	Carrocería
+body.saloon	Salão {0}		Saloon {0}	Salón {0}
+body.door	Porta {0}		Door {0}	Puerta {0}
+body.door_right	 dir.		 right	 der.
+body.door_left	 esq.		 left	 izq.
+body.fan_level	Ventilador {0}		Fan {0}	Ventilador {0}
+body.retarder_level	Nível {0} de {1}		Level {0} of {1}	Nivel {0} de {1}
+perm.run	RODAR "{0}"?		RUN "{0}"?	¿EJECUTAR "{0}"?
+perm.body_bus	Este ônibus traz código próprio, de {0} (versão {1}). Ele roda com as mesmas permissões dos seus mods: só permita se você confia em quem fez.		This bus carries its own code, by {0} (version {1}). It runs with the same permissions as your mods: only allow it if you trust whoever made it.	Este autobús trae código propio, de {0} (versión {1}). Se ejecuta con los mismos permisos que tus mods: permítelo solo si confías en quien lo hizo.
+perm.body_map	Este mapa traz código próprio, de {0} (versão {1}). Ele roda com as mesmas permissões dos seus mods: só permita se você confia em quem fez.		This map carries its own code, by {0} (version {1}). It runs with the same permissions as your mods: only allow it if you trust whoever made it.	Este mapa trae código propio, de {0} (versión {1}). Se ejecuta con los mismos permisos que tus mods: permítelo solo si confías en quien lo hizo.
+updates.how_to	Para atualizar, feche o jogo e abra o PbsuLoader.		To update, close the game and open PbsuLoader.	Para actualizar, cierra el juego y abre PbsuLoader.

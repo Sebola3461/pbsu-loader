@@ -2,6 +2,7 @@ using MelonLoader;
 using PBSLoaderCommonUtils;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -17,8 +18,8 @@ namespace PBSLoaderCommonInterface
 
         internal static void CriarPreferencias(MelonPreferences_Category cat)
         {
-            Pref = cat.CreateEntry("PainelNaTela", true, "Painel de condução na tela",
-                "Velocidade, rotação, marcha e luzes do painel (setas, farol, freio de mão, porta, parada solicitada, ar) no canto inferior direito");
+            Pref = cat.CreateEntry("PainelNaTela", true, UiText.Get("prefs.driving_panel"),
+                UiText.Get("prefs.driving_panel_hint"));
         }
 
         internal static void Alternar()

@@ -3,6 +3,7 @@ using MelonLoader;
 using PBSLoaderCommonUtils;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -19,10 +20,10 @@ namespace PBSLoaderCommonInterface
 
         internal static void CriarPreferencias(MelonPreferences_Category cat)
         {
-            Pref = cat.CreateEntry("AvisosNaTela", true, "Avisos do veículo na tela",
-                "Avisos e falhas do veículo (ar, portas e o que outros mods informarem) no canto inferior direito");
-            Margem = cat.CreateEntry("AvisosMargemInferior", 24f, "Altura dos avisos",
-                "Distância do painel de condução e dos avisos até a borda de baixo da tela (em 1080p), para não cobrir o painel do jogo");
+            Pref = cat.CreateEntry("AvisosNaTela", true, UiText.Get("prefs.vehicle_alerts"),
+                UiText.Get("prefs.vehicle_alerts_hint"));
+            Margem = cat.CreateEntry("AvisosMargemInferior", 24f, UiText.Get("prefs.alerts_height"),
+                UiText.Get("prefs.alerts_height_hint"));
         }
 
         // Card: barra colorida à esquerda, ícone, título (quebra linha) e detalhe. A altura vem do texto, para

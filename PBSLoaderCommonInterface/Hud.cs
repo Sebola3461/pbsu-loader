@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -38,8 +39,8 @@ namespace PBSLoaderCommonInterface
 
         internal static void CriarPreferencias(MelonPreferences_Category cat)
         {
-            Pref = cat.CreateEntry("WidgetsNaTela", true, "Cartões dos mods na tela",
-                "Valores que os mods mostram durante a direção, no canto superior direito");
+            Pref = cat.CreateEntry("WidgetsNaTela", true, UiText.Get("prefs.mod_cards"),
+                UiText.Get("prefs.mod_cards_hint"));
         }
 
         static readonly List<Widget> _todos = new();

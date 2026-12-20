@@ -2,6 +2,7 @@ using MelonLoader;
 using PBSLoaderCommonUtils;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -15,10 +16,10 @@ namespace PBSLoaderCommonInterface
 
         internal static void CriarPreferencias(MelonPreferences_Category cat)
         {
-            PrefRadar = cat.CreateEntry("RadarEstilizado", true, "Radar / GPS estilizado",
-                "Enquadra o minimapa do jogo no canto inferior esquerdo, alinhado com as sidebars");
-            PrefEspelhos = cat.CreateEntry("EspelhosEstilizados", true, "Espelhos virtuais estilizados",
-                "Enquadra os retrovisores virtuais com bordas e rótulos discretos");
+            PrefRadar = cat.CreateEntry("RadarEstilizado", true, UiText.Get("prefs.styled_radar"),
+                UiText.Get("prefs.styled_radar_hint"));
+            PrefEspelhos = cat.CreateEntry("EspelhosEstilizados", true, UiText.Get("prefs.styled_mirrors"),
+                UiText.Get("prefs.styled_mirrors_hint"));
         }
 
         const float RadarLado = 236f, RadarTopo = 26f, EspelhoLarg = 216f, EspelhoAlt = 312f;
@@ -121,7 +122,7 @@ namespace PBSLoaderCommonInterface
             var hl = Kit.Linha(cab, 4, 0, esquerdo ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
             Kit.Pad(hl, 8, 8, 0, 0);
             Kit.Tam(cab, -1, 20);
-            var lbl = Kit.Texto(cab, esquerdo ? "ESPELHO ESQUERDO" : "ESPELHO DIREITO", 10, Theme.TextoDim, true,
+            var lbl = Kit.Texto(cab, esquerdo ? UiText.Get("hud.left_mirror") : UiText.Get("hud.right_mirror"), 10, Theme.TextoDim, true,
                 esquerdo ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
             lbl.horizontalOverflow = HorizontalWrapMode.Overflow;
             Kit.Tam(lbl, -1, 16, 1);

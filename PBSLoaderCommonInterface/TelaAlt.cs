@@ -8,6 +8,7 @@ using MelonLoader.NativeUtils;
 using PBSLoaderCommonUtils;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -31,33 +32,33 @@ namespace PBSLoaderCommonInterface
         const float Largura = 340, Margem = 24;
 
         internal static Atalho TeclaMenu;
-        static string NomeTecla => TeclaMenu != null ? TeclaMenu.Combinacao.Legivel() : "` (crase)";
+        static string NomeTecla => TeclaMenu != null ? TeclaMenu.Combinacao.Legivel() : UiText.Get("mods.key_backquote");
 
         // Itens com rótulo próprio, agrupados (filho do CanvasPC ou do submenu, rótulo).
-        static readonly (string grupo, (string filho, string rotulo)[] itens)[] MenuVeiculo =
+        static (string grupo, (string filho, string rotulo)[] itens)[] MenuVeiculo => new[]
         {
-            ("Viagem", new[] { ("btDestino", "Destino e letreiro"), ("btSalvarJogo", "Salvar viagem"),
-                               ("btCarregarJogo", "Carregar viagem"), ("btRelatorio", "Relatório da viagem") }),
-            ("Cabine", new[] { ("btPosBancoMotorista", "Ajuste do banco") }),
-            ("Tela", new[] { ("btResolucao", "Resolução"), ("btResolucao FULLSCREEN", "Alternar tela cheia") }),
-            ("Sistema", new[] { ("btOpcoes Diversas", "Configurações"), ("btAtualizaRadio1", "Recarregar músicas da rádio") }),
-            ("Ferramentas de mod", new[] { ("btTelemetry", "Telemetria"), ("btInspector", "Inspetor técnico"),
-                                           ("btAeroSurface", "Superfícies aerodinâmicas"), ("btTrisCounter", "Contador de polígonos") }),
+            (UiText.Get("alt.trip"), new[] { ("btDestino", UiText.Get("alt.destination_sign")), ("btSalvarJogo", UiText.Get("panels.save_trip")),
+                               ("btCarregarJogo", UiText.Get("panels.load_trip")), ("btRelatorio", UiText.Get("alt.trip_report")) }),
+            (UiText.Get("alt.cab"), new[] { ("btPosBancoMotorista", UiText.Get("panels.seat_adjust")) }),
+            (UiText.Get("alt.screen"), new[] { ("btResolucao", UiText.Get("alt.resolution")), ("btResolucao FULLSCREEN", UiText.Get("alt.toggle_fullscreen")) }),
+            (UiText.Get("alt.system"), new[] { ("btOpcoes Diversas", UiText.Get("menu.settings")), ("btAtualizaRadio1", UiText.Get("alt.reload_radio")) }),
+            (UiText.Get("alt.mod_tools"), new[] { ("btTelemetry", UiText.Get("alt.telemetry")), ("btInspector", UiText.Get("alt.inspector")),
+                                           ("btAeroSurface", UiText.Get("alt.aero_surfaces")), ("btTrisCounter", UiText.Get("alt.poly_counter")) }),
         };
 
-        static readonly (string grupo, (string filho, string rotulo)[] itens)[] MenuControles =
+        static (string grupo, (string filho, string rotulo)[] itens)[] MenuControles => new[]
         {
-            ("Modo de controle", new[] { ("btTeclado", "Teclado"), ("btMouse", "Mouse"), ("btTecladoNumerico", "Teclado numérico"),
-                                         ("btTecladoMouse", "Mouse e teclado"), ("btVolanteGenerico", "Volante ou joystick"),
-                                         ("btVolanteG27", "Volante Logitech (antigo)"), ("btVolanteThrustmaster", "Volante Thrustmaster (antigo)") }),
-            ("Ajustes", new[] { ("btSensibilidade", "Sensibilidade e opções"), ("btRemap", "Remapear controles") }),
+            (UiText.Get("alt.control_mode"), new[] { ("btTeclado", UiText.Get("panels.keyboard")), ("btMouse", UiText.Get("panels.mouse")), ("btTecladoNumerico", UiText.Get("panels.numpad")),
+                                         ("btTecladoMouse", UiText.Get("panels.mouse_keyboard")), ("btVolanteGenerico", UiText.Get("panels.wheel_joystick")),
+                                         ("btVolanteG27", UiText.Get("alt.wheel_logitech")), ("btVolanteThrustmaster", UiText.Get("alt.wheel_thrustmaster")) }),
+            (UiText.Get("menu.settings_section"), new[] { ("btSensibilidade", UiText.Get("alt.sensitivity")), ("btRemap", UiText.Get("alt.remap")) }),
         };
 
         // Funções do veículo (caminho no CanvasPC, ícone, rótulo), em grupos. As de carroceria (janelas, limpadores)
         // ficam no painel da direita (TelaAltCarroceria.cs).
-        static readonly (string grupo, (string caminho, string icone, string rotulo)[] itens)[] Funcoes =
+        static (string grupo, (string caminho, string icone, string rotulo)[] itens)[] Funcoes => new[]
         {
-            ("Fotos", new[] { ("bt screenshot", Ico.Camera, "Tirar foto"), ("bt screenshot 360", Ico.Foto360, "Foto 360°") }),
+            (UiText.Get("alt.photos"), new[] { ("bt screenshot", Ico.Camera, UiText.Get("alt.take_photo")), ("bt screenshot 360", Ico.Foto360, UiText.Get("alt.photo_360")) }),
         };
 
         static readonly string[] Animacoes =
@@ -77,7 +78,7 @@ namespace PBSLoaderCommonInterface
 
         // Estado entre partidas (enquanto o jogo estiver aberto): sidebar aberta e seções expandidas.
         static bool _aberta;
-        static readonly HashSet<string> _abertas = new() { "Veículo" };
+        static readonly HashSet<string> _abertas = new() { UiText.Get("select.vehicle") };
         static RectTransform _raizAtual, _sidebarAtual, _carroceriaAtual;
 
         internal static bool Aberta => _aberta && _raizAtual != null && !_raizAtual.WasCollected && _raizAtual.gameObject.activeInHierarchy;
@@ -135,7 +136,7 @@ namespace PBSLoaderCommonInterface
             var barra = Kit.Ancorar(Kit.Novo("Barra", marca), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5, 30));
             barra.localEulerAngles = new Vector3(0, 0, -14f);
             Kit.Fundo(barra, null, Theme.Acento).raycastTarget = false;
-            var tit = Kit.Texto(cab, "Menu da viagem", 20, Theme.Texto, true);
+            var tit = Kit.Texto(cab, UiText.Get("alt.trip_menu"), 20, Theme.Texto, true);
             tit.horizontalOverflow = HorizontalWrapMode.Overflow;
             Kit.Tam(tit, -1, 30, 1);
             var fechar = Kit.NovoBotao(cab, null, Ico.SetaEsq, Estilo.Icone, () => Abrir(false), 40);
@@ -154,7 +155,7 @@ namespace PBSLoaderCommonInterface
             Kit.Pad(cl, 8, 4, 8, 8);
             var conteudo = Kit.Lista(corpoLista, out _scroll, 2);
 
-            SecaoMenu(conteudo, "Veículo", Ico.Onibus, "btSeuOnibus/menuSeuOnibus", MenuVeiculo);
+            SecaoMenu(conteudo, UiText.Get("select.vehicle"), Ico.Onibus, "btSeuOnibus/menuSeuOnibus", MenuVeiculo);
             SecaoMenu(conteudo, "Controles", Ico.Teclado, "btControles/menuControles", MenuControles);
             SecaoFuncoes(conteudo);
             SecaoAmbiente(conteudo);
@@ -166,8 +167,8 @@ namespace PBSLoaderCommonInterface
             var rc = Kit.Coluna(rod, 4);
             Kit.Pad(rc, 12, 12, 10, 12);
             Volume(rod);
-            Item(rod, "btEntrada", Ico.Casa, "Menu principal", null);
-            var sair = Botao(rod, "btSair", Ico.Desligar, Estilo.Perigo, "Sair do jogo", null, altura: 42);
+            Item(rod, "btEntrada", Ico.Casa, UiText.Get("menu.subtitle"), null);
+            var sair = Botao(rod, "btSair", Ico.Desligar, Estilo.Perigo, UiText.Get("menu.quit"), null, altura: 42);
             Kit.Tam(sair.btn, -1, 42);
         }
 
@@ -237,7 +238,7 @@ namespace PBSLoaderCommonInterface
             {
                 var f = menu.GetChild(i);
                 if (usados.Contains(f.name) || f.GetComponent<Button>() == null) continue;
-                if (rotuloOutros == null) { rotuloOutros = RotuloGrupo(s.corpo, "Outros"); outros = new List<Kit.Botao>(); }
+                if (rotuloOutros == null) { rotuloOutros = RotuloGrupo(s.corpo, UiText.Get("alt.others")); outros = new List<Kit.Botao>(); }
                 outros.Add(Botao(s.corpo, caminhoMenu + "/" + f.name, null, Estilo.Fantasma, f.name, "", caminhoMenu, altura: 38));
             }
             if (rotuloOutros != null) EsconderRotuloSemItens(rotuloOutros, outros);
@@ -245,7 +246,7 @@ namespace PBSLoaderCommonInterface
 
         void SecaoFuncoes(Transform pai)
         {
-            var s = NovaSecao(pai, "Funções do veículo", Ico.Ferramenta);
+            var s = NovaSecao(pai, UiText.Get("alt.vehicle_functions"), Ico.Ferramenta);
             foreach (var (grupo, itens) in Funcoes)
             {
                 var rotulo = RotuloGrupo(s.corpo, grupo);
@@ -258,7 +259,7 @@ namespace PBSLoaderCommonInterface
         // Animações do mod do veículo (o jogo mostra só as que o veículo tem), em grade de 5.
         void SecaoAnimacoes(Transform pai)
         {
-            var s = NovaSecao(pai, "Animações", Ico.Play);
+            var s = NovaSecao(pai, UiText.Get("alt.animations"), Ico.Play);
             RectTransform linha = null;
             for (int i = 0; i < Animacoes.Length; i++)
             {
@@ -285,28 +286,28 @@ namespace PBSLoaderCommonInterface
 
         void SecaoAmbiente(Transform pai)
         {
-            var s = NovaSecao(pai, "Ambiente e interface", Ico.Brilho);
-            RotuloGrupo(s.corpo, "Clima e céu");
-            Item(s.corpo, "btHoraEClima", Ico.Relogio, "Hora e clima", null);
-            Item(s.corpo, "btFogClima", Ico.Nuvem, "Neblina rápida", null);
+            var s = NovaSecao(pai, UiText.Get("alt.environment_interface"), Ico.Brilho);
+            RotuloGrupo(s.corpo, UiText.Get("alt.weather_sky"));
+            Item(s.corpo, "btHoraEClima", Ico.Relogio, UiText.Get("panels.time_weather"), null);
+            Item(s.corpo, "btFogClima", Ico.Nuvem, UiText.Get("alt.quick_fog"), null);
 
-            RotuloGrupo(s.corpo, "Painéis e tela");
-            var btF4 = Kit.NovoBotao(s.corpo, "Menu rápido (F4)", Ico.Config, Estilo.Fantasma, AbrirMenuF4, 38);
+            RotuloGrupo(s.corpo, UiText.Get("alt.panels_screen"));
+            var btF4 = Kit.NovoBotao(s.corpo, UiText.Get("panels.quick_menu"), Ico.Config, Estilo.Fantasma, AbrirMenuF4, 38);
             Kit.Pad(btF4.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
 
-            var btEsp = Kit.NovoBotao(s.corpo, "Espelhos virtuais", Ico.Camera, Estilo.Fantasma, () => AbrirPainelCanvas("botoesAjusteEspelhoVirtual"), 38);
+            var btEsp = Kit.NovoBotao(s.corpo, UiText.Get("panels.virtual_mirrors"), Ico.Camera, Estilo.Fantasma, () => AbrirPainelCanvas("botoesAjusteEspelhoVirtual"), 38);
             Kit.Pad(btEsp.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
 
-            var btGps = Kit.NovoBotao(s.corpo, "Radar / GPS", Ico.Globo, Estilo.Fantasma, HudRadar.AlternarGps, 38);
+            var btGps = Kit.NovoBotao(s.corpo, UiText.Get("panels.radar_gps"), Ico.Globo, Estilo.Fantasma, HudRadar.AlternarGps, 38);
             Kit.Pad(btGps.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
             Sync(() => btGps.Selecionado(HudRadar.GpsVisivel));
 
-            var btHud = Kit.NovoBotao(s.corpo, "Painel de condução (HUD)", Ico.Onibus, Estilo.Fantasma, HudPainel.Alternar, 38);
+            var btHud = Kit.NovoBotao(s.corpo, UiText.Get("alt.driving_hud"), Ico.Onibus, Estilo.Fantasma, HudPainel.Alternar, 38);
             Kit.Pad(btHud.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
             Sync(() => btHud.Selecionado(HudPainel.Pref == null || HudPainel.Pref.Value));
 
-            RotuloGrupo(s.corpo, "Sistema");
-            Item(s.corpo, "btConsole", Ico.Console, "Console", null);
+            RotuloGrupo(s.corpo, UiText.Get("alt.system"));
+            Item(s.corpo, "btConsole", Ico.Console, UiText.Get("alt.console"), null);
         }
 
         void AcessoRapido(Transform pai)
@@ -319,22 +320,22 @@ namespace PBSLoaderCommonInterface
             var hl1 = Kit.Linha(l1, 6);
             hl1.childForceExpandWidth = true;
             Kit.Tam(l1, -1, 34);
-            var btClima = Botao(l1, "btHoraEClima", Ico.Relogio, Estilo.Secundario, "Clima", null, null, altura: 34, tamFonte: 12, alin: TextAnchor.MiddleCenter);
+            var btClima = Botao(l1, "btHoraEClima", Ico.Relogio, Estilo.Secundario, UiText.Get("alt.weather"), null, null, altura: 34, tamFonte: 12, alin: TextAnchor.MiddleCenter);
             btClima.btn.onClick.AddListener((UnityEngine.Events.UnityAction)(Action)(() => Abrir(false)));
             Kit.Tam(btClima.btn, -1, 34, 1);
 
-            var btF4 = Kit.NovoBotao(l1, "Menu F4", Ico.Config, Estilo.Secundario, AbrirMenuF4, 34, 12, TextAnchor.MiddleCenter);
+            var btF4 = Kit.NovoBotao(l1, UiText.Get("alt.menu_f4"), Ico.Config, Estilo.Secundario, AbrirMenuF4, 34, 12, TextAnchor.MiddleCenter);
             Kit.Tam(btF4.btn, -1, 34, 1);
 
             var l2 = Kit.Novo("L2", box);
             var hl2 = Kit.Linha(l2, 6);
             hl2.childForceExpandWidth = true;
             Kit.Tam(l2, -1, 34);
-            var btGps = Kit.NovoBotao(l2, "Radar", Ico.Globo, Estilo.Secundario, HudRadar.AlternarGps, 34, 12, TextAnchor.MiddleCenter);
+            var btGps = Kit.NovoBotao(l2, UiText.Get("alt.radar"), Ico.Globo, Estilo.Secundario, HudRadar.AlternarGps, 34, 12, TextAnchor.MiddleCenter);
             Kit.Tam(btGps.btn, -1, 34, 1);
             Sync(() => btGps.Selecionado(HudRadar.GpsVisivel));
 
-            var btHud = Kit.NovoBotao(l2, "Painel HUD", Ico.Onibus, Estilo.Secundario, HudPainel.Alternar, 34, 12, TextAnchor.MiddleCenter);
+            var btHud = Kit.NovoBotao(l2, UiText.Get("alt.hud_panel"), Ico.Onibus, Estilo.Secundario, HudPainel.Alternar, 34, 12, TextAnchor.MiddleCenter);
             Kit.Tam(btHud.btn, -1, 34, 1);
             Sync(() => btHud.Selecionado(HudPainel.Pref == null || HudPainel.Pref.Value));
         }
@@ -352,7 +353,7 @@ namespace PBSLoaderCommonInterface
         // Mods: as ações que cada mod registrou (PainelMods.Acao), agrupadas por mod, e o painel de opções.
         void SecaoMods(Transform pai)
         {
-            var s = NovaSecao(pai, "Mods", Ico.Config);
+            var s = NovaSecao(pai, UiText.Get("common.mods"), Ico.Config);
             foreach (var kv in PainelMods.Mods)
             {
                 if (kv.Value.acoes.Count == 0) continue;
@@ -369,8 +370,8 @@ namespace PBSLoaderCommonInterface
                     Kit.Pad(b.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
                 }
             }
-            RotuloGrupo(s.corpo, "Ajustes");
-            var op = Kit.NovoBotao(s.corpo, "Opções dos mods", Ico.Config, Estilo.Fantasma, () => { Abrir(false); TelaMods.Abrir(); }, 38);
+            RotuloGrupo(s.corpo, UiText.Get("menu.settings_section"));
+            var op = Kit.NovoBotao(s.corpo, UiText.Get("menu.mod_options"), Ico.Config, Estilo.Fantasma, () => { Abrir(false); TelaMods.Abrir(); }, 38);
             Kit.Pad(op.go.GetComponent<HorizontalLayoutGroup>(), 12, 12, 0, 0);
         }
 
@@ -403,7 +404,7 @@ namespace PBSLoaderCommonInterface
             });
         }
 
-        // Percentuais de resolução lado a lado, logo abaixo do item "Resolução".
+        // Percentuais de resolução lado a lado, logo abaixo do item UiText.Get("alt.resolution").
         void LinhaResolucao(Transform pai, Transform menu, string caminhoMenu, HashSet<string> usados)
         {
             var linha = Kit.Novo("Resolucao", pai);
@@ -457,7 +458,7 @@ namespace PBSLoaderCommonInterface
             _chevron = b.go.GetComponent<RectTransform>();
             Kit.Ancorar(_chevron, new Vector2(0, 1), new Vector2(Margem, -Margem), new Vector2(44, 44));
             b.go.GetComponent<LayoutElement>().ignoreLayout = true;
-            b.visual.dica = Kit.Dica(_chevron, "Menu da viagem (" + NomeTecla + ")", direita: true);
+            b.visual.dica = Kit.Dica(_chevron, UiText.Format("alt.trip_menu_hint", NomeTecla), direita: true);
             var grupo = b.go.AddComponent<CanvasGroup>();
             Kit.AoQuadro(b.go, () => grupo.alpha = Mathf.Lerp(0.45f, 1f, b.visual.h));
         }

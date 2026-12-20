@@ -214,3 +214,189 @@ mods.origin_bus	Ônibus		Bus	Autobús
 mods.origin_map	Mapa		Map	Mapa
 loading.footer	Proton Bus  ·  Carregando {0}		Proton Bus  ·  Loading {0}	Proton Bus  ·  Cargando {0}
 loading.session_word	partida		session	partida
+# Interface: configurações
+settings.cat_graphics	Gráficos		Graphics	Gráficos
+settings.cat_lighting	Iluminação		Lighting	Iluminación
+settings.cat_traffic_world	Tráfego e mundo		Traffic and world	Tráfico y mundo
+settings.cat_driving	Direção		Driving	Conducción
+settings.cat_camera_mirrors	Câmera e espelhos		Camera and mirrors	Cámara y espejos
+settings.cat_advanced	Avançado		Advanced	Avanzado
+settings.restore_defaults	Restaurar padrões		Restore defaults	Restaurar valores predeterminados
+settings.quality	Qualidade		Quality	Calidad
+settings.engine_quality	Qualidade da engine		Engine quality	Calidad del motor
+settings.resolution_fps	Resolução e FPS		Resolution and FPS	Resolución y FPS
+settings.render_resolution	Resolução de renderização		Render resolution	Resolución de renderizado
+settings.dynamic_resolution	Resolução dinâmica (XFrame)		Dynamic resolution (XFrame)	Resolución dinámica (XFrame)
+settings.dynamic_resolution_hint	Reduz a nitidez automaticamente durante quedas fortes de FPS para manter o jogo fluido.		Lowers sharpness automatically during big FPS drops to keep the game smooth.	Reduce la nitidez automáticamente durante caídas fuertes de FPS para mantener el juego fluido.
+settings.fps_limit	Limite de FPS		FPS limit	Límite de FPS
+settings.antialiasing	Suavizar bordas (anti-serrilhado)		Smooth edges (anti-aliasing)	Suavizar bordes (antialiasing)
+settings.antialiasing_mode	Modo do anti-serrilhado		Anti-aliasing mode	Modo de antialiasing
+settings.details	Detalhes		Details	Detalles
+settings.view_distance	Distância visível		View distance	Distancia de visión
+settings.better_trees	Árvores melhores		Better trees	Árboles mejores
+settings.water_quality	Qualidade da água		Water quality	Calidad del agua
+settings.shadows_reflections	Sombras e reflexos		Shadows and reflections	Sombras y reflejos
+settings.day_shadows	Sombras de dia		Daytime shadows	Sombras de día
+settings.night_shadows	Sombras à noite		Night shadows	Sombras de noche
+settings.body_reflections	Reflexos na carroceria		Body reflections	Reflejos en la carrocería
+settings.body_reflections_hint	Exibe reflexos do ambiente nos veículos (impacto alto na placa de vídeo).		Shows environment reflections on vehicles (high impact on the graphics card).	Muestra reflejos del entorno en los vehículos (alto impacto en la tarjeta gráfica).
+settings.weather_effects	Clima e efeitos		Weather and effects	Clima y efectos
+settings.detailed_rain	Chuva detalhada		Detailed rain	Lluvia detallada
+settings.fog	Neblina		Fog	Niebla
+settings.lightning	Raios e trovões		Lightning and thunder	Rayos y truenos
+settings.exhaust_smoke	Fumaça do escapamento		Exhaust smoke	Humo del escape
+settings.post_processing	Pós-processamento		Post-processing	Posprocesado
+settings.bloom	Bloom e reflexos de lente		Bloom and lens flares	Bloom y destellos de lente
+settings.bloom_hint	Adiciona brilho suave ao redor de faróis, sol e postes.		Adds a soft glow around headlights, the sun and street lights.	Añade un brillo suave alrededor de faros, el sol y las farolas.
+settings.fix_effects_lighting	Corrigir iluminação dos efeitos (celular)		Fix effects lighting (phone)	Corregir la iluminación de los efectos (móvil)
+settings.models	Modelos		Models	Modelos
+settings.traffic_cars	Carros do tráfego		Traffic cars	Coches del tráfico
+settings.traffic_buses	Ônibus do tráfego		Traffic buses	Autobuses del tráfico
+settings.preset_super_light	Super leve		Super light	Superligero
+settings.preset_pc_low	PC Baixo		Low PC	PC bajo
+settings.preset_pc_medium	PC Médio		Medium PC	PC medio
+settings.preset_pc_high	PC Alto		High PC	PC alto
+settings.medium	Médio		Medium	Medio
+settings.preset	Predefinição		Preset	Preajuste
+settings.sky_environment	Céu e ambiente		Sky and environment	Cielo y entorno
+settings.day_night	Dia e noite		Day and night	Día y noche
+settings.static_sky_night	Noite com céu estático		Night with static sky	Noche con cielo estático
+settings.sky_ambient_color	Cor do ambiente baseada no céu		Ambient color based on the sky	Color del entorno según el cielo
+settings.lights	Luzes		Lights	Luces
+settings.realtime_lights	Luzes em tempo real		Real-time lights	Luces en tiempo real
+settings.realtime_lights_hint	Ativa iluminação dinâmica real para faróis e postes à noite (recomendado com placa dedicada).		Turns on real dynamic lighting for headlights and street lights at night (recommended with a dedicated card).	Activa la iluminación dinámica real para faros y farolas de noche (recomendado con tarjeta dedicada).
+settings.light_sources	Fontes de luz		Light sources	Fuentes de luz
+settings.light_street	Postes e cenário		Street lights and scenery	Farolas y escenario
+settings.light_traffic_lights	Semáforos		Traffic lights	Semáforos
+settings.light_own_headlights	Faróis do seu veículo		Your vehicle's headlights	Faros de tu vehículo
+settings.light_traffic_headlights	Faróis do tráfego		Traffic headlights	Faros del tráfico
+settings.light_interior	Luzes internas do veículo		Vehicle interior lights	Luces interiores del vehículo
+settings.light_doors	Luzes das portas		Door lights	Luces de las puertas
+settings.optimize_far_lights	Otimizar luzes distantes		Optimize distant lights	Optimizar luces lejanas
+settings.optimize_far_lights_hint	Desliga fontes de luz muito longe da câmera para aliviar o processamento noturno.		Turns off light sources far from the camera to ease night-time processing.	Apaga las fuentes de luz muy lejanas a la cámara para aliviar el procesamiento nocturno.
+settings.experimental	Experimental		Experimental	Experimental
+settings.radiant_gi	Iluminação global indireta (Radiant GI)		Indirect global illumination (Radiant GI)	Iluminación global indirecta (Radiant GI)
+settings.radiant_gi_hint	Simula luz rebatida em superfícies próximas. Muito pesado na GPU.		Simulates light bouncing off nearby surfaces. Very heavy on the GPU.	Simula la luz que rebota en superficies cercanas. Muy pesado para la GPU.
+settings.auto_optimizer	Otimizador automático		Automatic optimizer	Optimizador automático
+settings.prioritize_performance	Priorizar desempenho automaticamente		Prioritize performance automatically	Priorizar el rendimiento automáticamente
+settings.prioritize_performance_hint	Reduz visibilidade e detalhes em tempo real quando o FPS cai.		Lowers visibility and details in real time when the FPS drops.	Reduce la visibilidad y los detalles en tiempo real cuando bajan los FPS.
+settings.keep_auto_changes	Manter as mudanças automáticas		Keep the automatic changes	Mantener los cambios automáticos
+settings.textures_mods	Texturas e mods		Textures and mods	Texturas y mods
+settings.optimize_mod_textures	Otimizar texturas dos mods automaticamente		Optimize mod textures automatically	Optimizar las texturas de los mods automáticamente
+settings.compress_textures	Compactar texturas ao carregar		Compress textures on load	Comprimir texturas al cargar
+settings.compress_textures_hint	Economiza memória de vídeo (VRAM), podendo levar alguns segundos a mais na tela de carregamento.		Saves video memory (VRAM), which may add a few seconds to the loading screen.	Ahorra memoria de vídeo (VRAM), aunque puede tardar unos segundos más en la pantalla de carga.
+settings.optimize_native_skins	Otimizar pinturas dos veículos nativos		Optimize native vehicle paints	Optimizar las pinturas de los vehículos nativos
+settings.optimize	Otimizar		Optimize	Optimizar
+settings.optimize_traffic_skins	Otimizar pinturas do tráfego		Optimize traffic paints	Optimizar las pinturas del tráfico
+settings.optimize_signs	Otimizar letreiros e placas		Optimize destination signs and plates	Optimizar letreros y matrículas
+settings.memory_loading	Memória e carregamento		Memory and loading	Memoria y carga
+settings.ram_cache	Manter objetos na memória RAM		Keep objects in RAM	Mantener objetos en la memoria RAM
+settings.ram_cache_hint	Evita recarregar mapas ou peças repetidas, exigindo mais memória RAM livre.		Avoids reloading repeated maps or parts, but needs more free RAM.	Evita recargar mapas o piezas repetidas, pero requiere más RAM libre.
+settings.incremental_gc	Coleta de lixo incremental		Incremental garbage collection	Recolección de basura incremental
+settings.incremental_gc_hint	Distribui a limpeza de memória em vários quadros para reduzir travadinhas.		Spreads memory cleanup over several frames to reduce small stutters.	Reparte la limpieza de memoria en varios fotogramas para reducir los tirones.
+settings.pause_gc_loading	Pausar limpeza de memória ao carregar		Pause memory cleanup while loading	Pausar la limpieza de memoria al cargar
+settings.pause_gc_loading_hint	Acelera o carregamento de ônibus e mapas pesados.		Speeds up loading heavy buses and maps.	Acelera la carga de autobuses y mapas pesados.
+settings.far_objects	Objetos distantes		Distant objects	Objetos lejanos
+settings.optimize_far_objects	Otimizar objetos distantes		Optimize distant objects	Optimizar objetos lejanos
+settings.optimize_far_objects_hint	Oculta construções e postes fora da zona de visão em blocos.		Hides buildings and poles outside the view zone in blocks.	Oculta por bloques los edificios y postes fuera de la zona de visión.
+settings.tree_grid	Grade de otimização das árvores		Tree optimization grid	Cuadrícula de optimización de árboles
+settings.tree_grid_hint	Otimizar árvores distantes por proximidade		Optimize distant trees by proximity	Optimizar los árboles lejanos por proximidad
+settings.rendering	Renderização		Rendering	Renderizado
+settings.standard_shader	Standard Shader nos mods		Standard Shader on mods	Standard Shader en los mods
+settings.standard_shader_hint	Define se mods clássicos usam iluminação moderna (Standard Shader) ou material simples.		Sets whether classic mods use modern lighting (Standard Shader) or a simple material.	Define si los mods clásicos usan iluminación moderna (Standard Shader) o un material simple.
+settings.default_smoothness	Brilho padrão dos materiais		Default material shine	Brillo predeterminado de los materiales
+settings.default_smoothness_hint	Controla o nível de brilho/especularidade aplicado aos materiais quando o mod não especifica.		Controls the shine/specularity applied to materials when the mod does not set it.	Controla el brillo/especularidad aplicado a los materiales cuando el mod no lo indica.
+settings.vertex_lit	Forçar renderização simples (VertexLit)		Force simple rendering (VertexLit)	Forzar renderizado simple (VertexLit)
+settings.vertex_lit_hint	Modo de compatibilidade máxima sem sombras ou reflexos para hardware antigo.		Maximum compatibility mode without shadows or reflections for old hardware.	Modo de máxima compatibilidad sin sombras ni reflejos para hardware antiguo.
+settings.traffic	Tráfego		Traffic	Tráfico
+settings.max_cars	Máximo de carros		Maximum cars	Máximo de coches
+settings.max_buses	Máximo de ônibus		Maximum buses	Máximo de autobuses
+settings.parked_cars	Carros estacionados		Parked cars	Coches aparcados
+settings.cyclists	Ciclistas		Cyclists	Ciclistas
+settings.parked_buses	Ônibus estacionados		Parked buses	Autobuses aparcados
+settings.trains	Trens no cenário		Trains in the scenery	Trenes en el escenario
+settings.people	Pessoas		People	Personas
+settings.max_pedestrians	Máximo de pedestres		Maximum pedestrians	Máximo de peatones
+settings.passengers_at_stops	Passageiros nos pontos		Passengers at stops	Pasajeros en las paradas
+settings.idle_people	Pessoas paradas no cenário		Idle people in the scenery	Personas paradas en el escenario
+settings.umbrellas	Guarda-chuva quando chove		Umbrellas when it rains	Paraguas cuando llueve
+settings.operation	Operação		Operation	Operación
+settings.door_lock	Trava das portas		Door interlock	Bloqueo de puertas
+settings.door_lock_hint	Impede o veículo de arrancar enquanto houver alguma porta aberta.		Stops the vehicle from moving off while any door is open.	Impide que el vehículo arranque mientras haya alguna puerta abierta.
+settings.right_side_stops	Pontos à direita nos corredores		Right-side stops in bus corridors	Paradas a la derecha en los corredores
+settings.right_side_stops_hint	Ajusta o embarque em corredores BRS/BRT pelo lado direito.		Sets boarding in BRS/BRT corridors on the right side.	Ajusta el embarque en corredores BRS/BRT por el lado derecho.
+settings.vehicle_collision	Colisão entre veículos		Collision between vehicles	Colisión entre vehículos
+settings.assists	Assistências		Assists	Asistencias
+settings.steering_assist	Assistente de direção		Steering assist	Asistente de dirección
+settings.steering_assist_hint	Suaviza esterçamento e ajuda a manter o ônibus estável no teclado.		Smooths steering and helps keep the bus stable on the keyboard.	Suaviza la dirección y ayuda a mantener el autobús estable con el teclado.
+settings.abs	ABS (freio antitravamento)		ABS (anti-lock brakes)	ABS (frenos antibloqueo)
+settings.abs_hint	Evita que as rodas travem em freadas bruscas.		Keeps the wheels from locking under hard braking.	Evita que las ruedas se bloqueen en frenadas bruscas.
+settings.esc	ESC (controle de estabilidade)		ESC (stability control)	ESC (control de estabilidad)
+settings.esc_hint	Ajuda a evitar derrapagens em curvas rápidas.		Helps prevent skids in fast corners.	Ayuda a evitar derrapes en curvas rápidas.
+settings.tcs	TCS (controle de tração)		TCS (traction control)	TCS (control de tracción)
+settings.tcs_hint	Evita perda de tração das rodas motrizes ao acelerar forte.		Prevents the drive wheels from losing traction under hard acceleration.	Evita la pérdida de tracción de las ruedas motrices al acelerar fuerte.
+settings.asr	ASR (antipatinagem)		ASR (anti-slip regulation)	ASR (antideslizamiento)
+settings.pedals	Pedais		Pedals	Pedales
+settings.progressive_throttle	Acelerador progressivo		Progressive throttle	Acelerador progresivo
+settings.smooth_throttle	Suavizar acelerador		Smooth throttle	Suavizar acelerador
+settings.progressive_brake	Freio progressivo		Progressive brake	Freno progresivo
+settings.hard_pedal_brake	Força do freio em pedais duros		Brake force on stiff pedals	Fuerza de freno en pedales duros
+settings.swap_throttle_clutch	Inverter acelerador e embreagem (Thrustmaster)		Swap throttle and clutch (Thrustmaster)	Invertir acelerador y embrague (Thrustmaster)
+settings.ignore_logitech_sdk	Ignorar o SDK da Logitech		Ignore the Logitech SDK	Ignorar el SDK de Logitech
+settings.indicators_gears	Setas e câmbio		Indicators and gears	Intermitentes y cambio
+settings.auto_cancel_indicators	Desligar setas automaticamente		Cancel indicators automatically	Apagar los intermitentes automáticamente
+settings.arrow_gears	Trocar marchas com as setas		Shift gears with the arrow keys	Cambiar de marcha con las flechas
+settings.physics	Física		Physics	Física
+settings.physics_50hz	Física a 50 Hz		Physics at 50 Hz	Física a 50 Hz
+settings.physics_50hz_hint	Aumenta a frequência de cálculo da suspensão e colisões (exige mais processador).		Raises the calculation rate for suspension and collisions (needs more CPU).	Aumenta la frecuencia de cálculo de la suspensión y las colisiones (requiere más procesador).
+settings.physics_substeps	Mais subpassos de física		More physics substeps	Más subpasos de física
+settings.rk4	Integração Runge-Kutta 4 (RK4)		Runge-Kutta 4 integration (RK4)	Integración Runge-Kutta 4 (RK4)
+settings.rk4_hint	Cálculo mais preciso para reboques e articulados em velocidade.		More accurate calculation for trailers and articulated buses at speed.	Cálculo más preciso para remolques y articulados a velocidad.
+settings.head_movement	Movimento da cabeça		Head movement	Movimiento de la cabeza
+common.off	Desligado		Off	Desactivado
+settings.head_movement_omsi	OMSI: a cabeça é jogada para a frente ao frear e para fora nas curvas, e volta sozinha. 		OMSI: the head is thrown forward when braking and outward in corners, and comes back on its own. 	OMSI: la cabeza se va hacia delante al frenar y hacia fuera en las curvas, y vuelve sola. 
+settings.head_movement_restart	Trocar de ou para Proton vale ao recomeçar a viagem.		Switching to or from Proton takes effect when the trip restarts.	Cambiar a Proton o desde Proton se aplica al reiniciar el viaje.
+settings.camera	Câmera		Camera	Cámara
+settings.camera_wheel	Girar a câmera com o volante		Turn the camera with the steering wheel	Girar la cámara con el volante
+settings.camera_mouse	Girar a câmera com o mouse		Turn the camera with the mouse	Girar la cámara con el ratón
+settings.camera_recenter	Câmera interna volta ao centro		Interior camera returns to center	La cámara interior vuelve al centro
+settings.extreme_fov	Permitir campo de visão exagerado		Allow extreme field of view	Permitir campo de visión exagerado
+settings.mirrors	Espelhos		Mirrors	Espejos
+settings.mirror_left	Espelho esquerdo		Left mirror	Espejo izquierdo
+settings.mirror_right	Espelho direito		Right mirror	Espejo derecho
+settings.mirror_center	Espelho central		Center mirror	Espejo central
+settings.mirror_long_range	Espelhos de longa distância		Long-range mirrors	Espejos de larga distancia
+settings.optimize_mirrors	Otimizar espelhos		Optimize mirrors	Optimizar espejos
+settings.discord_presence	Mostrar o jogo no Discord		Show the game on Discord	Mostrar el juego en Discord
+common.on	Ligado		On	Activado
+settings.discord_presence_hint	Mostra no seu perfil o mapa, há quanto tempo você joga e o ônibus. Em sala multiplayer, mostra a sala.		Shows the map, how long you have been playing and the bus on your profile. In a multiplayer room, shows the room.	Muestra en tu perfil el mapa, cuánto tiempo llevas jugando y el autobús. En una sala multijugador, muestra la sala.
+settings.discord_join	Botão de participar		Join button	Botón de unirse
+settings.discord_join_hint	Em servidor dedicado aberto, seus amigos entram pelo Discord. Salas privadas e com senha nunca mostram o botão.		On an open dedicated server, your friends join through Discord. Private and password rooms never show the button.	En un servidor dedicado abierto, tus amigos entran por Discord. Las salas privadas y con contraseña nunca muestran el botón.
+settings.sound_effects	Efeitos sonoros		Sound effects	Efectos de sonido
+settings.sound_traffic	Veículos do tráfego		Traffic vehicles	Vehículos del tráfico
+settings.sound_ambient	Som ambiente		Ambient sound	Sonido ambiente
+settings.sound_stop_request	Aviso de parada solicitada		Stop request chime	Aviso de parada solicitada
+settings.sound_rattles	Trepidações do veículo		Vehicle rattles	Vibraciones del vehículo
+settings.sound_brake_press	Pisada no freio		Brake pedal press	Pisada del freno
+settings.sound_validator	Validador e catraca		Card reader and turnstile	Validador y torniquete
+settings.passengers	Passageiros		Passengers	Pasajeros
+settings.passenger_chatter	Conversas entre passageiros		Chatter between passengers	Conversaciones entre pasajeros
+settings.passengers_talk_driver	Passageiros falam com o motorista		Passengers talk to the driver	Los pasajeros hablan con el conductor
+settings.passenger_lines	Falas dos passageiros		Passenger lines	Frases de los pasajeros
+settings.development	Desenvolvimento		Development	Desarrollo
+settings.debug_options	Opções de depuração para desenvolvedores		Debug options for developers	Opciones de depuración para desarrolladores
+settings.debug_options_hint	Exibe atalhos e telemetria voltados a criadores de ônibus e mapas.		Shows shortcuts and telemetry for bus and map creators.	Muestra atajos y telemetría para creadores de autobuses y mapas.
+settings.unlock_hidden	Destravar opções ocultas		Unlock hidden options	Desbloquear opciones ocultas
+settings.show_news	Mostrar novidades na tela inicial		Show news on the start screen	Mostrar novedades en la pantalla de inicio
+settings.other_options	Outras opções		Other options	Otras opciones
+settings.performance_impact	Impacto no desempenho		Performance impact	Impacto en el rendimiento
+settings.impact_light	Leve		Light	Ligero
+settings.impact_heavy	Pesado		Heavy	Pesado
+settings.needs_dedicated_gpu	Exige placa de vídeo dedicada		Needs a dedicated graphics card	Requiere tarjeta gráfica dedicada
+settings.supporter_feature	Recurso para colaboradores		Supporter feature	Función para colaboradores
+settings.low	Baixo		Low	Bajo
+settings.high	Alto		High	Alto
+settings.cat_performance	Desempenho		Performance	Rendimiento
+settings.cat_sound	Som		Sound	Sonido
+common.run	Executar		Run	Ejecutar
+common.remove	Remover		Remove	Eliminar

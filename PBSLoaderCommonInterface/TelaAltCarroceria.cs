@@ -19,6 +19,7 @@ namespace PBSLoaderCommonInterface
     {
         static readonly (string grupo, (string caminho, string icone, string rotulo)[] itens)[] FuncoesCarroceria =
         {
+            ("Condução", new[] { ("btTravaDiferencial", (string)null, "Trava do diferencial") }),
             ("Janelas e cabine", new[] { ("btJanelasPeds", Ico.Janela, "Janelas dos passageiros"), ("btJanelaMoto", Ico.Janela, "Janela do motorista"),
                                          ("btTampoes", Ico.Cadeado, "Tampões do teto"), ("btParasol", Ico.Brilho, "Para-sol") }),
             ("Limpadores", new[] { ("btLimpador1", Ico.Girar, "Limpador 1"), ("btLimpador 1 rapido", Ico.Girar, "Limpador 1 rápido"),
@@ -37,6 +38,7 @@ namespace PBSLoaderCommonInterface
         void Carroceria()
         {
             _carroceria = Kit.Novo("Carroceria", raiz);
+            _carroceriaAtual = _carroceria;
             _carroceria.anchorMin = new Vector2(1, 0); _carroceria.anchorMax = new Vector2(1, 1); _carroceria.pivot = new Vector2(1, 0.5f);
             _carroceria.offsetMin = new Vector2(-Margem - LarguraCarroceria, Margem); _carroceria.offsetMax = new Vector2(-Margem, -Margem);
             Kit.Fundo(_carroceria, Theme.Solido, Theme.Painel);
@@ -71,7 +73,27 @@ namespace PBSLoaderCommonInterface
             {
                 var rotulo = RotuloGrupo(conteudo, grupo);
                 var botoes = new List<Kit.Botao>();
-                foreach (var (caminho, icone, texto) in itens) botoes.Add(Item(conteudo, caminho, icone, texto, null));
+                foreach (var (caminho, icone, texto) in itens)
+                {
+                    bool usarDiferencial = caminho == "btTravaDiferencial" && Theme.IconeDiferencial != null;
+                    var iconeGlifo = caminho == "btTravaDiferencial" ? (usarDiferencial ? null : Ico.Carro) : icone;
+                    var b = Item(conteudo, caminho, iconeGlifo, texto, null);
+                    var estado = EstadoDe(caminho);
+                    if (estado != null) Sync(() => b.Selecionado(estado()));
+                    if (usarDiferencial)
+                    {
+                        var ic = Kit.Novo("Icone", b.go.transform);
+                        if (b.rotulo != null) ic.SetSiblingIndex(b.rotulo.transform.GetSiblingIndex());
+                        Kit.Tam(ic, 21, 21);
+                        var img = ic.gameObject.AddComponent<Image>();
+                        img.sprite = Theme.IconeDiferencial;
+                        img.preserveAspect = true;
+                        img.raycastTarget = false;
+                        img.color = Theme.TextoDim;
+                        b.visual.icone = img;
+                    }
+                    botoes.Add(b);
+                }
                 EsconderRotuloSemItens(rotulo, botoes);
             }
             AnimacoesCarroceria(conteudo);
@@ -88,6 +110,35 @@ namespace PBSLoaderCommonInterface
                 // Teste automático (print do PBSLoaderCommonUtils): abre o painel uma vez, assim que houver ônibus.
                 if (_abrirNoTeste && Veiculo.Existe && Time.unscaledTime > 20f) { _abrirNoTeste = false; AbrirCarroceria(true); }
             });
+        }
+
+        // Estado ligado/desligado de cada botão original, lido do controlador do ônibus (o mesmo
+        // padrão visual dos demais toggles da interface: Selecionado = bloco invertido).
+        static Func<bool> EstadoDe(string caminho)
+        {
+            switch (caminho)
+            {
+                case "btTravaDiferencial": return () => Estado(c => c.diferencialTravado);
+                case "btJanelasPeds": return () => Estado(c => c.janelasAbertas);
+                case "btJanelaMoto": return () => Veiculo.Cabine.JanelaMotoristaAberta;
+                case "btTampoes": return () => Estado(c => c.tampaoAEM1aberto);
+                case "btParasol": return () => Estado(c => c.parasolAtivadoASU);
+                case "btLimpador1": return () => Estado(c => c.limpadoresAtivados && !c.limpadoresRapidosLigados);
+                case "btLimpador 1 rapido": return () => Estado(c => c.limpadoresRapidosLigados);
+                case "btLimpador 2": return () => Estado(c => c.limpadoresAtivados2 && !c.limpadoresRapidosLigados2);
+                case "btLimpador 2 rapido": return () => Estado(c => c.limpadoresRapidosLigados2);
+                default: return null;
+            }
+        }
+
+        static bool Estado(Func<Il2CppMep.MEPControlesBus, bool> ler)
+        {
+            try
+            {
+                var c = Avancado.Controles;
+                return c != null && !c.WasCollected && ler(c);
+            }
+            catch { return false; }
         }
 
         // Animações do mod do ônibus (btAnim ... btAnim (9)), em grade de 5; o grupo some sem nenhuma.

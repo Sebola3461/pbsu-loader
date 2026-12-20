@@ -51,6 +51,13 @@ namespace PBSLoaderCommonUtils.Entrada
         /// <summary>Tecla que desceu neste quadro, inclusive com <see cref="BloquearTeclasDiretas"/> ligado.</summary>
         public static bool TeclaDesceu(KeyCode tecla) => TeclasDiretas.Desceu(tecla);
 
+        /// <summary>Oculta temporariamente LeftAlt/RightAlt das leituras diretas do jogo usando o gancho único do SDK.</summary>
+        public static void OcultarAlt(bool ocultar)
+        {
+            if (ocultar) TeclasDiretas.Instalar();
+            TeclasDiretas.OcultandoAlt = ocultar;
+        }
+
         static bool Pedindo() => Vigente(_pedidos);
 
         static bool Vigente(Dictionary<string, int> pedidos)
@@ -91,6 +98,7 @@ namespace PBSLoaderCommonUtils.Entrada
         internal static void CenaMudou()
         {
             TeclasDiretas.Bloqueando = false;
+            TeclasDiretas.OcultandoAlt = false;
             if (_suspenso == null) return;
             try { if (!_suspenso.WasCollected) _suspenso.controllers.hasKeyboard = true; } catch { }
             _suspenso = null;

@@ -88,7 +88,7 @@ namespace PBSLoaderCommonInterface
 
         // ---------- forma ----------
         // Tudo reto: o retângulo sólido e o contorno de 1 px servem a painéis, botões e campos.
-        internal static Sprite Solido, Borda;
+        internal static Sprite Solido, Borda, IconeDiferencial;
         internal static Texture2D GradienteLateral, GradienteBase, Vinheta, Listras;
 
         static bool _carregado;
@@ -114,6 +114,7 @@ namespace PBSLoaderCommonInterface
 
             Solido = Retangulo("PBSLoaderCommonInterface_Solido");
             Borda = Contorno("PBSLoaderCommonInterface_Borda");
+            IconeDiferencial = SpriteEmbutido("PBSLoaderCommonInterface.icones.diferencial.png", "PBSLoaderCommonInterface_Diferencial");
 
             GradienteLateral = Gradiente("PBSLoaderCommonInterface_GradL", 256, 1, x => Mathf.Lerp(0.92f, 0.15f, Mathf.SmoothStep(0f, 1f, x)));
             GradienteBase = Gradiente("PBSLoaderCommonInterface_GradB", 1, 256, y => Mathf.Lerp(0.85f, 0f, Mathf.SmoothStep(0f, 1f, y)));
@@ -200,6 +201,29 @@ namespace PBSLoaderCommonInterface
                     px[y * t + x] = new Color32(255, 255, 255, (byte)(x == 0 || y == 0 || x == t - 1 || y == t - 1 ? 255 : 0));
             tex.SetPixels32(px); tex.Apply(false, true);
             return Nomear(CriarSprite(tex, new Rect(0, 0, t, t), new Vector2(0.5f, 0.5f), 100f, new Vector4(2, 2, 2, 2)), nome);
+        }
+
+        // Carrega um ícone PNG (rasterizado de icones/*.svg) embutido na DLL.
+        static Sprite SpriteEmbutido(string recurso, string nome)
+        {
+            Texture2D tex = null;
+            try
+            {
+                using var s = typeof(Theme).Assembly.GetManifestResourceStream(recurso);
+                if (s == null) return null;
+                var dados = new byte[s.Length];
+                int lidos = 0;
+                while (lidos < dados.Length) { int n = s.Read(dados, lidos, dados.Length - lidos); if (n <= 0) break; lidos += n; }
+                tex = NovaTextura(nome, 2, 2);
+                if (!ImageConversion.LoadImage(tex, dados, true)) { Object.Destroy(tex); return null; }
+                return Nomear(CriarSprite(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, Vector4.zero), nome);
+            }
+            catch (System.Exception e)
+            {
+                if (tex != null && !tex.WasCollected) Object.Destroy(tex);
+                MelonLogger.Warning($"Ícone embutido '{recurso}' indisponível: {e.Message}");
+                return null;
+            }
         }
 
         // ---------- texturas ----------

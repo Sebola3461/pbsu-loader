@@ -12,6 +12,7 @@ using PBSLoaderCommonMultiplayer.Protocol.Visual;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Discord;
 using PBSLoaderCommonUtils.Partida;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -40,28 +41,28 @@ namespace PBSLoaderCommonMultiplayer.Client
             _legacyContentRoot = Path.Combine(modRoot, "conteudo");
             Trust = new ServerTrustStore(modRoot);
             MelonPreferences_Category preferences = MelonPreferences.CreateCategory(PBSLoaderCommonMultiplayerMod.ModName, "Multiplayer");
-            _contentFolder = preferences.CreateEntry("PastaConteudo", "", "Pasta do conteúdo baixado",
-                "Onde fica a pasta PBSMP com os mapas e ônibus baixados dos servidores. Vazio usa a raiz do disco do jogo (ex.: C:\\PBSMP). "
-                + "Aceita só a letra de outro disco (D:) ou uma pasta (D:\\Jogos vira D:\\Jogos\\PBSMP). Vale na próxima vez que abrir um servidor.");
-            _animateLoading = preferences.CreateEntry("AnimarCarregamento", true, "Animar o carregamento dos ônibus",
-                "O anel do contorno sobe e desce enquanto o ônibus de outro jogador carrega. Desligado, ele fica parado.");
-            _chatVisible = preferences.CreateEntry("ChatVisivel", true, "Mostrar chat na tela",
-                "Exibe o chat multiplayer ao lado direito do radar (use a tecla configurada, padrão T, para digitar).");
-            _feedVisible = preferences.CreateEntry("FeedEventosVisivel", true, "Mostrar feed de eventos",
-                "Exibe entradas, saídas e trocas de ônibus no canto superior direito durante a partida.");
-            _cacheQuotaMb = preferences.CreateEntry("CacheVisualMB", 5120, "Cota do cache visual (MB)",
-                "Espaço máximo em disco para os pacotes de visualização dos ônibus remotos (padrão 5120 MB = 5 GB).");
-            _maxLod0 = preferences.CreateEntry("MaximoLod0", LodSettings.Default.MaxLod0, "Máximo de ônibus em detalhe total (LOD0)",
-                $"Quantos ônibus próximos sobem para o modelo completo ao mesmo tempo, com sombra (padrão {LodSettings.Default.MaxLod0}).");
-            _maxLod1 = preferences.CreateEntry("MaximoLod1", LodSettings.Default.MaxLod1, "Máximo de ônibus em detalhe médio (LOD1)",
-                $"Quantos ônibus até 150 m ficam no modelo médio; os demais usam o modelo leve (padrão {LodSettings.Default.MaxLod1}).");
+            _contentFolder = preferences.CreateEntry("PastaConteudo", "", UiText.Get("mp.pref.content_folder"),
+                UiText.Get("mp.pref.content_folder_hint1")
+                + UiText.Get("mp.pref.content_folder_hint2"));
+            _animateLoading = preferences.CreateEntry("AnimarCarregamento", true, UiText.Get("mp.pref.animate_loading"),
+                UiText.Get("mp.pref.animate_loading_hint"));
+            _chatVisible = preferences.CreateEntry("ChatVisivel", true, UiText.Get("mp.pref.chat"),
+                UiText.Get("mp.pref.chat_hint"));
+            _feedVisible = preferences.CreateEntry("FeedEventosVisivel", true, UiText.Get("mp.pref.feed"),
+                UiText.Get("mp.pref.feed_hint"));
+            _cacheQuotaMb = preferences.CreateEntry("CacheVisualMB", 5120, UiText.Get("mp.pref.cache"),
+                UiText.Get("mp.pref.cache_hint"));
+            _maxLod0 = preferences.CreateEntry("MaximoLod0", LodSettings.Default.MaxLod0, UiText.Get("mp.pref.lod0"),
+                UiText.Format("mp.pref.lod0_hint", LodSettings.Default.MaxLod0));
+            _maxLod1 = preferences.CreateEntry("MaximoLod1", LodSettings.Default.MaxLod1, UiText.Get("mp.pref.lod1"),
+                UiText.Format("mp.pref.lod1_hint", LodSettings.Default.MaxLod1));
             MigrateLodDefaults(preferences);
-            _remoteAudioVolume = preferences.CreateEntry("VolumeOutrosJogadores", 75, "Volume dos outros jogadores (%)",
-                "Volume de 0 a 100 para motor, portas e sinais sonoros dos ônibus de outros jogadores (0 desliga).");
-            _acceptRides = preferences.CreateEntry("AceitarCaronas", true, "Aceitar caronas no meu ônibus",
-                "Outros jogadores a pé podem subir no seu ônibus com a porta aberta e viajar sentados. Quem já está sentado continua; para tirar alguém, clique no nome na Sessão Multiplayer.");
-            _directoryUrl = preferences.CreateEntry("UrlDiretorio", DirectoryProtocol.DefaultDirectoryUrl, "URL do diretório público",
-                "Endereço HTTP/HTTPS da lista pública de servidores (deixe vazio para desativar).");
+            _remoteAudioVolume = preferences.CreateEntry("VolumeOutrosJogadores", 75, UiText.Get("mp.pref.remote_volume"),
+                UiText.Get("mp.pref.remote_volume_hint"));
+            _acceptRides = preferences.CreateEntry("AceitarCaronas", true, UiText.Get("mp.pref.rides"),
+                UiText.Get("mp.pref.rides_hint"));
+            _directoryUrl = preferences.CreateEntry("UrlDiretorio", DirectoryProtocol.DefaultDirectoryUrl, UiText.Get("mp.pref.directory"),
+                UiText.Get("mp.pref.directory_hint"));
             Servers = new ServerScreen(Trust, OpenContent, () => _directoryUrl.Value, () => PrivateRooms!.OpenCreateRoom());
             Content = new ContentScreens(() => _session, () => Servers.Screen.Abrir(), EnterLine);
             PrivateRooms = new PrivateRoomScreens(() => Servers.PlayerName, () => Servers.Password, () => Servers.Screen.Abrir(), EnterPrivateLine, SwitchPrivateVehicle, () => Servers.OpenProfileModal());
@@ -73,12 +74,12 @@ namespace PBSLoaderCommonMultiplayer.Client
             Community = new CommunityPrompt();
             DiscordRoom = new DiscordRoomPublisher(Join);
             PresencaDiscord.EntradaPedida += OnDiscordJoinRequested;
-            Menu.AcaoPrincipal(PBSLoaderCommonMultiplayerMod.ModName, "Multiplayer", "Servidores ou sala privada com amigos", Servers.Open, 10);
+            Menu.AcaoPrincipal(PBSLoaderCommonMultiplayerMod.ModName, "Multiplayer", UiText.Get("mp.menu.hint"), Servers.Open, 10);
             PainelMods.Nome(PBSLoaderCommonMultiplayerMod.ModName, "Multiplayer", Icones.Globo);
-            PainelMods.Acao(PBSLoaderCommonMultiplayerMod.ModName, "Trocar ônibus / pintura", OpenInSessionVehicleSwitch,
-                "Troca de ônibus ou pintura sem sair da sessão atual");
-            PainelMods.Acao(PBSLoaderCommonMultiplayerMod.ModName, "Sessão Multiplayer", () => Players.Toggle(),
-                $"Abre ou fecha o painel da sessão ({PlayersPanel.Shortcut})");
+            PainelMods.Acao(PBSLoaderCommonMultiplayerMod.ModName, UiText.Get("mp.menu.switch"), OpenInSessionVehicleSwitch,
+                UiText.Get("mp.menu.switch_hint"));
+            PainelMods.Acao(PBSLoaderCommonMultiplayerMod.ModName, UiText.Get("mp.session"), () => Players.Toggle(),
+                UiText.Format("mp.menu.session_hint", PlayersPanel.Shortcut));
         }
 
         internal DiscordRoomPublisher DiscordRoom { get; }
@@ -102,20 +103,20 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (Join.Joined || Sdk.Fase != Fase.Menu)
             {
                 PBSLoaderCommonUtils.Interface.Avisos.Notificar(PBSLoaderCommonMultiplayerMod.ModName, "discord", PBSLoaderCommonUtils.Interface.Gravidade.Info,
-                    "Convite do Discord", "Volte ao menu principal, fora de qualquer sessão, para entrar na sala do seu amigo.", 8f);
+                    UiText.Get("mp.discord.invite"), UiText.Get("mp.discord.go_menu"), 8f);
                 return;
             }
             _pendingDiscordJoin = null;
             string? problem = Servers.OpenForAddress(address);
             if (problem != null)
-                PBSLoaderCommonUtils.Interface.Avisos.Notificar(PBSLoaderCommonMultiplayerMod.ModName, "discord", PBSLoaderCommonUtils.Interface.Gravidade.Aviso, "Convite do Discord", problem, 8f);
+                PBSLoaderCommonUtils.Interface.Avisos.Notificar(PBSLoaderCommonMultiplayerMod.ModName, "discord", PBSLoaderCommonUtils.Interface.Gravidade.Aviso, UiText.Get("mp.discord.invite"), problem, 8f);
         }
 
         string PlayersDockTooltip()
         {
             int count = Players.TotalOnline();
             string role = Join.ActiveHost != null ? "Host · " : "";
-            return $"Sessão Multiplayer · {role}{count} online ({PlayersPanel.Shortcut})";
+            return UiText.Format("mp.session_status", role, count, PlayersPanel.Shortcut);
         }
 
         /// <summary>
@@ -252,8 +253,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             current.ChatReceived += OnChatReceived;
             current.FeedEvent += OnFeedEvent;
             string welcome = Join.ActiveHost != null
-                ? $"Sala privada \"{Join.SessionDisplayName}\" aberta"
-                : $"Conectado a {Join.SessionDisplayName}";
+                ? UiText.Format("mp.flow.room_open", Join.SessionDisplayName)
+                : UiText.Format("mp.flow.connected_to", Join.SessionDisplayName);
             Feed.Push(welcome, FeedEventKind.System);
         }
 
@@ -279,8 +280,8 @@ namespace PBSLoaderCommonMultiplayer.Client
                 PBSLoaderCommonUtils.Interface.Avisos.Notificar(
                     PBSLoaderCommonMultiplayerMod.ModName, "troca",
                     PBSLoaderCommonUtils.Interface.Gravidade.Info,
-                    "Fora de partida",
-                    "A troca rápida de ônibus só está disponível durante uma partida multiplayer.");
+                    UiText.Get("mp.flow.not_in_session"),
+                    UiText.Get("mp.flow.switch_only_in_session"));
                 return;
             }
             if (Join.IsPrivateRoom && Join.PrivateMap != null)
@@ -309,7 +310,7 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         string? EnterLine(ContentRow vehicle, string? skin)
         {
-            if (_session == null) return "O conteúdo do servidor ainda não foi lido.";
+            if (_session == null) return UiText.Get("mp.join.content_not_read");
             if (Content.InSessionMode && Join.Joined)
             {
                 string? switchError = Join.SwitchVehicle(_session, vehicle, skin);
@@ -350,8 +351,8 @@ namespace PBSLoaderCommonMultiplayer.Client
                         PBSLoaderCommonUtils.Interface.Avisos.Notificar(
                             PBSLoaderCommonMultiplayerMod.ModName, "p2p-mapa",
                             PBSLoaderCommonUtils.Interface.Gravidade.Aviso,
-                            "Mapa não encontrado",
-                            $"Instale o mapa \"{server.Info.MapName}\" na pasta de mapas para entrar nesta sala privada.");
+                            UiText.Get("mp.flow.map_missing"),
+                            UiText.Format("mp.flow.map_missing_body", server.Info.MapName));
                         return;
                     }
                     PrivateRooms.OpenJoin(server, localMap);

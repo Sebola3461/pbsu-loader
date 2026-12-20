@@ -9,12 +9,13 @@ using PBSLoaderCommonMultiplayer.Protocol.Messages;
 using PBSLoaderCommonMultiplayer.Protocol.Servers;
 using PBSLoaderCommonUtils;
 using UnityEngine.SceneManagement;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
     /// <summary>
     /// Do ônibus instalado até a sessão: aponta o jogo para o conteúdo do servidor, abre a tela de linha do jogo com
-    /// "Entrar no servidor", conecta e, ao sair (menu, queda ou Voltar), devolve tudo ao jogador.
+    /// UiText.Get("mp.join.enter_server"), conecta e, ao sair (menu, queda ou Voltar), devolve tudo ao jogador.
     /// </summary>
     internal sealed class JoinFlow : IDisposable
     {
@@ -76,7 +77,7 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal ServerConnection? Connection => _connection;
 
-        /// <summary>A partida, do "Entrar no servidor" aceito até a saída.</summary>
+        /// <summary>A partida, do UiText.Get("mp.join.enter_server") aceito até a saída.</summary>
         internal SessionClient? Game => _game;
 
         /// <summary>Último motivo de recusa ou queda, em português.</summary>
@@ -85,7 +86,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         /// <summary>Leva o ônibus e a pintura instalados à tela de linha do jogo; devolve o motivo se não der.</summary>
         internal string? OpenLineScreen(ContentSession session, ContentRow vehicleRow, string? skinName = null)
         {
-            if (session.Catalog == null || vehicleRow.Vehicle == null) return "O conteúdo do servidor ainda não foi lido.";
+            if (session.Catalog == null || vehicleRow.Vehicle == null) return UiText.Get("mp.join.content_not_read");
             CatalogMap map = session.Catalog.Map;
             string mapRoot = session.ItemRoot(ContentKind.Map, map.Name);
             string busRoot = session.ItemRoot(ContentKind.Bus, vehicleRow.ItemName);
@@ -97,10 +98,10 @@ namespace PBSLoaderCommonMultiplayer.Client
             catch (ContentRejectedException e)
             {
                 MelonLogger.Warning($"[Multiplayer] escolha recusada: {e.Message}");
-                return "O catálogo do servidor tem um nome de mapa, ônibus ou pintura que o jogo não aceita.";
+                return UiText.Get("mp.join.bad_catalog_name");
             }
             if (!File.Exists(Path.Combine(mapRoot, map.MapFile)) || !File.Exists(Path.Combine(busRoot, vehicleRow.Vehicle.Id)))
-                return "O mapa ou o ônibus sumiu da pasta do multiplayer. Volte ao conteúdo e baixe de novo.";
+                return UiText.Get("mp.join.content_gone");
 
             Leave(null);
             _session = session;
@@ -108,7 +109,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _privateMap = null;
             LastMessage = null;
             GameRedirect.Apply(selection);
-            Selecao.FluxoDaLinha(PBSLoaderCommonMultiplayerMod.ModName, "Entrar no servidor", Enter, BackToVehicles, ServerScreen.Steps, 3);
+            Selecao.FluxoDaLinha(PBSLoaderCommonMultiplayerMod.ModName, UiText.Get("mp.join.enter_server"), Enter, BackToVehicles, ServerScreen.Steps, 3);
             SceneManager.LoadScene(LineScene);
             return null;
         }
@@ -120,7 +121,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         internal string? OpenPrivateLineScreen(PrivateRoomTarget target, LocalMapInfo map, LocalBusInfo bus, string? skinName = null)
         {
             if (!target.IsHost && target.GuestEndPoint == null)
-                return "Endereço da sala privada não foi resolvido.";
+                return UiText.Get("mp.join.room_address");
             GameSelection selection;
             try
             {
@@ -129,10 +130,10 @@ namespace PBSLoaderCommonMultiplayer.Client
             catch (ContentRejectedException e)
             {
                 MelonLogger.Warning($"[Multiplayer] escolha P2P recusada: {e.Message}");
-                return "O mapa, ônibus ou pintura escolhido tem um nome que o jogo não aceita.";
+                return UiText.Get("mp.join.bad_local_name");
             }
             if (!File.Exists(Path.Combine(map.MapsFolder, map.MapFile)) || !File.Exists(Path.Combine(bus.BusesFolder, bus.Id)))
-                return "O mapa ou o ônibus não foi encontrado nas suas pastas de mods.";
+                return UiText.Get("mp.join.local_missing");
 
             Leave(null);
             _session = null;
@@ -140,7 +141,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _privateMap = map;
             LastMessage = null;
             GameRedirect.Apply(selection);
-            string button = target.IsHost ? "Criar sala e entrar" : "Entrar na sala";
+            string button = target.IsHost ? UiText.Get("mp.join.create_and_enter") : UiText.Get("mp.join.enter_room");
             Selecao.FluxoDaLinha(PBSLoaderCommonMultiplayerMod.ModName, button, Enter, BackToVehicles, ServerScreen.Steps, 3);
             SceneManager.LoadScene(LineScene);
             return null;
@@ -149,7 +150,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         /// <summary>Troca de ônibus/pintura local dentro de uma sala privada P2P sem fechar a sala nem desconectar.</summary>
         internal string? SwitchLocalVehicle(LocalMapInfo map, LocalBusInfo bus, string? skinName = null)
         {
-            if (_game == null || !Joined || _privateTarget == null) return "Você não está em uma sala privada ativa.";
+            if (_game == null || !Joined || _privateTarget == null) return UiText.Get("mp.join.not_in_room");
             GameSelection selection;
             try
             {
@@ -158,16 +159,16 @@ namespace PBSLoaderCommonMultiplayer.Client
             catch (ContentRejectedException e)
             {
                 MelonLogger.Warning($"[Multiplayer] troca P2P recusada: {e.Message}");
-                return "O ônibus ou pintura escolhido tem um nome que o jogo não aceita.";
+                return UiText.Get("mp.join.bad_bus_name");
             }
             if (!File.Exists(Path.Combine(bus.BusesFolder, bus.Id)))
-                return "O ônibus escolhido não foi encontrado na sua pasta de mods.";
+                return UiText.Get("mp.join.bus_missing");
 
             LastMessage = null;
             GameRedirect.SwitchVehicle(selection);
             _game.PrepareForVehicleSwitch(selection.Vehicle);
             Il2Cpp.ProtonConstantes.CarregaMapaAgora();
-            Notify("Trocando ônibus", $"Carregando {bus.DisplayName} sem sair da sala…", PBSLoaderCommonUtils.Interface.Gravidade.Info);
+            Notify(UiText.Get("mp.join.switching"), UiText.Format("mp.join.loading_in_room", bus.DisplayName), PBSLoaderCommonUtils.Interface.Gravidade.Info);
             return null;
         }
 
@@ -177,8 +178,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         /// </summary>
         internal string? SwitchVehicle(ContentSession session, ContentRow vehicleRow, string? skinName = null)
         {
-            if (_game == null || !Joined) return "Você não está conectado a um servidor.";
-            if (session.Catalog == null || vehicleRow.Vehicle == null) return "O conteúdo do servidor ainda não foi lido.";
+            if (_game == null || !Joined) return UiText.Get("mp.join.not_connected");
+            if (session.Catalog == null || vehicleRow.Vehicle == null) return UiText.Get("mp.join.content_not_read");
             CatalogMap map = session.Catalog.Map;
             string mapRoot = session.ItemRoot(ContentKind.Map, map.Name);
             string busRoot = session.ItemRoot(ContentKind.Bus, vehicleRow.ItemName);
@@ -190,10 +191,10 @@ namespace PBSLoaderCommonMultiplayer.Client
             catch (ContentRejectedException e)
             {
                 MelonLogger.Warning($"[Multiplayer] troca de veículo recusada: {e.Message}");
-                return "O catálogo do servidor tem um nome de mapa, ônibus ou pintura que o jogo não aceita.";
+                return UiText.Get("mp.join.bad_catalog_name");
             }
             if (!File.Exists(Path.Combine(mapRoot, map.MapFile)) || !File.Exists(Path.Combine(busRoot, vehicleRow.Vehicle.Id)))
-                return "O mapa ou o ônibus sumiu da pasta do multiplayer. Baixe o item novamente.";
+                return UiText.Get("mp.join.content_gone2");
 
             _session = session;
             LastMessage = null;
@@ -201,11 +202,11 @@ namespace PBSLoaderCommonMultiplayer.Client
             _game.PrepareForVehicleSwitch(selection.Vehicle);
             session.ClearPreviews();
             Il2Cpp.ProtonConstantes.CarregaMapaAgora();
-            Notify("Trocando ônibus", $"Carregando {vehicleRow.Name} sem sair do servidor…", PBSLoaderCommonUtils.Interface.Gravidade.Info);
+            Notify(UiText.Get("mp.join.switching"), UiText.Format("mp.join.loading_in_server", vehicleRow.Name), PBSLoaderCommonUtils.Interface.Gravidade.Info);
             return null;
         }
 
-        /// <summary>O "Entrar no servidor" da tela de linha; <paramref name="respond"/> recebe se o jogo segue para o mapa.</summary>
+        /// <summary>O UiText.Get("mp.join.enter_server") da tela de linha; <paramref name="respond"/> recebe se o jogo segue para o mapa.</summary>
         internal void Enter(Action<bool> respond)
         {
             ContentSession? session = _session;
@@ -213,7 +214,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             GameSelection? selection = GameRedirect.Selection;
             if ((session == null && privateTarget == null) || selection == null)
             {
-                Refuse(respond, "A sessão foi encerrada; volte e escolha o ônibus de novo.");
+                Refuse(respond, UiText.Get("mp.join.session_ended"));
                 return;
             }
             try
@@ -269,8 +270,8 @@ namespace PBSLoaderCommonMultiplayer.Client
                 _activeHost?.Dispose();
                 _activeHost = null;
                 string msg = e is ArgumentException
-                    ? "Nome de jogador inválido. Volte e confira o nome na tela de servidores."
-                    : (string.IsNullOrWhiteSpace(e.Message) ? "Não deu para abrir a rede." : e.Message);
+                    ? UiText.Get("mp.join.bad_player_name")
+                    : (string.IsNullOrWhiteSpace(e.Message) ? UiText.Get("mp.join.network_failed") : e.Message);
                 Refuse(respond, msg);
             }
         }
@@ -278,8 +279,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         void Refuse(Action<bool> respond, string message)
         {
             LastMessage = message;
-            Notify("Entrada recusada", message);
-            ErrorModal.Show("Entrada recusada", message);
+            Notify(UiText.Get("mp.join.refused"), message);
+            ErrorModal.Show(UiText.Get("mp.join.refused"), message);
             respond(false);
         }
 
@@ -315,12 +316,12 @@ namespace PBSLoaderCommonMultiplayer.Client
             {
                 LastMessage = null;
                 GameRedirect.EnsureSessionPrefs();
-                string where = _privateTarget != null ? _privateTarget.DisplayName : (_session?.Server.Address.ToString() ?? "servidor");
+                string where = _privateTarget != null ? _privateTarget.DisplayName : (_session?.Server.Address.ToString() ?? UiText.Get("mp.join.server_word"));
                 MelonLogger.Msg($"[Multiplayer] entrou em {where} como {handshake.Welcome!.PlayerId}, com {handshake.Welcome.Players.Count} outro(s)");
-                string title = _activeHost != null ? "Sala privada aberta" : "Conectado";
+                string title = _activeHost != null ? UiText.Get("mp.join.room_open") : UiText.Get("mp.join.connected");
                 string body = _activeHost != null
-                    ? $"Sala \"{_activeHost.Config.RoomName}\" ativa na porta {_activeHost.Port}. Aperte {PlayersPanel.Shortcut} para copiar o endereço."
-                    : $"Você entrou em {where}. Outros jogadores: {handshake.Welcome.Players.Count}.";
+                    ? UiText.Format("mp.join.room_active", _activeHost.Config.RoomName, _activeHost.Port, PlayersPanel.Shortcut)
+                    : UiText.Format("mp.join.joined", where, handshake.Welcome.Players.Count);
                 Notify(title, body, PBSLoaderCommonUtils.Interface.Gravidade.Info);
                 respond(true);
                 return;
@@ -337,7 +338,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             GameSelection? selection = GameRedirect.Selection;
             ContentSession? session = _session;
-            if (selection == null || (session == null && _privateTarget == null)) return "A sessão foi encerrada; volte e escolha o ônibus de novo.";
+            if (selection == null || (session == null && _privateTarget == null)) return UiText.Get("mp.join.session_ended");
             try
             {
                 session?.ClearPreviews();
@@ -347,16 +348,16 @@ namespace PBSLoaderCommonMultiplayer.Client
             catch (InvalidOperationException e)
             {
                 MelonLogger.Warning($"[Multiplayer] sessão recusada: {e.Message}");
-                return "O servidor mandou uma resposta de entrada inválida.";
+                return UiText.Get("mp.join.bad_welcome");
             }
         }
 
         void LoseConnection(ServerConnection connection)
         {
-            string message = connection.LostReason is RejectReason reason ? Describe(reason) : "A conexão com o servidor caiu.";
+            string message = connection.LostReason is RejectReason reason ? Describe(reason) : UiText.Get("mp.join.connection_lost");
             MelonLogger.Msg($"[Multiplayer] saiu ({connection.LostReason?.ToString() ?? "queda"})");
-            Notify("Fora do servidor", message);
-            ErrorModal.Show("Fora do servidor", message);
+            Notify(UiText.Get("mp.join.disconnected"), message);
+            ErrorModal.Show(UiText.Get("mp.join.disconnected"), message);
             Leave(message);
             SceneManager.LoadScene(MenuSceneIndex);
         }
@@ -411,28 +412,28 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal static string Describe(JoinHandshake handshake) => handshake.State switch
         {
-            JoinState.ContentChanged => "O conteúdo do servidor mudou desde o download. Volte e confira o conteúdo de novo.",
-            JoinState.IdentityMismatch => "A identidade do servidor não conferiu durante a entrada. A conexão foi bloqueada por segurança.",
-            JoinState.PasswordRequired => "Este servidor pede senha. Volte e digite a senha na tela de servidores.",
+            JoinState.ContentChanged => UiText.Get("mp.join.content_changed"),
+            JoinState.IdentityMismatch => UiText.Get("mp.join.identity_mismatch"),
+            JoinState.PasswordRequired => UiText.Get("mp.join.password_required"),
             JoinState.Rejected when handshake.Reason is RejectReason reason => Describe(reason),
-            JoinState.TimedOut => "O servidor não respondeu.",
-            _ => "A conexão com o servidor falhou.",
+            JoinState.TimedOut => UiText.Get("mp.join.timed_out"),
+            _ => UiText.Get("mp.join.failed"),
         };
 
         internal static string Describe(RejectReason reason) => reason switch
         {
-            RejectReason.ProtocolMismatch => "O servidor usa outra versão do multiplayer.",
-            RejectReason.ServerFull => "O servidor está cheio.",
-            RejectReason.WrongPassword => "Senha errada.",
-            RejectReason.InvalidName => "O servidor recusou o seu nome.",
-            RejectReason.InvalidVehicle => "O servidor recusou o ônibus escolhido.",
-            RejectReason.TooManyFromAddress => "Conexões demais a partir do seu endereço.",
-            RejectReason.Flooding => "O servidor desconectou por excesso de pacotes.",
-            RejectReason.AuthTimeout => "A entrada demorou demais.",
-            RejectReason.Kicked => "Você foi expulso do servidor.",
-            RejectReason.ServerShutdown => "O servidor foi desligado.",
-            RejectReason.MalformedHello => "O servidor não entendeu o pedido de entrada.",
-            _ => $"Recusado pelo servidor (código {(byte)reason}).",
+            RejectReason.ProtocolMismatch => UiText.Get("mp.join.protocol"),
+            RejectReason.ServerFull => UiText.Get("mp.join.full"),
+            RejectReason.WrongPassword => UiText.Get("mp.join.wrong_password"),
+            RejectReason.InvalidName => UiText.Get("mp.join.name_refused"),
+            RejectReason.InvalidVehicle => UiText.Get("mp.join.bus_refused"),
+            RejectReason.TooManyFromAddress => UiText.Get("mp.join.too_many"),
+            RejectReason.Flooding => UiText.Get("mp.join.flooding"),
+            RejectReason.AuthTimeout => UiText.Get("mp.join.auth_timeout"),
+            RejectReason.Kicked => UiText.Get("mp.join.kicked"),
+            RejectReason.ServerShutdown => UiText.Get("mp.join.shutdown"),
+            RejectReason.MalformedHello => UiText.Get("mp.join.malformed"),
+            _ => UiText.Format("mp.join.refused_code", (byte)reason),
         };
 
         public void Dispose()

@@ -960,3 +960,148 @@ mp.srv.state_incompatible	Versão diferente		Different version	Versión diferent
 mp.srv.state_not_found	Nome não encontrado		Name not found	Nombre no encontrado
 mp.room.default_skin_label	(Pintura padrão)		(Default paint)	(Pintura predeterminada)
 mp.room.switch_confirm	Carregar "{0}"{1}?\n\nO mapa será recarregado e o trajeto atual será reiniciado.{2}		Load "{0}"{1}?\n\nThe map will reload and the current route will restart.{2}	¿Cargar "{0}"{1}?\n\nEl mapa se recargará y el trayecto actual se reiniciará.{2}
+# Multiplayer: conteúdo do servidor, entrada e fluxo
+mp.content.pick_bus	Escolha o ônibus		Choose the bus	Elige el autobús
+mp.content.trail	Multiplayer · Servidor dedicado		Multiplayer · Dedicated server	Multijugador · Servidor dedicado
+mp.content.no_buses	O servidor não oferece ônibus.		The server offers no buses.	El servidor no ofrece autobuses.
+mp.content.reading	Lendo o conteúdo do servidor…		Reading the server content…	Leyendo el contenido del servidor…
+mp.content.no_skins	Este ônibus não tem pinturas cadastradas.		This bus has no registered paints.	Este autobús no tiene pinturas registradas.
+mp.content.map_no_space	Faltam {0} para o mapa, mas há apenas {1} livres no disco.		The map needs {0}, but only {1} are free on disk.	Faltan {0} para el mapa, pero solo hay {1} libres en el disco.
+mp.content.map_required_body	O mapa do servidor é obrigatório. Use o botão abaixo para instalar o mapa antes de entrar.		The server map is required. Use the button below to install the map before joining.	El mapa del servidor es obligatorio. Usa el botón de abajo para instalarlo antes de entrar.
+mp.content.map_error	Erro no mapa		Map error	Error en el mapa
+mp.content.no_space	Espaço insuficiente		Not enough space	Espacio insuficiente
+mp.content.map_required	Mapa obrigatório		Map required	Mapa obligatorio
+mp.content.switch_note	Trocar de ônibus recarrega o mapa e reinicia o trajeto atual, sem desconectar do servidor.		Switching bus reloads the map and restarts the current route, without disconnecting from the server.	Cambiar de autobús recarga el mapa y reinicia el trayecto actual, sin desconectarte del servidor.
+mp.content.server_map	Mapa do servidor		Server map	Mapa del servidor
+mp.content.map_progress	Progresso do mapa		Map progress	Progreso del mapa
+mp.content.cancel_map	Cancelar download do mapa		Cancel map download	Cancelar la descarga del mapa
+mp.content.bus_error	Erro no ônibus		Bus error	Error en el autobús
+mp.content.bus_download	Download do ônibus		Bus download	Descarga del autobús
+mp.content.progress	Progresso		Progress	Progreso
+mp.content.cancel	Cancelar download		Cancel download	Cancelar descarga
+mp.author	Autor		Author	Autor
+mp.content.gear_conductor	{0} · Cobrador		{0} · Fare collector	{0} · Cobrador
+mp.content.parking_brake	Freio de estacionamento		Parking brake	Freno de estacionamiento
+mp.content.server_value	Servidor: {0}		Server: {0}	Servidor: {0}
+mp.content.size	Tamanho		Size	Tamaño
+mp.content.server_bus	Ônibus do servidor		Server bus	Autobús del servidor
+mp.content.no_skin	Sem pintura		No paint	Sin pintura
+mp.content.click_switch	Clique em Trocar ônibus para carregar este veículo sem sair do servidor.		Click Switch bus to load this vehicle without leaving the server.	Pulsa Cambiar autobús para cargar este vehículo sin salir del servidor.
+mp.content.go_line	Avance para escolher a linha e entrar na partida.		Continue to choose the line and join the session.	Avanza para elegir la línea y entrar en la partida.
+mp.content.downloading	Baixando 		Downloading 	Descargando 
+mp.content.installed	Instalado		Installed	Instalado
+mp.content.planning_long	Conferindo o que você já tem…		Checking what you already have…	Comprobando lo que ya tienes…
+mp.content.ready_copied	Pronto para instalar (copiado dos seus mods)		Ready to install (copied from your mods)	Listo para instalar (copiado de tus mods)
+mp.content.left_to_download	Falta baixar 		Left to download: 	Falta descargar 
+mp.content.available	Disponível		Available	Disponible
+mp.content.error	Erro		Error	Error
+mp.content.planning	Conferindo…		Checking…	Comprobando…
+mp.content.pending	Pendente		Pending	Pendiente
+mp.content.ready	Pronto		Ready	Listo
+mp.content.download_prefix	Baixar 		Download 	Descargar 
+mp.content.pick_a_bus	Escolha um ônibus		Choose a bus	Elige un autobús
+mp.content.loading	Carregando…		Loading…	Cargando…
+mp.content.what_map	mapa		map	mapa
+mp.content.what_bus	ônibus		bus	autobús
+mp.content.switch_confirm	Carregar "{0}" ({1})?\n\nO mapa será recarregado e o trajeto atual será reiniciado, sem sair do servidor.		Load "{0}" ({1})?\n\nThe map will reload and the current route will restart, without leaving the server.	¿Cargar "{0}" ({1})?\n\nEl mapa se recargará y el trayecto actual se reiniciará, sin salir del servidor.
+mp.content.join_failed	Não deu para entrar no servidor		Could not join the server	No se pudo entrar en el servidor
+mp.content.map_required_prefix	O mapa do servidor é obrigatório para entrar: 		The server map is required to join: 	El mapa del servidor es obligatorio para entrar: 
+mp.content.pick_drive_bus	Escolha o ônibus que vai dirigir.		Choose the bus you will drive.	Elige el autobús que vas a conducir.
+mp.content.ready_pick_skin	Mapa e ônibus prontos. Avance para escolher a pintura.		Map and bus ready. Continue to choose the paint.	Mapa y autobús listos. Avanza para elegir la pintura.
+mp.content.go_back_bus	Volte e escolha um ônibus.		Go back and choose a bus.	Vuelve y elige un autobús.
+mp.content.pick_bus_skin	Escolha a pintura do ônibus.		Choose the bus paint.	Elige la pintura del autobús.
+mp.content.skin_ready_switch	Pintura "{0}" pronta. Clique em Trocar ônibus para aplicar sem desconectar.		Paint "{0}" ready. Click Switch bus to apply it without disconnecting.	Pintura "{0}" lista. Pulsa Cambiar autobús para aplicarla sin desconectarte.
+mp.content.skin_ready	Pintura "{0}" pronta. Avance para escolher a linha.		Paint "{0}" ready. Continue to choose the line.	Pintura "{0}" lista. Avanza para elegir la línea.
+mp.content.install_what	Instalar {0}		Install {0}	Instalar {0}
+mp.content.download_what	Baixar {0} ({1})		Download {0} ({1})	Descargar {0} ({1})
+mp.content.no_space_for	Espaço insuficiente para {0}		Not enough space for {0}	Espacio insuficiente para {0}
+mp.content.no_space_body	O download precisa de {0}, mas há apenas {1} livres no disco.\n\n		The download needs {0}, but only {1} are free on disk.\n\n	La descarga necesita {0}, pero solo hay {1} libres en el disco.\n\n
+mp.content.free_space_hint	Libere espaço antes de baixar para evitar falha no meio da instalação.		Free up space before downloading to avoid a failure halfway through the install.	Libera espacio antes de descargar para evitar un fallo a mitad de la instalación.
+mp.content.try_anyway	Tentar mesmo assim		Try anyway	Intentar de todos modos
+mp.content.download_confirm_title	Baixar {0}?		Download {0}?	¿Descargar {0}?
+mp.content.download_confirm_l1	Vão ser baixados {0} do servidor {1}. Espaço livre no disco: {2}.\n		{0} will be downloaded from server {1}. Free disk space: {2}.\n	Se descargarán {0} del servidor {1}. Espacio libre en el disco: {2}.\n
+mp.content.download_confirm_l2	O conteúdo fica na pasta do multiplayer (UserData), separado dos seus mods. Dá para cancelar e continuar depois.		The content goes to the multiplayer folder (UserData), separate from your mods. You can cancel and continue later.	El contenido queda en la carpeta del multijugador (UserData), separado de tus mods. Puedes cancelar y continuar después.
+mp.content.download_size	Baixar {0}		Download {0}	Descargar {0}
+mp.content.progress_detail	{0}% ({1} de {2})		{0}% ({1} of {2})	{0}% ({1} de {2})
+mp.join.content_not_read	O conteúdo do servidor ainda não foi lido.		The server content has not been read yet.	El contenido del servidor todavía no se ha leído.
+mp.join.bad_catalog_name	O catálogo do servidor tem um nome de mapa, ônibus ou pintura que o jogo não aceita.		The server catalog has a map, bus or paint name the game does not accept.	El catálogo del servidor tiene un nombre de mapa, autobús o pintura que el juego no acepta.
+mp.join.content_gone	O mapa ou o ônibus sumiu da pasta do multiplayer. Volte ao conteúdo e baixe de novo.		The map or bus disappeared from the multiplayer folder. Go back to the content and download it again.	El mapa o el autobús desapareció de la carpeta del multijugador. Vuelve al contenido y descárgalo de nuevo.
+mp.join.enter_server	Entrar no servidor		Join server	Entrar en el servidor
+mp.join.room_address	Endereço da sala privada não foi resolvido.		The private room address could not be resolved.	No se pudo resolver la dirección de la sala privada.
+mp.join.bad_local_name	O mapa, ônibus ou pintura escolhido tem um nome que o jogo não aceita.		The chosen map, bus or paint has a name the game does not accept.	El mapa, autobús o pintura elegido tiene un nombre que el juego no acepta.
+mp.join.local_missing	O mapa ou o ônibus não foi encontrado nas suas pastas de mods.		The map or bus was not found in your mod folders.	No se encontró el mapa o el autobús en tus carpetas de mods.
+mp.join.create_and_enter	Criar sala e entrar		Create room and join	Crear sala y entrar
+mp.join.enter_room	Entrar na sala		Join room	Entrar en la sala
+mp.join.not_in_room	Você não está em uma sala privada ativa.		You are not in an active private room.	No estás en una sala privada activa.
+mp.join.bad_bus_name	O ônibus ou pintura escolhido tem um nome que o jogo não aceita.		The chosen bus or paint has a name the game does not accept.	El autobús o la pintura elegida tiene un nombre que el juego no acepta.
+mp.join.bus_missing	O ônibus escolhido não foi encontrado na sua pasta de mods.		The chosen bus was not found in your mods folder.	No se encontró el autobús elegido en tu carpeta de mods.
+mp.join.switching	Trocando ônibus		Switching bus	Cambiando de autobús
+mp.join.loading_in_room	Carregando {0} sem sair da sala…		Loading {0} without leaving the room…	Cargando {0} sin salir de la sala…
+mp.join.not_connected	Você não está conectado a um servidor.		You are not connected to a server.	No estás conectado a un servidor.
+mp.join.content_gone2	O mapa ou o ônibus sumiu da pasta do multiplayer. Baixe o item novamente.		The map or bus disappeared from the multiplayer folder. Download the item again.	El mapa o el autobús desapareció de la carpeta del multijugador. Descarga el elemento de nuevo.
+mp.join.loading_in_server	Carregando {0} sem sair do servidor…		Loading {0} without leaving the server…	Cargando {0} sin salir del servidor…
+mp.join.session_ended	A sessão foi encerrada; volte e escolha o ônibus de novo.		The session ended; go back and choose the bus again.	La sesión terminó; vuelve y elige el autobús de nuevo.
+mp.join.bad_player_name	Nome de jogador inválido. Volte e confira o nome na tela de servidores.		Invalid player name. Go back and check the name on the servers screen.	Nombre de jugador no válido. Vuelve y revisa el nombre en la pantalla de servidores.
+mp.join.network_failed	Não deu para abrir a rede.		Could not open the network.	No se pudo abrir la red.
+mp.join.refused	Entrada recusada		Entry refused	Entrada rechazada
+mp.join.server_word	servidor		server	servidor
+mp.join.room_open	Sala privada aberta		Private room open	Sala privada abierta
+mp.join.connected	Conectado		Connected	Conectado
+mp.join.room_active	Sala "{0}" ativa na porta {1}. Aperte {2} para copiar o endereço.		Room "{0}" active on port {1}. Press {2} to copy the address.	Sala "{0}" activa en el puerto {1}. Pulsa {2} para copiar la dirección.
+mp.join.joined	Você entrou em {0}. Outros jogadores: {1}.		You joined {0}. Other players: {1}.	Entraste en {0}. Otros jugadores: {1}.
+mp.join.bad_welcome	O servidor mandou uma resposta de entrada inválida.		The server sent an invalid join response.	El servidor envió una respuesta de entrada no válida.
+mp.join.connection_lost	A conexão com o servidor caiu.		The connection to the server dropped.	Se cayó la conexión con el servidor.
+mp.join.disconnected	Fora do servidor		Disconnected from server	Fuera del servidor
+mp.join.content_changed	O conteúdo do servidor mudou desde o download. Volte e confira o conteúdo de novo.		The server content changed since the download. Go back and check the content again.	El contenido del servidor cambió desde la descarga. Vuelve y revisa el contenido de nuevo.
+mp.join.identity_mismatch	A identidade do servidor não conferiu durante a entrada. A conexão foi bloqueada por segurança.		The server identity did not match during entry. The connection was blocked for safety.	La identidad del servidor no coincidió durante la entrada. La conexión se bloqueó por seguridad.
+mp.join.password_required	Este servidor pede senha. Volte e digite a senha na tela de servidores.		This server asks for a password. Go back and type it on the servers screen.	Este servidor pide contraseña. Vuelve y escríbela en la pantalla de servidores.
+mp.join.timed_out	O servidor não respondeu.		The server did not respond.	El servidor no respondió.
+mp.join.failed	A conexão com o servidor falhou.		The connection to the server failed.	Falló la conexión con el servidor.
+mp.join.protocol	O servidor usa outra versão do multiplayer.		The server uses another multiplayer version.	El servidor usa otra versión del multijugador.
+mp.join.full	O servidor está cheio.		The server is full.	El servidor está lleno.
+mp.join.wrong_password	Senha errada.		Wrong password.	Contraseña incorrecta.
+mp.join.name_refused	O servidor recusou o seu nome.		The server refused your name.	El servidor rechazó tu nombre.
+mp.join.bus_refused	O servidor recusou o ônibus escolhido.		The server refused the chosen bus.	El servidor rechazó el autobús elegido.
+mp.join.too_many	Conexões demais a partir do seu endereço.		Too many connections from your address.	Demasiadas conexiones desde tu dirección.
+mp.join.flooding	O servidor desconectou por excesso de pacotes.		The server disconnected you for sending too many packets.	El servidor te desconectó por exceso de paquetes.
+mp.join.auth_timeout	A entrada demorou demais.		Joining took too long.	La entrada tardó demasiado.
+mp.join.kicked	Você foi expulso do servidor.		You were kicked from the server.	Te expulsaron del servidor.
+mp.join.shutdown	O servidor foi desligado.		The server was shut down.	El servidor se apagó.
+mp.join.malformed	O servidor não entendeu o pedido de entrada.		The server did not understand the join request.	El servidor no entendió la solicitud de entrada.
+mp.join.refused_code	Recusado pelo servidor (código {0}).		Refused by the server (code {0}).	Rechazado por el servidor (código {0}).
+mp.pref.content_folder	Pasta do conteúdo baixado		Downloaded content folder	Carpeta del contenido descargado
+mp.pref.content_folder_hint1	Onde fica a pasta PBSMP com os mapas e ônibus baixados dos servidores. Vazio usa a raiz do disco do jogo (ex.: C:\\PBSMP). 		Where the PBSMP folder with maps and buses downloaded from servers lives. Empty uses the root of the game's drive (e.g.: C:\\PBSMP). 	Dónde está la carpeta PBSMP con los mapas y autobuses descargados de los servidores. Vacío usa la raíz del disco del juego (ej.: C:\\PBSMP). 
+mp.pref.content_folder_hint2	Aceita só a letra de outro disco (D:) ou uma pasta (D:\\Jogos vira D:\\Jogos\\PBSMP). Vale na próxima vez que abrir um servidor.		Accepts just another drive letter (D:) or a folder (D:\\Games becomes D:\\Games\\PBSMP). Applies the next time you open a server.	Acepta solo la letra de otro disco (D:) o una carpeta (D:\\Juegos pasa a D:\\Juegos\\PBSMP). Se aplica la próxima vez que abras un servidor.
+mp.pref.animate_loading	Animar o carregamento dos ônibus		Animate bus loading	Animar la carga de los autobuses
+mp.pref.animate_loading_hint	O anel do contorno sobe e desce enquanto o ônibus de outro jogador carrega. Desligado, ele fica parado.		The outline ring moves up and down while another player's bus loads. When off, it stays still.	El anillo del contorno sube y baja mientras carga el autobús de otro jugador. Desactivado, queda quieto.
+mp.pref.chat	Mostrar chat na tela		Show chat on screen	Mostrar el chat en pantalla
+mp.pref.chat_hint	Exibe o chat multiplayer ao lado direito do radar (use a tecla configurada, padrão T, para digitar).		Shows the multiplayer chat to the right of the radar (use the configured key, T by default, to type).	Muestra el chat del multijugador a la derecha del radar (usa la tecla configurada, T por defecto, para escribir).
+mp.pref.feed	Mostrar feed de eventos		Show event feed	Mostrar el feed de eventos
+mp.pref.feed_hint	Exibe entradas, saídas e trocas de ônibus no canto superior direito durante a partida.		Shows joins, leaves and bus switches in the top right corner during the session.	Muestra entradas, salidas y cambios de autobús en la esquina superior derecha durante la partida.
+mp.pref.cache	Cota do cache visual (MB)		Visual cache quota (MB)	Cuota de la caché visual (MB)
+mp.pref.cache_hint	Espaço máximo em disco para os pacotes de visualização dos ônibus remotos (padrão 5120 MB = 5 GB).		Maximum disk space for remote bus visual packages (default 5120 MB = 5 GB).	Espacio máximo en disco para los paquetes visuales de los autobuses remotos (predeterminado 5120 MB = 5 GB).
+mp.pref.lod0	Máximo de ônibus em detalhe total (LOD0)		Maximum buses at full detail (LOD0)	Máximo de autobuses con detalle total (LOD0)
+mp.pref.lod0_hint	Quantos ônibus próximos sobem para o modelo completo ao mesmo tempo, com sombra (padrão {0}).		How many nearby buses switch to the full model at the same time, with shadows (default {0}).	Cuántos autobuses cercanos pasan al modelo completo a la vez, con sombra (predeterminado {0}).
+mp.pref.lod1	Máximo de ônibus em detalhe médio (LOD1)		Maximum buses at medium detail (LOD1)	Máximo de autobuses con detalle medio (LOD1)
+mp.pref.lod1_hint	Quantos ônibus até 150 m ficam no modelo médio; os demais usam o modelo leve (padrão {0}).		How many buses within 150 m use the medium model; the rest use the light model (default {0}).	Cuántos autobuses a menos de 150 m usan el modelo medio; los demás usan el modelo ligero (predeterminado {0}).
+mp.pref.remote_volume	Volume dos outros jogadores (%)		Other players' volume (%)	Volumen de los otros jugadores (%)
+mp.pref.remote_volume_hint	Volume de 0 a 100 para motor, portas e sinais sonoros dos ônibus de outros jogadores (0 desliga).		Volume from 0 to 100 for engine, doors and sound signals of other players' buses (0 turns it off).	Volumen de 0 a 100 para motor, puertas y señales sonoras de los autobuses de otros jugadores (0 lo apaga).
+mp.pref.rides	Aceitar caronas no meu ônibus		Accept riders on my bus	Aceptar pasajeros en mi autobús
+mp.pref.rides_hint	Outros jogadores a pé podem subir no seu ônibus com a porta aberta e viajar sentados. Quem já está sentado continua; para tirar alguém, clique no nome na Sessão Multiplayer.		Other players on foot can board your bus through an open door and ride seated. Whoever is already seated stays; to remove someone, click their name in the Multiplayer Session.	Otros jugadores a pie pueden subir a tu autobús con la puerta abierta y viajar sentados. Quien ya está sentado sigue; para sacar a alguien, pulsa su nombre en la Sesión Multijugador.
+mp.pref.directory	URL do diretório público		Public directory URL	URL del directorio público
+mp.pref.directory_hint	Endereço HTTP/HTTPS da lista pública de servidores (deixe vazio para desativar).		HTTP/HTTPS address of the public server list (leave empty to turn it off).	Dirección HTTP/HTTPS de la lista pública de servidores (déjala vacía para desactivarla).
+mp.menu.hint	Servidores ou sala privada com amigos		Servers or a private room with friends	Servidores o sala privada con amigos
+mp.menu.switch	Trocar ônibus / pintura		Switch bus / paint	Cambiar autobús / pintura
+mp.menu.switch_hint	Troca de ônibus ou pintura sem sair da sessão atual		Switch bus or paint without leaving the current session	Cambia de autobús o pintura sin salir de la sesión actual
+mp.session	Sessão Multiplayer		Multiplayer Session	Sesión Multijugador
+mp.menu.session_hint	Abre ou fecha o painel da sessão ({0})		Opens or closes the session panel ({0})	Abre o cierra el panel de la sesión ({0})
+mp.discord.invite	Convite do Discord		Discord invite	Invitación de Discord
+mp.discord.go_menu	Volte ao menu principal, fora de qualquer sessão, para entrar na sala do seu amigo.		Go back to the main menu, outside any session, to join your friend's room.	Vuelve al menú principal, fuera de cualquier sesión, para entrar en la sala de tu amigo.
+mp.session_status	Sessão Multiplayer · {0}{1} online ({2})		Multiplayer Session · {0}{1} online ({2})	Sesión Multijugador · {0}{1} en línea ({2})
+mp.flow.room_open	Sala privada "{0}" aberta		Private room "{0}" open	Sala privada "{0}" abierta
+mp.flow.connected_to	Conectado a {0}		Connected to {0}	Conectado a {0}
+mp.flow.not_in_session	Fora de partida		Not in a session	Fuera de partida
+mp.flow.switch_only_in_session	A troca rápida de ônibus só está disponível durante uma partida multiplayer.		Quick bus switching is only available during a multiplayer session.	El cambio rápido de autobús solo está disponible durante una partida multijugador.
+mp.flow.map_missing	Mapa não encontrado		Map not found	Mapa no encontrado
+mp.flow.map_missing_body	Instale o mapa "{0}" na pasta de mapas para entrar nesta sala privada.		Install the map "{0}" in the maps folder to join this private room.	Instala el mapa "{0}" en la carpeta de mapas para entrar en esta sala privada.
+mp.content.map_named	Mapa {0}		Map {0}	Mapa {0}

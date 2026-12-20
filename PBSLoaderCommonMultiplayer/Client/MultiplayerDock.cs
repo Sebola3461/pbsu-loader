@@ -3,6 +3,7 @@ using PBSLoaderCommonInterface;
 using PBSLoaderCommonUtils;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -67,7 +68,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _isPlayersOpen = isPlayersOpen;
             _onSwitchVehicle = onSwitchVehicle;
             _onTogglePlayers = onTogglePlayers;
-            _playersTooltip = playersTooltip ?? (() => $"Sessão Multiplayer ({PlayersPanel.Shortcut})");
+            _playersTooltip = playersTooltip ?? (() => UiText.Format("mp.dock.session", PlayersPanel.Shortcut));
         }
 
         internal void Tick()
@@ -160,7 +161,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             container.anchoredPosition = new Vector2(EdgeMargin, 0f);
             container.sizeDelta = new Vector2(ButtonSize, ButtonSize * 2f + ButtonSpacing);
 
-            _busButton = CreateButton(container, "TrocarOnibus", Icones.Onibus, "BUS", "Trocar ônibus / pintura",
+            _busButton = CreateButton(container, "TrocarOnibus", Icones.Onibus, "BUS", UiText.Get("mp.menu.switch"),
                 yOffset: (ButtonSize + ButtonSpacing) * 0.5f, _onSwitchVehicle);
             _playersButton = CreateButton(container, "Jogadores", Icones.Pessoas, "MP", _playersTooltip(),
                 yOffset: -(ButtonSize + ButtonSpacing) * 0.5f, _onTogglePlayers);

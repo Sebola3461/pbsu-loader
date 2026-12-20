@@ -4,6 +4,7 @@ using PBSLoaderCommonInterface;
 using PBSLoaderCommonUtils;
 using UnityEngine;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -101,8 +102,8 @@ namespace PBSLoaderCommonMultiplayer.Client
                     : Mathf.Clamp01(1f - (dist - FadeStartMetres) / (MaxDistanceMetres - FadeStartMetres));
 
                 string statusTag = onFoot
-                    ? "  ·  a pé"
-                    : (!puppet.CollidersEnabled && dist < 80f ? "  ·  sem colisão" : "");
+                    ? UiText.Get("mp.nick.walking")
+                    : (!puppet.CollidersEnabled && dist < 80f ? UiText.Get("mp.nick.no_collision") : "");
                 string text = dist >= DistanceLabelThresholdMetres
                     ? $"{puppet.Player.Name}  ·  {Mathf.RoundToInt(dist)} m{statusTag}"
                     : puppet.Player.Name + statusTag;

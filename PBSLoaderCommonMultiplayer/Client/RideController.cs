@@ -9,6 +9,7 @@ using PBSLoaderCommonUtils.Entrada;
 using PBSLoaderCommonUtils.Interface;
 using PBSLoaderCommonUtils.Partida;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -56,11 +57,11 @@ namespace PBSLoaderCommonMultiplayer.Client
             _seats = seats;
             _features = features;
             Avatars = new RideAvatars(rides, roster, puppets, seats);
-            _key = Atalhos.Registrar(PBSLoaderCommonMultiplayerMod.ModName, "Carona", "Pedir carona / descer", "F",
-                descricao: "A pé, perto de um ônibus de outro jogador com a porta aberta, pede carona; sentado, desce.",
+            _key = Atalhos.Registrar(PBSLoaderCommonMultiplayerMod.ModName, "Carona", UiText.Get("mp.ride.key"), "F",
+                descricao: UiText.Get("mp.ride.key_hint"),
                 soComPainel: true);
-            _seatKey = Atalhos.Registrar(PBSLoaderCommonMultiplayerMod.ModName, "TrocarBanco", "Trocar de banco na carona", "E",
-                descricao: "Sentado de carona, olhando para um banco livre, muda para ele.", soComPainel: true);
+            _seatKey = Atalhos.Registrar(PBSLoaderCommonMultiplayerMod.ModName, "TrocarBanco", UiText.Get("mp.ride.seat_key"), "E",
+                descricao: UiText.Get("mp.ride.seat_key_hint"), soComPainel: true);
             _roster.PlayerRemoved += OnPlayerRemoved;
         }
 
@@ -96,9 +97,9 @@ namespace PBSLoaderCommonMultiplayer.Client
                 return;
             }
             if (state.IsRiding && state.DriverId == own && former != own)
-                Notify("passageiro", Gravidade.Info, $"{NameOf(state.PassengerId)} subiu no seu ônibus", "Para tirar, abra a Sessão Multiplayer e clique no nome.");
+                Notify("passageiro", Gravidade.Info, UiText.Format("mp.ride.boarded", NameOf(state.PassengerId)), UiText.Get("mp.ride.boarded_hint"));
             else if (!state.IsRiding && former != 0 && former == own)
-                Notify("passageiro", Gravidade.Info, $"{NameOf(state.PassengerId)} desceu do seu ônibus");
+                Notify("passageiro", Gravidade.Info, UiText.Format("mp.ride.left_bus", NameOf(state.PassengerId)));
         }
 
         internal void Handle(RideRefused refused)
@@ -106,7 +107,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (refused.DriverId != _pendingDriver) return;
             _pendingDriver = 0;
             LastRefusal = refused.Reason;
-            Notify("recusa", Gravidade.Aviso, "Carona recusada", RefusalText(refused.Reason));
+            Notify("recusa", Gravidade.Aviso, UiText.Get("mp.ride.refused"), RefusalText(refused.Reason));
         }
 
         internal void Handle(RideOptions options) => Rides.Apply(options);
@@ -119,7 +120,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             int seat = Rides.NearestFreeSeat(driverId, seats, LocalVehicleCapture.ToNumerics(AndarAPe.PosicaoPe), own);
             if (seat < 0)
             {
-                Notify("recusa", Gravidade.Aviso, "Ônibus lotado", "Todos os bancos estão ocupados.");
+                Notify("recusa", Gravidade.Aviso, UiText.Get("mp.ride.full"), UiText.Get("mp.ride.full_body"));
                 return false;
             }
             _connection.Send(new RideRequest(driverId, (byte)seat).Encode(), reliable: true);
@@ -159,7 +160,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (_pendingDriver != 0 && timeSeconds - _pendingSince > RequestTimeoutSeconds)
             {
                 _pendingDriver = 0;
-                Notify("recusa", Gravidade.Aviso, "Carona sem resposta", "O servidor não respondeu ao pedido.");
+                Notify("recusa", Gravidade.Aviso, UiText.Get("mp.ride.no_answer"), UiText.Get("mp.ride.no_answer_body"));
             }
             if (View.Active) TickRiding(timeSeconds);
             else
@@ -213,7 +214,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             AndarAPe.Subir(forcar: true);
             View.Begin();
             MelonLogger.Msg($"[Multiplayer] de carona com {NameOf(state.DriverId)} no banco {state.SeatIndex}");
-            Notify("carona", Gravidade.Info, $"De carona com {NameOf(state.DriverId)}", $"{KeyName}: descer. Para trocar de lugar, olhe para um banco livre e aperte {_seatKey.Combinacao}.");
+            Notify("carona", Gravidade.Info, UiText.Format("mp.ride.riding_with", NameOf(state.DriverId)), UiText.Format("mp.ride.riding_hint", KeyName, _seatKey.Combinacao));
         }
 
         void TickRiding(float timeSeconds)
@@ -268,7 +269,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             AimedSeat = seat;
             string key = _seatKey.Combinacao.ToString();
             bool show = seat >= 0 && key.Length > 0;
-            Avisos.Definir(NoticeOwner, "trocar-banco", show, Gravidade.Info, show ? $"{key}: sentar neste banco" : "");
+            Avisos.Definir(NoticeOwner, "trocar-banco", show, Gravidade.Info, show ? UiText.Format("mp.ride.sit_here", key) : "");
         }
 
         ushort FindOffer()
@@ -309,49 +310,49 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             if (_warnedLegacyWalk || !_features().HasRides) return;
             _warnedLegacyWalk = true;
-            Notify("freewalk", Gravidade.Aviso, "Carona indisponível com o FreeWalk avulso",
-                "Remova FreeWalk.dll da pasta Mods: o andar a pé do PBSLoader faz o mesmo e permite pegar carona.");
+            Notify("freewalk", Gravidade.Aviso, UiText.Get("mp.ride.freewalk"),
+                UiText.Get("mp.ride.freewalk_body"));
         }
 
         void ShowOffer(ushort driverId)
         {
             OfferedDriver = driverId;
             bool show = driverId != 0 && KeyName.Length > 0;
-            Avisos.Definir(NoticeOwner, "pedir-carona", show, Gravidade.Info, show ? $"{KeyName}: pedir carona a {NameOf(driverId)}" : "");
+            Avisos.Definir(NoticeOwner, "pedir-carona", show, Gravidade.Info, show ? UiText.Format("mp.ride.ask", KeyName, NameOf(driverId)) : "");
         }
 
         void OnPlayerRemoved(RemotePlayer player) => Rides.RemovePlayer(player.Id);
 
-        string NameOf(ushort playerId) => _roster.TryGet(playerId, out RemotePlayer player) ? player.Name : "outro jogador";
+        string NameOf(ushort playerId) => _roster.TryGet(playerId, out RemotePlayer player) ? player.Name : UiText.Get("mp.another_player");
 
         static void Notify(string id, Gravidade severity, string title, string? detail = null) =>
             Avisos.Notificar(NoticeOwner, id, severity, title, detail, 5f);
 
         internal static string RefusalText(RideRefusal reason) => reason switch
         {
-            RideRefusal.Unavailable => "Carona está desligada nesta sessão.",
-            RideRefusal.DriverNotFound => "Esse motorista saiu da sessão.",
-            RideRefusal.NotAccepting => "O motorista não está aceitando caronas.",
-            RideRefusal.SeatInvalid => "Esse banco não existe mais.",
-            RideRefusal.SeatTaken => "Alguém sentou nesse banco antes.",
-            RideRefusal.DoorsClosed => "As portas do ônibus fecharam.",
-            RideRefusal.TooFar => "Chegue mais perto do ônibus.",
-            RideRefusal.NotWalking => "Desça do seu ônibus para pedir carona.",
-            RideRefusal.OwnBus => "Esse ônibus é o seu.",
-            RideRefusal.DriverIsRiding => "O motorista está de carona em outro ônibus.",
-            RideRefusal.HasPassengers => "Há passageiros no seu ônibus.",
-            RideRefusal.AlreadyRiding => "Você já está de carona.",
-            RideRefusal.Ejected => "O motorista tirou você deste ônibus.",
-            _ => "Pedido recusado.",
+            RideRefusal.Unavailable => UiText.Get("mp.ride.r_unavailable"),
+            RideRefusal.DriverNotFound => UiText.Get("mp.ride.r_driver_gone"),
+            RideRefusal.NotAccepting => UiText.Get("mp.ride.r_not_accepting"),
+            RideRefusal.SeatInvalid => UiText.Get("mp.ride.r_seat_invalid"),
+            RideRefusal.SeatTaken => UiText.Get("mp.ride.r_seat_taken"),
+            RideRefusal.DoorsClosed => UiText.Get("mp.ride.r_doors"),
+            RideRefusal.TooFar => UiText.Get("mp.ride.r_too_far"),
+            RideRefusal.NotWalking => UiText.Get("mp.ride.r_not_walking"),
+            RideRefusal.OwnBus => UiText.Get("mp.ride.r_own"),
+            RideRefusal.DriverIsRiding => UiText.Get("mp.ride.r_driver_riding"),
+            RideRefusal.HasPassengers => UiText.Get("mp.ride.r_has_passengers"),
+            RideRefusal.AlreadyRiding => UiText.Get("mp.ride.r_already"),
+            RideRefusal.Ejected => UiText.Get("mp.ride.r_ejected"),
+            _ => UiText.Get("mp.ride.r_other"),
         };
 
         internal static string EndText(RideChange change) => change switch
         {
-            RideChange.Left => "Você desceu da carona",
-            RideChange.Ejected => "O motorista tirou você do ônibus",
-            RideChange.DriverGone => "O motorista saiu ou trocou de ônibus",
-            RideChange.SeatRemoved => "Seu banco deixou de existir",
-            _ => "A carona acabou",
+            RideChange.Left => UiText.Get("mp.ride.e_left"),
+            RideChange.Ejected => UiText.Get("mp.ride.e_ejected"),
+            RideChange.DriverGone => UiText.Get("mp.ride.e_driver_gone"),
+            RideChange.SeatRemoved => UiText.Get("mp.ride.e_seat_removed"),
+            _ => UiText.Get("mp.ride.e_other"),
         };
 
         /// <summary>Troca de cena ou de ônibus: devolve a câmera e some com os bonecos; o servidor encerra a carona.</summary>

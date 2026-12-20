@@ -5,6 +5,7 @@ using System.Text;
 using PBSLoaderCommonInterface;
 using PBSLoaderCommonUtils;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -71,12 +72,12 @@ namespace PBSLoaderCommonMultiplayer.Client
         internal void ShowNow()
         {
             Telas.Aviso(
-                "Grupo oficial no Facebook",
-                "Agora temos um grupo oficial no Facebook para tirar dúvidas sobre o PBSLoader e o Multiplayer, compartilhar mods, reportar problemas e encontrar a galera para jogar!\n\nParticipe do nosso grupo no Facebook.",
-                "Abrir grupo no Facebook",
+                UiText.Get("mp.fb.title"),
+                UiText.Get("mp.fb.body"),
+                UiText.Get("mp.fb.open"),
                 OpenTarget,
-                "Agora não",
-                "Não mostrar novamente",
+                UiText.Get("common.not_now"),
+                UiText.Get("mp.fb.dismiss"),
                 DismissForever);
         }
 

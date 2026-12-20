@@ -9,6 +9,7 @@ using PBSLoaderCommonUtils.Entrada;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -93,10 +94,10 @@ namespace PBSLoaderCommonMultiplayer.Client
             Shortcut = Atalhos.Registrar(
                 PBSLoaderCommonMultiplayerMod.ModName,
                 "Chat",
-                "Chat multiplayer",
+                UiText.Get("mp.chat.key"),
                 "T",
                 OnShortcutPressed,
-                "Abre o chat para enviar mensagens durante uma partida multiplayer");
+                UiText.Get("mp.chat.key_hint"));
         }
 
         internal Atalho Shortcut { get; }
@@ -424,7 +425,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             titleTxt.fontStyle = FontStyle.Bold;
             titleTxt.alignment = TextAnchor.MiddleLeft;
             titleTxt.color = Color.white;
-            titleTxt.text = "CHAT MULTIPLAYER";
+            titleTxt.text = UiText.Get("mp.chat.title");
             titleTxt.raycastTarget = false;
 
             var hintGo = new GameObject("Dica");
@@ -439,7 +440,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             hintTxt.fontSize = 11;
             hintTxt.alignment = TextAnchor.MiddleRight;
             hintTxt.color = MutedText;
-            hintTxt.text = "Enter enviar · Esc fechar";
+            hintTxt.text = UiText.Get("mp.chat.hint");
             hintTxt.raycastTarget = false;
 
             // Área de rolagem das mensagens (entre o cabeçalho e o campo de texto).
@@ -525,7 +526,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _placeholderText.fontStyle = FontStyle.Italic;
             _placeholderText.alignment = TextAnchor.MiddleLeft;
             _placeholderText.color = MutedText;
-            _placeholderText.text = "Digite uma mensagem…";
+            _placeholderText.text = UiText.Get("mp.chat.placeholder");
             _placeholderText.raycastTarget = false;
 
             _input = _inputBarGo.AddComponent<InputField>();

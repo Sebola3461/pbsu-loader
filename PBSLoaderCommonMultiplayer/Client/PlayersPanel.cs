@@ -6,6 +6,7 @@ using PBSLoaderCommonInterface;
 using PBSLoaderCommonMultiplayer.Protocol.Messages;
 using PBSLoaderCommonMultiplayer.Protocol.Sync;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -46,50 +47,50 @@ namespace PBSLoaderCommonMultiplayer.Client
             _leaveToMenu = leaveToMenu;
             _activeHost = activeHost ?? (() => null);
 
-            _panel = Paineis.Criar(PBSLoaderCommonMultiplayerMod.ModName, "jogadores", "Sessão Multiplayer", Shortcut);
+            _panel = Paineis.Criar(PBSLoaderCommonMultiplayerMod.ModName, "jogadores", UiText.Get("mp.session"), Shortcut);
             _panel.Largura = 460f;
             _panel
                 .Abas(() => _tab, i => _tab = Math.Clamp(i, 0, 1),
-                    () => $"Jogadores ({TotalOnline()})",
-                    () => "Opções")
+                    () => UiText.Format("mp.players.tab_players", TotalOnline()),
+                    () => UiText.Get("mods.options"))
                 .Se(() => _tab == 0 && _game() == null)
-                .Alerta(() => "Você não está em uma partida multiplayer no momento.", NivelAlerta.Info, "Fora de sessão")
+                .Alerta(() => UiText.Get("mp.players.not_in_session"), NivelAlerta.Info, UiText.Get("mp.players.out_of_session"))
                 .FimSe()
                 .Se(() => _tab == 0 && _game() != null)
-                .Valor("Sessão", () => _activeHost() != null ? $"{_sessionName()} (Host)" : _sessionName())
-                .Valor("Mapa", () => _mapName() ?? "—")
+                .Valor(UiText.Get("mp.players.session"), () => _activeHost() != null ? UiText.Format("mp.players.session_host", _sessionName()) : _sessionName())
+                .Valor(UiText.Get("mods.origin_map"), () => _mapName() ?? "—")
                 .FimSe()
                 .Se(() => _tab == 0 && _activeHost() != null)
-                .Secao("Sua sala privada")
-                .Valor("Endereço", HostAddressText)
-                .BotaoAcao("Copiar endereço para amigos", CopyHostAddress, icone: Icones.Link)
-                .Alerta(() => "Fechar o jogo ou voltar ao menu principal encerra a sala para todos os amigos.", NivelAlerta.Info)
+                .Secao(UiText.Get("mp.players.your_room"))
+                .Valor(UiText.Get("mp.players.address"), HostAddressText)
+                .BotaoAcao(UiText.Get("mp.players.copy_address"), CopyHostAddress, icone: Icones.Link)
+                .Alerta(() => UiText.Get("mp.players.host_note"), NivelAlerta.Info)
                 .FimSe()
                 .Se(() => _tab == 0 && _game() != null)
-                .Secao("Na pista")
+                .Secao(UiText.Get("mp.players.on_road"))
                 .Texto(Summary)
-                .Lista(Rows, r => r.Name, OnRowClicked, detalhe: r => r.Detail, altura: 0f, vazio: "Nenhum jogador conectado.")
-                .Secao("Ações")
-                .BotaoAcao("Trocar ônibus / pintura", () =>
+                .Lista(Rows, r => r.Name, OnRowClicked, detalhe: r => r.Detail, altura: 0f, vazio: UiText.Get("mp.players.none"))
+                .Secao(UiText.Get("mods.actions"))
+                .BotaoAcao(UiText.Get("mp.menu.switch"), () =>
                 {
                     _panel.Fechar();
                     openVehicleSwitch();
                 }, icone: Icones.Onibus)
-                .BotaoAcao("Sair da sessão", ConfirmLeave, perigo: true, icone: Icones.Desligar)
+                .BotaoAcao(UiText.Get("mp.players.leave"), ConfirmLeave, perigo: true, icone: Icones.Desligar)
                 .FimSe()
                 .Se(() => _tab == 1)
-                .Secao("Carona")
+                .Secao(UiText.Get("mp.players.rides"))
                 .Preferencia(acceptRides)
-                .Secao("Áudio e visual")
+                .Secao(UiText.Get("mp.players.audio_visual"))
                 .Preferencia(remoteVolume, 0f, 100f, 5f)
                 .Preferencia(chatVisible)
                 .Preferencia(feedVisible)
                 .Preferencia(animate)
-                .SecaoRecolhivel("Diagnóstico técnico", () => _showDiagnostics, v => _showDiagnostics = v)
+                .SecaoRecolhivel(UiText.Get("mp.players.diagnostics"), () => _showDiagnostics, v => _showDiagnostics = v)
                 .FimSe()
                 .Se(() => _tab == 1 && _showDiagnostics)
-                .Valor("Proteção anti-colisão", () => _game() == null ? "—" : _game()!.IsLocalProtected ? "Ativa (spawn)" : "Desativada")
-                .Valor("Visual P2P", () => _game() is { IsPrivateRoom: true } g ? (g.LocalVisualStatus ?? "—") : "Servidor dedicado")
+                .Valor(UiText.Get("mp.players.spawn_protection"), () => _game() == null ? "—" : _game()!.IsLocalProtected ? UiText.Get("mp.players.protection_on") : UiText.Get("mp.players.protection_off"))
+                .Valor(UiText.Get("mp.players.p2p_visual"), () => _game() is { IsPrivateRoom: true } g ? (g.LocalVisualStatus ?? "—") : UiText.Get("mp.players.dedicated"))
                 .FimSe();
         }
 
@@ -112,7 +113,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             PrivateRoomHost? host = _activeHost();
             if (host == null) return "—";
             IReadOnlyList<ShareableAddress> addrs = PrivateRoomHost.DetectShareAddresses(host.Port);
-            return addrs.Count > 0 ? $"{addrs[0].AddressText} ({addrs[0].Label})" : $"porta UDP {host.Port}";
+            return addrs.Count > 0 ? $"{addrs[0].AddressText} ({addrs[0].Label})" : UiText.Format("mp.players.udp_port", host.Port);
         }
 
         void CopyHostAddress()
@@ -125,8 +126,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             PBSLoaderCommonUtils.Interface.Avisos.Notificar(
                 PBSLoaderCommonMultiplayerMod.ModName, "p2p-ip",
                 PBSLoaderCommonUtils.Interface.Gravidade.Info,
-                "Endereço copiado",
-                $"Envie {addr} para seus amigos colarem em Adicionar IP.");
+                UiText.Get("mp.room.address_copied"),
+                UiText.Format("mp.players.address_copied_body", addr));
         }
 
         void OnRowClicked(Row row)
@@ -136,29 +137,29 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (game != null && game.Roster.OwnId is ushort own && game.Rides.Rides.RideOf(row.PlayerId)?.DriverId == own)
             {
                 Telas.Confirmar(
-                    "Tirar do ônibus",
-                    $"Deseja tirar {row.Name} do seu ônibus? Essa pessoa só poderá subir de novo depois que você trocar de ônibus.",
-                    "Tirar",
+                    UiText.Get("mp.players.eject_title"),
+                    UiText.Format("mp.players.eject_body", row.Name),
+                    UiText.Get("mp.players.eject"),
                     () => game.Rides.Eject(row.PlayerId));
                 return;
             }
             PrivateRoomHost? host = _activeHost();
             if (host == null) return;
             Telas.Confirmar(
-                "Expulsar jogador",
-                $"Deseja expulsar {row.Name} da sua sala privada?",
-                "Expulsar",
+                UiText.Get("mp.players.kick_title"),
+                UiText.Format("mp.players.kick_body", row.Name),
+                UiText.Get("mp.players.kick"),
                 () => host.Kick(row.PlayerId));
         }
 
         void ConfirmLeave()
         {
             bool isHost = _activeHost() != null;
-            string title = isHost ? "Encerrar sala privada?" : "Sair da sessão?";
+            string title = isHost ? UiText.Get("mp.players.end_room_title") : UiText.Get("mp.players.leave_title");
             string body = isHost
-                ? "Você é o Host desta sala. Voltar ao menu principal vai encerrar a sala e desconectar todos os amigos conectados."
-                : "Você vai desconectar da partida atual e voltar ao menu principal.";
-            string confirm = isHost ? "Encerrar sala" : "Sair";
+                ? UiText.Get("mp.players.end_room_body")
+                : UiText.Get("mp.players.leave_body");
+            string confirm = isHost ? UiText.Get("mp.players.end_room") : UiText.Get("mp.players.leave_short");
             Telas.Confirmar(title, body, confirm, () =>
             {
                 _panel.Fechar();
@@ -173,11 +174,11 @@ namespace PBSLoaderCommonMultiplayer.Client
             int others = game.Roster.Players.Count;
             if (game.IsPrivateRoom)
             {
-                if (others == 0) return "Só você está na sala privada.";
-                string hint = _activeHost() != null ? " Clique em um nome para expulsar." : "";
-                return $"Você e mais {others} amigo{(others == 1 ? "" : "s")} na sala.{hint}";
+                if (others == 0) return UiText.Get("mp.players.alone_room");
+                string hint = _activeHost() != null ? UiText.Get("mp.players.click_to_kick") : "";
+                return others == 1 ? UiText.Format("mp.players.one_friend", hint) : UiText.Format("mp.players.n_friends", others, hint);
             }
-            return others == 0 ? "Só você está no servidor." : $"Você e mais {others} jogador{(others == 1 ? "" : "es")}.";
+            return others == 0 ? UiText.Get("mp.players.alone_server") : (others == 1 ? UiText.Get("mp.players.one_player") : UiText.Format("mp.players.n_players", others));
         }
 
         IReadOnlyList<Row> Rows()
@@ -189,9 +190,9 @@ namespace PBSLoaderCommonMultiplayer.Client
             var rows = new List<Row>(game.Roster.Players.Count + 1);
 
             string rawLocal = (_localPlayerName() ?? "").Trim();
-            string localBase = rawLocal.Length > 0 ? rawLocal : "Você";
-            string localName = isHost ? $"{localBase} (você · Host)" : $"{localBase} (você)";
-            string localState = RideStatus(game, game.Roster.OwnId ?? 0) ?? (game.IsLocalWalking ? "a pé" : "dirigindo");
+            string localBase = rawLocal.Length > 0 ? rawLocal : UiText.Get("mp.players.you");
+            string localName = isHost ? UiText.Format("mp.players.you_host", localBase) : UiText.Format("mp.players.you_suffix", localBase);
+            string localState = RideStatus(game, game.Roster.OwnId ?? 0) ?? (game.IsLocalWalking ? UiText.Get("mp.players.walking") : UiText.Get("mp.players.driving"));
             rows.Add(new Row(game.Roster.OwnId ?? 0, IsLocal: true, localName, $"{VehicleName(game.LocalVehicle.VehicleId)} · {localState}", -1f));
 
             var remotes = new List<Row>(game.Roster.Players.Count);
@@ -199,8 +200,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             {
                 game.Puppets.TryGet(player.Id, out RemotePuppet? puppet);
                 float? distance = puppet?.DistanceToCamera;
-                string where = distance == null ? "localizando…" : FormatDistance(distance.Value);
-                string status = RideStatus(game, player.Id) ?? (game.IsPlayerWalking(player.Id) ? "a pé" : Status(puppet, p2p));
+                string where = distance == null ? UiText.Get("mp.players.locating") : FormatDistance(distance.Value);
+                string status = RideStatus(game, player.Id) ?? (game.IsPlayerWalking(player.Id) ? UiText.Get("mp.players.walking") : Status(puppet, p2p));
                 remotes.Add(new Row(player.Id, IsLocal: false, player.Name, $"{VehicleName(player.Vehicle.VehicleId)} · {where} · {status}", distance ?? float.MaxValue));
             }
             remotes.Sort((a, b) =>
@@ -216,9 +217,9 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             RideState? ride = game.Rides.Rides.RideOf(playerId);
             if (ride == null) return null;
-            if (ride.DriverId == game.Roster.OwnId) return "no seu ônibus (clique para tirar)";
-            string driver = game.Roster.TryGet(ride.DriverId, out RemotePlayer d) ? d.Name : "outro jogador";
-            return $"de carona com {driver}";
+            if (ride.DriverId == game.Roster.OwnId) return UiText.Get("mp.players.on_your_bus");
+            string driver = game.Roster.TryGet(ride.DriverId, out RemotePlayer d) ? d.Name : UiText.Get("mp.another_player");
+            return UiText.Format("mp.players.riding_with", driver);
         }
 
         static string FormatDistance(float metres) =>
@@ -231,20 +232,20 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         static string Status(RemotePuppet? puppet, bool p2p)
         {
-            if (puppet == null) return "aguardando";
-            if (puppet.ActiveDisplay == Protocol.Visual.DisplayLod.Lod0) return "visível";
-            if (puppet.ActiveDisplay == Protocol.Visual.DisplayLod.Lod1) return "visível (distante)";
-            if (puppet.ActiveDisplay == Protocol.Visual.DisplayLod.Lod2) return "visível (longe)";
-            if (puppet.DesiredDisplay == Protocol.Visual.DisplayLod.Hidden && puppet.DistanceToCamera != null) return "fora de alcance";
+            if (puppet == null) return UiText.Get("mp.players.waiting");
+            if (puppet.ActiveDisplay == Protocol.Visual.DisplayLod.Lod0) return UiText.Get("mp.players.visible");
+            if (puppet.ActiveDisplay == Protocol.Visual.DisplayLod.Lod1) return UiText.Get("mp.players.visible_far");
+            if (puppet.ActiveDisplay == Protocol.Visual.DisplayLod.Lod2) return UiText.Get("mp.players.visible_very_far");
+            if (puppet.DesiredDisplay == Protocol.Visual.DisplayLod.Hidden && puppet.DistanceToCamera != null) return UiText.Get("mp.players.out_of_range");
             return puppet.Visual.State switch
             {
-                VisualState.Fetching when puppet.Visual.Progress is float done => $"carregando {done * 100:0}%",
-                VisualState.Fetching => "conferindo cache",
-                VisualState.Building => "montando",
-                VisualState.Ready => "montando",
-                VisualState.Unavailable => "sem modelo",
-                VisualState.Failed => "não carregou",
-                _ => p2p ? "aguardando ônibus" : "na fila",
+                VisualState.Fetching when puppet.Visual.Progress is float done => UiText.Format("mp.players.loading_pct", done * 100),
+                VisualState.Fetching => UiText.Get("mp.players.checking_cache"),
+                VisualState.Building => UiText.Get("mp.players.building"),
+                VisualState.Ready => UiText.Get("mp.players.building"),
+                VisualState.Unavailable => UiText.Get("mp.players.no_model"),
+                VisualState.Failed => UiText.Get("mp.players.failed"),
+                _ => p2p ? UiText.Get("mp.players.waiting_bus") : UiText.Get("mp.players.queued"),
             };
         }
     }

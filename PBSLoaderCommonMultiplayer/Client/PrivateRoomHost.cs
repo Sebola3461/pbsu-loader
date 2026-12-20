@@ -9,6 +9,7 @@ using LiteNetLib;
 using MelonLoader;
 using PBSLoaderCommonMultiplayer.Protocol.Host;
 using PBSLoaderCommonMultiplayer.Protocol.Security;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -94,7 +95,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             };
 
             if (!_net.Start(port))
-                throw new InvalidOperationException($"Não foi possível abrir a porta UDP {port}. Tente outra porta.");
+                throw new InvalidOperationException(UiText.Format("mp.host.port_busy", port));
         }
 
         internal int Port { get; }
@@ -181,9 +182,9 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (b[0] == 25 || info.Contains("hamachi")) return ("Hamachi", 2);
             if ((b[0] == 100 && b[1] >= 64 && b[1] <= 127) || info.Contains("tailscale")) return ("Tailscale", 3);
             if (info.Contains("zerotier")) return ("ZeroTier", 4);
-            if (b[0] == 192 && b[1] == 168) return ("Rede local", 5);
-            if (b[0] == 10) return ("Rede local", 6);
-            if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return ("Rede local", 7);
+            if (b[0] == 192 && b[1] == 168) return (UiText.Get("mp.srv.origin_lan"), 5);
+            if (b[0] == 10) return (UiText.Get("mp.srv.origin_lan"), 6);
+            if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return (UiText.Get("mp.srv.origin_lan"), 7);
             return ("IPv4", 8);
         }
 

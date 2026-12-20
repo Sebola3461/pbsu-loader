@@ -9,6 +9,7 @@ using MelonLoader;
 using PBSLoaderCommonInterface;
 using PBSLoaderCommonMultiplayer.Protocol.Content;
 using PBSLoaderCommonMultiplayer.Protocol.Servers;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -107,7 +108,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             {
                 LoadingCatalog = false;
                 CatalogError = error;
-                ErrorModal.Show("Conteúdo do servidor", error);
+                ErrorModal.Show(UiText.Get("mp.cs.title"), error);
             });
         }
 
@@ -168,7 +169,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 state.Downloading = false;
                 state.Plan = null;
                 Plan(kind, manifestSha256, itemName);
-                state.Notice = cancel.IsCancellationRequested ? "Download cancelado; o que já veio fica guardado." : error;
+                state.Notice = cancel.IsCancellationRequested ? UiText.Get("mp.cs.cancelled_kept") : error;
                 if (!cancel.IsCancellationRequested) ErrorModal.Show(itemName, error);
             }, cancel.Token);
         }
@@ -339,19 +340,19 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal static string Describe(Exception e) => e switch
         {
-            ContentIntegrityException => "O conteúdo do servidor mudou ou chegou corrompido. Tente de novo.",
+            ContentIntegrityException => UiText.Get("mp.cs.integrity"),
             ContentPathTooLongException p =>
-                $"O mapa ficaria incompleto: {p.SkippedFiles} arquivo(s) passam do limite de caminho do Windows nesta pasta. Nada foi baixado. "
-                + "Escolha uma pasta mais curta em \"Pasta do conteúdo baixado\", nas opções do Multiplayer.",
-            ContentRejectedException r when r.Message.Contains("free disk space") => "Falta espaço em disco.",
+                UiText.Format("mp.cs.path_limit", p.SkippedFiles)
+                + UiText.Get("mp.cs.path_limit_hint"),
+            ContentRejectedException r when r.Message.Contains("free disk space") => UiText.Get("mp.cs.no_space"),
             ContentRejectedException r when r.Message.Contains("not created by multiplayer") =>
-                "Já existe uma pasta com esse nome que não é do multiplayer; nada foi apagado.",
-            ContentRejectedException => "O servidor mandou conteúdo recusado pelas regras de segurança.",
-            TimeoutException => "O servidor demorou demais para responder.",
-            OperationCanceledException => "Cancelado.",
-            System.Net.Http.HttpRequestException => "Não deu para falar com o servidor de conteúdo.",
-            IOException => "Erro de disco ao gravar o conteúdo.",
-            _ => "Erro inesperado; detalhes no log do MelonLoader.",
+                UiText.Get("mp.cs.foreign_folder"),
+            ContentRejectedException => UiText.Get("mp.cs.rejected"),
+            TimeoutException => UiText.Get("mp.cs.timeout"),
+            OperationCanceledException => UiText.Get("mp.cs.cancelled"),
+            System.Net.Http.HttpRequestException => UiText.Get("mp.cs.http"),
+            IOException => UiText.Get("mp.cs.io"),
+            _ => UiText.Get("mp.cs.unexpected"),
         };
 
         /// <summary>Libera as texturas de prévia da UI (ônibus e pinturas) ao entrar ou voltar para a partida.</summary>

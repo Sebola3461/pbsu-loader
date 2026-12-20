@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MelonLoader;
 using PBSLoaderCommonInterface;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -27,7 +28,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _lastShown = key;
             _lastShownMs = nowMs;
             MelonLogger.Msg($"[Multiplayer] erro mostrado ao jogador: {title}: {message}");
-            Telas.Aviso(title, message, "Copiar erro", () => GUIUtility.systemCopyBuffer = title + ": " + message, rotuloFechar: "Fechar");
+            Telas.Aviso(title, message, UiText.Get("mp.error.copy"), () => GUIUtility.systemCopyBuffer = title + ": " + message, rotuloFechar: UiText.Get("common.close"));
         }
     }
 }

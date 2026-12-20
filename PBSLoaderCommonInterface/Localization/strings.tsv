@@ -1105,3 +1105,130 @@ mp.flow.switch_only_in_session	A troca rápida de ônibus só está disponível 
 mp.flow.map_missing	Mapa não encontrado		Map not found	Mapa no encontrado
 mp.flow.map_missing_body	Instale o mapa "{0}" na pasta de mapas para entrar nesta sala privada.		Install the map "{0}" in the maps folder to join this private room.	Instala el mapa "{0}" en la carpeta de mapas para entrar en esta sala privada.
 mp.content.map_named	Mapa {0}		Map {0}	Mapa {0}
+# Multiplayer: painel da sessão, carona, chat, conteúdo e avisos
+mp.chat.key	Chat multiplayer		Multiplayer chat	Chat del multijugador
+mp.chat.key_hint	Abre o chat para enviar mensagens durante uma partida multiplayer		Opens the chat to send messages during a multiplayer session	Abre el chat para enviar mensajes durante una partida multijugador
+mp.chat.title	CHAT MULTIPLAYER		MULTIPLAYER CHAT	CHAT MULTIJUGADOR
+mp.chat.hint	Enter enviar · Esc fechar		Enter send · Esc close	Enter enviar · Esc cerrar
+mp.chat.placeholder	Digite uma mensagem…		Type a message…	Escribe un mensaje…
+mp.fb.title	Grupo oficial no Facebook		Official Facebook group	Grupo oficial en Facebook
+mp.fb.body	Agora temos um grupo oficial no Facebook para tirar dúvidas sobre o PBSLoader e o Multiplayer, compartilhar mods, reportar problemas e encontrar a galera para jogar!\n\nParticipe do nosso grupo no Facebook.		We now have an official Facebook group to answer questions about PBSLoader and Multiplayer, share mods, report problems and find people to play with!\n\nJoin our Facebook group.	¡Ahora tenemos un grupo oficial en Facebook para resolver dudas sobre PBSLoader y el Multijugador, compartir mods, reportar problemas y encontrar gente para jugar!\n\nÚnete a nuestro grupo en Facebook.
+mp.fb.open	Abrir grupo no Facebook		Open Facebook group	Abrir el grupo en Facebook
+mp.fb.dismiss	Não mostrar novamente		Don't show again	No volver a mostrar
+mp.cs.title	Conteúdo do servidor		Server content	Contenido del servidor
+mp.cs.cancelled_kept	Download cancelado; o que já veio fica guardado.		Download cancelled; what already arrived is kept.	Descarga cancelada; lo que ya llegó queda guardado.
+mp.cs.integrity	O conteúdo do servidor mudou ou chegou corrompido. Tente de novo.		The server content changed or arrived corrupted. Try again.	El contenido del servidor cambió o llegó dañado. Inténtalo de nuevo.
+mp.cs.path_limit	O mapa ficaria incompleto: {0} arquivo(s) passam do limite de caminho do Windows nesta pasta. Nada foi baixado. 		The map would be incomplete: {0} file(s) exceed the Windows path limit in this folder. Nothing was downloaded. 	El mapa quedaría incompleto: {0} archivo(s) superan el límite de ruta de Windows en esta carpeta. No se descargó nada. 
+mp.cs.path_limit_hint	Escolha uma pasta mais curta em "Pasta do conteúdo baixado", nas opções do Multiplayer.		Choose a shorter folder in "Downloaded content folder", in the Multiplayer options.	Elige una carpeta más corta en "Carpeta del contenido descargado", en las opciones del Multijugador.
+mp.cs.no_space	Falta espaço em disco.		Not enough disk space.	Falta espacio en disco.
+mp.cs.foreign_folder	Já existe uma pasta com esse nome que não é do multiplayer; nada foi apagado.		A folder with that name already exists and does not belong to the multiplayer; nothing was deleted.	Ya existe una carpeta con ese nombre que no es del multijugador; no se borró nada.
+mp.cs.rejected	O servidor mandou conteúdo recusado pelas regras de segurança.		The server sent content refused by the safety rules.	El servidor envió contenido rechazado por las reglas de seguridad.
+mp.cs.timeout	O servidor demorou demais para responder.		The server took too long to respond.	El servidor tardó demasiado en responder.
+mp.cs.cancelled	Cancelado.		Cancelled.	Cancelado.
+mp.cs.http	Não deu para falar com o servidor de conteúdo.		Could not reach the content server.	No se pudo hablar con el servidor de contenido.
+mp.cs.io	Erro de disco ao gravar o conteúdo.		Disk error while writing the content.	Error de disco al guardar el contenido.
+mp.cs.unexpected	Erro inesperado; detalhes no log do MelonLoader.		Unexpected error; details in the MelonLoader log.	Error inesperado; detalles en el log de MelonLoader.
+mp.error.copy	Copiar erro		Copy error	Copiar error
+mp.dock.session	Sessão Multiplayer ({0})		Multiplayer Session ({0})	Sesión Multijugador ({0})
+mp.players.tab_players	Jogadores ({0})		Players ({0})	Jugadores ({0})
+mp.players.not_in_session	Você não está em uma partida multiplayer no momento.		You are not in a multiplayer session right now.	No estás en una partida multijugador en este momento.
+mp.players.out_of_session	Fora de sessão		Out of session	Fuera de sesión
+mp.players.session	Sessão		Session	Sesión
+mp.players.session_host	{0} (Host)		{0} (Host)	{0} (Host)
+mp.players.your_room	Sua sala privada		Your private room	Tu sala privada
+mp.players.address	Endereço		Address	Dirección
+mp.players.copy_address	Copiar endereço para amigos		Copy address for friends	Copiar dirección para amigos
+mp.players.host_note	Fechar o jogo ou voltar ao menu principal encerra a sala para todos os amigos.		Closing the game or going back to the main menu ends the room for all friends.	Cerrar el juego o volver al menú principal cierra la sala para todos los amigos.
+mp.players.on_road	Na pista		On the road	En la carretera
+mp.players.none	Nenhum jogador conectado.		No players connected.	No hay jugadores conectados.
+mp.players.leave	Sair da sessão		Leave session	Salir de la sesión
+mp.players.rides	Carona		Rides	Viajes de pasajero
+mp.players.audio_visual	Áudio e visual		Audio and visuals	Audio y aspecto
+mp.players.diagnostics	Diagnóstico técnico		Technical diagnostics	Diagnóstico técnico
+mp.players.spawn_protection	Proteção anti-colisão		Anti-collision protection	Protección anticolisión
+mp.players.protection_on	Ativa (spawn)		Active (spawn)	Activa (spawn)
+mp.players.protection_off	Desativada		Off	Desactivada
+mp.players.p2p_visual	Visual P2P		P2P visuals	Aspecto P2P
+mp.players.dedicated	Servidor dedicado		Dedicated server	Servidor dedicado
+mp.players.udp_port	porta UDP {0}		UDP port {0}	puerto UDP {0}
+mp.players.address_copied_body	Envie {0} para seus amigos colarem em Adicionar IP.		Send {0} to your friends to paste in Add IP.	Envía {0} a tus amigos para que lo peguen en Añadir IP.
+mp.players.eject_title	Tirar do ônibus		Remove from bus	Sacar del autobús
+mp.players.eject_body	Deseja tirar {0} do seu ônibus? Essa pessoa só poderá subir de novo depois que você trocar de ônibus.		Remove {0} from your bus? They can only board again after you switch bus.	¿Quieres sacar a {0} de tu autobús? Solo podrá volver a subir después de que cambies de autobús.
+mp.players.eject	Tirar		Remove	Sacar
+mp.players.kick_title	Expulsar jogador		Kick player	Expulsar jugador
+mp.players.kick_body	Deseja expulsar {0} da sua sala privada?		Kick {0} from your private room?	¿Quieres expulsar a {0} de tu sala privada?
+mp.players.kick	Expulsar		Kick	Expulsar
+mp.players.end_room_title	Encerrar sala privada?		Close private room?	¿Cerrar la sala privada?
+mp.players.leave_title	Sair da sessão?		Leave session?	¿Salir de la sesión?
+mp.players.end_room_body	Você é o Host desta sala. Voltar ao menu principal vai encerrar a sala e desconectar todos os amigos conectados.		You are the Host of this room. Going back to the main menu will close the room and disconnect all connected friends.	Eres el Host de esta sala. Volver al menú principal cerrará la sala y desconectará a todos los amigos conectados.
+mp.players.leave_body	Você vai desconectar da partida atual e voltar ao menu principal.		You will disconnect from the current session and go back to the main menu.	Te desconectarás de la partida actual y volverás al menú principal.
+mp.players.end_room	Encerrar sala		Close room	Cerrar sala
+mp.players.leave_short	Sair		Leave	Salir
+mp.players.alone_room	Só você está na sala privada.		Only you are in the private room.	Solo estás tú en la sala privada.
+mp.players.click_to_kick	 Clique em um nome para expulsar.		 Click a name to kick.	 Pulsa un nombre para expulsar.
+mp.players.alone_server	Só você está no servidor.		Only you are on the server.	Solo estás tú en el servidor.
+mp.players.you	Você		You	Tú
+mp.players.you_host	{0} (você · Host)		{0} (you · Host)	{0} (tú · Host)
+mp.players.you_suffix	{0} (você)		{0} (you)	{0} (tú)
+mp.players.walking	a pé		on foot	a pie
+mp.players.driving	dirigindo		driving	conduciendo
+mp.players.locating	localizando…		locating…	localizando…
+mp.players.on_your_bus	no seu ônibus (clique para tirar)		on your bus (click to remove)	en tu autobús (pulsa para sacarlo)
+mp.another_player	outro jogador		another player	otro jugador
+mp.players.riding_with	de carona com {0}		riding with {0}	de pasajero con {0}
+mp.players.waiting	aguardando		waiting	esperando
+mp.players.visible	visível		visible	visible
+mp.players.visible_far	visível (distante)		visible (distant)	visible (distante)
+mp.players.visible_very_far	visível (longe)		visible (far)	visible (lejos)
+mp.players.out_of_range	fora de alcance		out of range	fuera de alcance
+mp.players.loading_pct	carregando {0:0}%		loading {0:0}%	cargando {0:0}%
+mp.players.checking_cache	conferindo cache		checking cache	comprobando caché
+mp.players.building	montando		building	montando
+mp.players.no_model	sem modelo		no model	sin modelo
+mp.players.failed	não carregou		failed to load	no se cargó
+mp.players.waiting_bus	aguardando ônibus		waiting for bus	esperando autobús
+mp.players.queued	na fila		queued	en cola
+mp.host.port_busy	Não foi possível abrir a porta UDP {0}. Tente outra porta.		Could not open UDP port {0}. Try another port.	No se pudo abrir el puerto UDP {0}. Prueba otro puerto.
+mp.nick.walking	  ·  a pé		  ·  on foot	  ·  a pie
+mp.nick.no_collision	  ·  sem colisão		  ·  no collision	  ·  sin colisión
+mp.ride.key	Pedir carona / descer		Ask for a ride / get off	Pedir viaje / bajar
+mp.ride.key_hint	A pé, perto de um ônibus de outro jogador com a porta aberta, pede carona; sentado, desce.		On foot, near another player's bus with an open door, asks for a ride; when seated, gets off.	A pie, cerca del autobús de otro jugador con la puerta abierta, pide viaje; sentado, baja.
+mp.ride.seat_key	Trocar de banco na carona		Change seat while riding	Cambiar de asiento en el viaje
+mp.ride.seat_key_hint	Sentado de carona, olhando para um banco livre, muda para ele.		While riding seated, looking at a free seat, moves to it.	Sentado de pasajero, mirando un asiento libre, cambia a él.
+mp.ride.boarded	{0} subiu no seu ônibus		{0} boarded your bus	{0} subió a tu autobús
+mp.ride.boarded_hint	Para tirar, abra a Sessão Multiplayer e clique no nome.		To remove them, open the Multiplayer Session and click the name.	Para sacarlo, abre la Sesión Multijugador y pulsa el nombre.
+mp.ride.left_bus	{0} desceu do seu ônibus		{0} got off your bus	{0} bajó de tu autobús
+mp.ride.refused	Carona recusada		Ride refused	Viaje rechazado
+mp.ride.full	Ônibus lotado		Bus full	Autobús lleno
+mp.ride.full_body	Todos os bancos estão ocupados.		All seats are taken.	Todos los asientos están ocupados.
+mp.ride.no_answer	Carona sem resposta		Ride with no answer	Viaje sin respuesta
+mp.ride.no_answer_body	O servidor não respondeu ao pedido.		The server did not answer the request.	El servidor no respondió a la solicitud.
+mp.ride.riding_with	De carona com {0}		Riding with {0}	De pasajero con {0}
+mp.ride.riding_hint	{0}: descer. Para trocar de lugar, olhe para um banco livre e aperte {1}.		{0}: get off. To change seat, look at a free seat and press {1}.	{0}: bajar. Para cambiar de sitio, mira un asiento libre y pulsa {1}.
+mp.ride.sit_here	{0}: sentar neste banco		{0}: sit in this seat	{0}: sentarse en este asiento
+mp.ride.freewalk	Carona indisponível com o FreeWalk avulso		Rides unavailable with standalone FreeWalk	Viajes no disponibles con FreeWalk suelto
+mp.ride.freewalk_body	Remova FreeWalk.dll da pasta Mods: o andar a pé do PBSLoader faz o mesmo e permite pegar carona.		Remove FreeWalk.dll from the Mods folder: PBSLoader's walking does the same and allows rides.	Quita FreeWalk.dll de la carpeta Mods: el caminar a pie de PBSLoader hace lo mismo y permite viajar de pasajero.
+mp.ride.ask	{0}: pedir carona a {1}		{0}: ask {1} for a ride	{0}: pedir viaje a {1}
+mp.ride.r_unavailable	Carona está desligada nesta sessão.		Rides are off in this session.	Los viajes están desactivados en esta sesión.
+mp.ride.r_driver_gone	Esse motorista saiu da sessão.		That driver left the session.	Ese conductor salió de la sesión.
+mp.ride.r_not_accepting	O motorista não está aceitando caronas.		The driver is not accepting riders.	El conductor no acepta pasajeros.
+mp.ride.r_seat_invalid	Esse banco não existe mais.		That seat no longer exists.	Ese asiento ya no existe.
+mp.ride.r_seat_taken	Alguém sentou nesse banco antes.		Someone sat in that seat first.	Alguien se sentó antes en ese asiento.
+mp.ride.r_doors	As portas do ônibus fecharam.		The bus doors closed.	Las puertas del autobús se cerraron.
+mp.ride.r_too_far	Chegue mais perto do ônibus.		Get closer to the bus.	Acércate más al autobús.
+mp.ride.r_not_walking	Desça do seu ônibus para pedir carona.		Get off your bus to ask for a ride.	Baja de tu autobús para pedir viaje.
+mp.ride.r_own	Esse ônibus é o seu.		That bus is yours.	Ese autobús es el tuyo.
+mp.ride.r_driver_riding	O motorista está de carona em outro ônibus.		The driver is riding in another bus.	El conductor va de pasajero en otro autobús.
+mp.ride.r_has_passengers	Há passageiros no seu ônibus.		There are passengers on your bus.	Hay pasajeros en tu autobús.
+mp.ride.r_already	Você já está de carona.		You are already riding.	Ya vas de pasajero.
+mp.ride.r_ejected	O motorista tirou você deste ônibus.		The driver removed you from this bus.	El conductor te sacó de este autobús.
+mp.ride.r_other	Pedido recusado.		Request refused.	Solicitud rechazada.
+mp.ride.e_left	Você desceu da carona		You got off the ride	Bajaste del viaje
+mp.ride.e_ejected	O motorista tirou você do ônibus		The driver removed you from the bus	El conductor te sacó del autobús
+mp.ride.e_driver_gone	O motorista saiu ou trocou de ônibus		The driver left or switched bus	El conductor salió o cambió de autobús
+mp.ride.e_seat_removed	Seu banco deixou de existir		Your seat no longer exists	Tu asiento dejó de existir
+mp.ride.e_other	A carona acabou		The ride ended	El viaje terminó
+mp.players.one_friend	Você e mais 1 amigo na sala.{0}		You and 1 more friend in the room.{0}	Tú y 1 amigo más en la sala.{0}
+mp.players.n_friends	Você e mais {0} amigos na sala.{1}		You and {0} more friends in the room.{1}	Tú y {0} amigos más en la sala.{1}
+mp.players.one_player	Você e mais 1 jogador.		You and 1 more player.	Tú y 1 jugador más.
+mp.players.n_players	Você e mais {0} jogadores.		You and {0} more players.	Tú y {0} jugadores más.

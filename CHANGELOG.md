@@ -2,6 +2,24 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonInterface 0.16.0 / PBSLoaderCommonMultiplayer 0.13.0 (2026-12-20)
+
+Atualize os dois juntos: o multiplayer 0.13.0 exige a PBSLoaderCommonInterface 0.16.0.
+
+**PBSLoaderCommonInterface 0.16.0**
+
+- **Português, espanhol e inglês:** na primeira vez que o jogo abre, uma janela pede o idioma. Depois, ele troca pelos botões PT, ES e EN no topo do menu principal. A escolha fica em `UserData/PBSLoaderCommonInterface/idioma.txt`.
+- O idioma do jogo acompanha a escolha: EN usa o inglês do jogo; PT e ES usam o português dele, e a Interface traduz para o espanhol os textos do jogo que ela mostra. Trocar o idioma recarrega o menu.
+- Todas as telas da Interface estão traduzidas: menu, carregamento, configurações, mods, seleção de ônibus, pintura, mapa e linha, painéis da partida, menu lateral, painel da carroceria, HUD, permissão de scripts e aviso de atualização.
+- Textos de mods de outros autores continuam como cada autor escreveu.
+- Nomes de atalhos e de opções no painel "Opções dos mods" mudam de idioma quando o jogo é reaberto.
+- Para os mods: `Localization.UiText` dá o texto de uma chave no idioma escolhido (`Get`, `Format`) e diz qual é o idioma (`Current`).
+
+**PBSLoaderCommonMultiplayer 0.13.0**
+
+- **Multiplayer em português, espanhol e inglês:** servidores, sala privada, download do conteúdo, entrada e motivos de recusa, painel da sessão, carona, chat, avisos, feed de eventos e opções. O idioma segue o que foi escolhido na Interface, inclusive logo depois da escolha na primeira abertura.
+- Protocolo sem mudança: funciona com o mp-servidor 0.9.x e com quem ainda está na 0.12.0 na mesma sala.
+
 ## PBSLoaderCommonMultiplayer 0.12.0 / PBSLoaderCommonUtils 2.5.0 / PBSLoaderCommonInterface 0.14.0 (2026-12-18)
 
 Atualize os três juntos: o multiplayer 0.12.0 exige a PBSLoaderCommonUtils 2.5.0 e avisa na tela se ela for mais antiga.

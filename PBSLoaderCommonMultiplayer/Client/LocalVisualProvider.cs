@@ -16,6 +16,7 @@ using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Partida;
 using PBSLoaderCommonUtils.Veiculos;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -83,10 +84,10 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             get
             {
-                if (_prepareTask != null) return "preparando visual do seu ônibus…";
-                if (_uploading && _localBlob != null) return $"enviando seu ônibus ({(_uploadOffset * 100L) / Math.Max(1, _localBlob.Length)}%)";
-                if (_localShaHex != null) return "seu ônibus pronto para amigos";
-                return "aguardando ônibus na pista";
+                if (_prepareTask != null) return UiText.Get("mp.visual.preparing");
+                if (_uploading && _localBlob != null) return UiText.Format("mp.visual.uploading", (_uploadOffset * 100L) / Math.Max(1, _localBlob.Length));
+                if (_localShaHex != null) return UiText.Get("mp.visual.ready");
+                return UiText.Get("mp.visual.waiting");
             }
         }
 

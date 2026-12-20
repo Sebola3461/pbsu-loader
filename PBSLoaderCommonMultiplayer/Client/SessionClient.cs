@@ -5,6 +5,7 @@ using PBSLoaderCommonMultiplayer.Protocol.Messages;
 using PBSLoaderCommonMultiplayer.Protocol.Sync;
 using PBSLoaderCommonMultiplayer.Protocol.Wire;
 using PBSLoaderCommonUtils;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -175,7 +176,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             _knownVehicles[p.Id] = (p.Vehicle.VehicleId, p.Vehicle.Skin);
             MelonLogger.Msg($"[Multiplayer] {p.Name} ({p.Id}) entrou com {p.Vehicle.VehicleId}");
-            FeedEvent?.Invoke($"{p.Name} entrou com {ShortVehicleName(p.Vehicle.VehicleId)}", FeedEventKind.Join);
+            FeedEvent?.Invoke(UiText.Format("mp.feed.joined", p.Name, ShortVehicleName(p.Vehicle.VehicleId)), FeedEventKind.Join);
         }
 
         void OnPlayerRemoved(RemotePlayer p)
@@ -183,7 +184,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _knownVehicles.Remove(p.Id);
             _p2pSigns?.OnRemotePlayerRemoved(p.Id);
             MelonLogger.Msg($"[Multiplayer] {p.Name} ({p.Id}) saiu");
-            FeedEvent?.Invoke($"{p.Name} saiu da sessão", FeedEventKind.Leave);
+            FeedEvent?.Invoke(UiText.Format("mp.feed.left", p.Name), FeedEventKind.Leave);
         }
 
         void OnPlayerSignChanged(RemotePlayer p) => _p2pSigns?.OnRemoteSignChanged(p.Id, p.Sign);
@@ -196,7 +197,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 || !string.Equals(prev.Skin, next.Skin, StringComparison.OrdinalIgnoreCase);
             _knownVehicles[p.Id] = next;
             if (!changed) return;
-            FeedEvent?.Invoke($"{p.Name} trocou para {ShortVehicleName(p.Vehicle.VehicleId)}", FeedEventKind.Vehicle);
+            FeedEvent?.Invoke(UiText.Format("mp.feed.switched", p.Name, ShortVehicleName(p.Vehicle.VehicleId)), FeedEventKind.Vehicle);
         }
 
         static string ShortVehicleName(string vehicleId)

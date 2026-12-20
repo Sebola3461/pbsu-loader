@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonMultiplayer.Client
 {
@@ -8,25 +9,25 @@ namespace PBSLoaderCommonMultiplayer.Client
     {
         internal Texture2D? Texture { get; private set; }
 
-        internal string Note { get; private set; } = "Carregando a prévia…";
+        internal string Note { get; private set; } = UiText.Get("mp.preview.loading");
 
         internal void Load(byte[]? bytes)
         {
             if (bytes == null)
             {
-                Note = "Este ônibus não tem prévia.";
+                Note = UiText.Get("mp.preview.none");
                 return;
             }
             if (!PBSLoaderCommonMultiplayer.Protocol.Content.VehiclePreview.HasAcceptableSize(bytes))
             {
-                Note = "A prévia do servidor não é uma imagem aceita.";
+                Note = UiText.Get("mp.preview.not_accepted");
                 return;
             }
             var texture = new Texture2D(2, 2) { hideFlags = HideFlags.DontUnloadUnusedAsset };
             if (!ImageConversion.LoadImage(texture, bytes))
             {
                 UnityEngine.Object.Destroy(texture);
-                Note = "A prévia do servidor não é uma imagem válida.";
+                Note = UiText.Get("mp.preview.invalid");
                 return;
             }
             Texture = texture;
@@ -38,14 +39,14 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal void Failed(string message, long nowMs)
         {
-            Note = "Sem prévia: " + message;
+            Note = UiText.Get("mp.preview.failed_prefix") + message;
             _failedAtMs = nowMs;
         }
 
         /// <summary>A prévia fere as regras de conteúdo; ela só muda com um manifesto novo, que tem outra chave, então não há nova tentativa.</summary>
         internal void Rejected()
         {
-            Note = "A prévia do servidor não é uma imagem aceita.";
+            Note = UiText.Get("mp.preview.not_accepted");
             _failedAtMs = null;
         }
 

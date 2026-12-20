@@ -1232,3 +1232,16 @@ mp.players.one_friend	Você e mais 1 amigo na sala.{0}		You and 1 more friend in
 mp.players.n_friends	Você e mais {0} amigos na sala.{1}		You and {0} more friends in the room.{1}	Tú y {0} amigos más en la sala.{1}
 mp.players.one_player	Você e mais 1 jogador.		You and 1 more player.	Tú y 1 jugador más.
 mp.players.n_players	Você e mais {0} jogadores.		You and {0} more players.	Tú y {0} jugadores más.
+# Multiplayer: prévia, visual P2P e feed de eventos
+mp.visual.preparing	preparando visual do seu ônibus…		preparing your bus visuals…	preparando el aspecto de tu autobús…
+mp.visual.uploading	enviando seu ônibus ({0}%)		sending your bus ({0}%)	enviando tu autobús ({0}%)
+mp.visual.ready	seu ônibus pronto para amigos		your bus is ready for friends	tu autobús está listo para tus amigos
+mp.visual.waiting	aguardando ônibus na pista		waiting for a bus on the road	esperando autobús en la carretera
+mp.preview.loading	Carregando a prévia…		Loading the preview…	Cargando la vista previa…
+mp.preview.none	Este ônibus não tem prévia.		This bus has no preview.	Este autobús no tiene vista previa.
+mp.preview.not_accepted	A prévia do servidor não é uma imagem aceita.		The server preview is not an accepted image.	La vista previa del servidor no es una imagen aceptada.
+mp.preview.invalid	A prévia do servidor não é uma imagem válida.		The server preview is not a valid image.	La vista previa del servidor no es una imagen válida.
+mp.preview.failed_prefix	Sem prévia: 		No preview: 	Sin vista previa: 
+mp.feed.joined	{0} entrou com {1}		{0} joined with {1}	{0} entró con {1}
+mp.feed.left	{0} saiu da sessão		{0} left the session	{0} salió de la sesión
+mp.feed.switched	{0} trocou para {1}		{0} switched to {1}	{0} cambió a {1}

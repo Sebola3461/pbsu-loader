@@ -582,3 +582,53 @@ panels.mouse	Mouse		Mouse	Ratón
 select.step	Etapa {0} de {1}		Step {0} of {1}	Paso {0} de {1}
 select.footer	Seleção de {0}		{0} selection	Selección de {0}
 select.n_of_m_items	{0} de {1} itens		{0} of {1} items	{0} de {1} elementos
+# Interface: fichas da seleção
+meta.badge_vehicle	VEÍCULO		VEHICLE	VEHÍCULO
+meta.badge_classic_mod	MOD CLÁSSICO		CLASSIC MOD	MOD CLÁSICO
+meta.native	Nativo		Native	Nativo
+meta.structure	Estrutura		Structure	Estructura
+meta.game_default	PADRÃO DO JOGO		GAME DEFAULT	PREDETERMINADO DEL JUEGO
+meta.format	Formato		Format	Formato
+meta.built_in	Integrado		Built-in	Integrado
+meta.default_paint	Pintura padrão		Default paint	Pintura predeterminada
+meta.additional_paint	PINTURA ADICIONAL		ADDITIONAL PAINT	PINTURA ADICIONAL
+meta.package_paint	PINTURA DO PACOTE		PACKAGE PAINT	PINTURA DEL PAQUETE
+meta.custom	PERSONALIZADA		CUSTOM	PERSONALIZADA
+meta.from_vehicle	DO VEÍCULO		FROM THE VEHICLE	DEL VEHÍCULO
+meta.map_mod	MOD DE MAPA		MAP MOD	MOD DE MAPA
+meta.default_map	MAPA PADRÃO		DEFAULT MAP	MAPA PREDETERMINADO
+meta.native_map	MAPA NATIVO		NATIVE MAP	MAPA NATIVO
+meta.community	Comunidade		Community	Comunidad
+meta.original	Original		Original	Original
+meta.lines	Linhas		Routes	Líneas
+meta.scenery	Cenário		Scenery	Escenario
+meta.urban	Urbano		Urban	Urbano
+meta.line_prefix	LINHA 		ROUTE 	LÍNEA 
+meta.map_route	ROTA DO MAPA		MAP ROUTE	RUTA DEL MAPA
+meta.line_badge	LINHA		ROUTE	LÍNEA
+meta.active	Ativo		Active	Activo
+meta.available	Disponíveis		Available	Disponibles
+meta.cargo_mod	MOD DE CARGA		CARGO MOD	MOD DE CARGA
+meta.default_cargo	CARGA PADRÃO		DEFAULT CARGO	CARGA PREDETERMINADA
+meta.mod_cargo	CARGA MOD		MOD CARGO	CARGA MOD
+meta.hitch	Engate		Hitch	Enganche
+meta.compatible	Compatível		Compatible	Compatible
+meta.chassis	Chassi		Chassis	Chasis
+meta.conventional	Convencional		Conventional	Convencional
+meta.paints	Pinturas		Paints	Pinturas
+meta.doors	Portas		Doors	Puertas
+meta.extra_glb	Extra .glb		Extra .glb	Extra .glb
+meta.classic	Clássico		Classic	Clásico
+meta.author_prefix	Autor: 		Author: 	Autor: 
+meta.one_door	1 porta		1 door	1 puerta
+meta.biarticulated	Biarticulado		Bi-articulated	Biarticulado
+meta.superarticulated	Superarticulado		Super-articulated	Superarticulado
+meta.articulated	Articulado		Articulated	Articulado
+meta.chassis_4x2	4×2 Rígido		4×2 Rigid	4×2 Rígido
+meta.chassis_6x2	6×2 Trucado		6×2 Tag axle	6×2 Tridem
+meta.chassis_6x2_front	6×2 Direcional		6×2 Steering axle	6×2 Direccional
+meta.chassis_8x2	8×2 Duplo		8×2 Twin	8×2 Doble
+meta.minibus	Micro-ônibus		Minibus	Microbús
+meta.mass	Massa: {0} t		Mass: {0} t	Masa: {0} t
+meta.n_doors	{0} portas		{0} doors	{0} puertas
+meta.n_controls	{0} comandos no painel		{0} dashboard controls	{0} mandos en el panel

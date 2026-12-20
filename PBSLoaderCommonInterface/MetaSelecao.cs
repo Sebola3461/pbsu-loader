@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using PBSLoaderCommonInterface.Garagem;
+using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface
 {
@@ -44,7 +45,7 @@ namespace PBSLoaderCommonInterface
         internal static InfoSelecao Onibus(string bruto)
         {
             if (string.IsNullOrEmpty(bruto))
-                return new InfoSelecao { Bruto = "", Nome = "—", Subtitulo = "", RotuloBadge = "VEÍCULO", Categoria = CategoriaItem.Padrao };
+                return new InfoSelecao { Bruto = "", Nome = "—", Subtitulo = "", RotuloBadge = UiText.Get("meta.badge_vehicle"), Categoria = CategoriaItem.Padrao };
 
             if (_cacheOnibus.TryGetValue(bruto, out var cached)) return cached;
 
@@ -58,11 +59,11 @@ namespace PBSLoaderCommonInterface
                 Bruto = bruto,
                 Categoria = ehExtra ? CategoriaItem.Extra : ehMod ? CategoriaItem.Mod : CategoriaItem.Padrao,
                 Nome = nomeLimpo,
-                RotuloBadge = ehExtra ? "FASE EXTRA" : ehMod ? "MOD CLÁSSICO" : "PADRÃO",
-                M1Rotulo = "Categoria",
-                M1Valor = ehExtra ? "Extra" : ehMod ? "Mod" : "Nativo",
-                M2Rotulo = "Estrutura",
-                M2Valor = "Padrão",
+                RotuloBadge = ehExtra ? "FASE EXTRA" : ehMod ? UiText.Get("meta.badge_classic_mod") : UiText.Get("select.badge_default"),
+                M1Rotulo = UiText.Get("select.category"),
+                M1Valor = ehExtra ? "Extra" : ehMod ? UiText.Get("select.mod") : UiText.Get("meta.native"),
+                M2Rotulo = UiText.Get("meta.structure"),
+                M2Valor = UiText.Get("select.default"),
             };
 
             if (ini != null && File.Exists(ini))
@@ -72,15 +73,15 @@ namespace PBSLoaderCommonInterface
             }
             else if (ehMod)
             {
-                info.Subtitulo = ehExtra ? "FASE EXTRA" : "MOD";
+                info.Subtitulo = ehExtra ? "FASE EXTRA" : UiText.Get("select.badge_mod");
             }
             else
             {
-                info.Subtitulo = "PADRÃO DO JOGO";
-                info.M1Rotulo = "Origem";
-                info.M1Valor = "Nativo";
-                info.M2Rotulo = "Formato";
-                info.M2Valor = "Integrado";
+                info.Subtitulo = UiText.Get("meta.game_default");
+                info.M1Rotulo = UiText.Get("mods.origin");
+                info.M1Valor = UiText.Get("meta.native");
+                info.M2Rotulo = UiText.Get("meta.format");
+                info.M2Valor = UiText.Get("meta.built_in");
             }
 
             _cacheOnibus[bruto] = info;
@@ -95,12 +96,12 @@ namespace PBSLoaderCommonInterface
             {
                 Bruto = bruto,
                 Categoria = ehMod ? CategoriaItem.Mod : CategoriaItem.Padrao,
-                Nome = string.IsNullOrEmpty(nome) ? "Pintura padrão" : nome,
-                Subtitulo = ehMod ? "PINTURA ADICIONAL" : "PINTURA DO PACOTE",
-                RotuloBadge = ehMod ? "PERSONALIZADA" : "DO VEÍCULO",
-                M1Rotulo = "Veículo",
-                M1Valor = !string.IsNullOrEmpty(UltimoOnibusNome) ? Cortar(UltimoOnibusNome, 22) : "Selecionado",
-                M2Rotulo = "Opções",
+                Nome = string.IsNullOrEmpty(nome) ? UiText.Get("meta.default_paint") : nome,
+                Subtitulo = ehMod ? UiText.Get("meta.additional_paint") : UiText.Get("meta.package_paint"),
+                RotuloBadge = ehMod ? UiText.Get("meta.custom") : UiText.Get("meta.from_vehicle"),
+                M1Rotulo = UiText.Get("select.vehicle"),
+                M1Valor = !string.IsNullOrEmpty(UltimoOnibusNome) ? Cortar(UltimoOnibusNome, 22) : UiText.Get("select.selected"),
+                M2Rotulo = UiText.Get("mods.options"),
                 M2Valor = total > 0 ? total.ToString() : "1",
             };
         }
@@ -115,12 +116,12 @@ namespace PBSLoaderCommonInterface
                 Bruto = bruto,
                 Categoria = ehMod ? CategoriaItem.Mod : CategoriaItem.Padrao,
                 Nome = string.IsNullOrEmpty(nome) ? "—" : nome,
-                Subtitulo = ehMod ? "MOD DE MAPA" : "MAPA PADRÃO",
-                RotuloBadge = ehMod ? "MOD DE MAPA" : "MAPA NATIVO",
-                M1Rotulo = "Categoria",
-                M1Valor = ehMod ? "Comunidade" : "Original",
-                M2Rotulo = linhas.HasValue ? "Linhas" : "Cenário",
-                M2Valor = linhas.HasValue ? linhas.Value.ToString() : "Urbano",
+                Subtitulo = ehMod ? UiText.Get("meta.map_mod") : UiText.Get("meta.default_map"),
+                RotuloBadge = ehMod ? UiText.Get("meta.map_mod") : UiText.Get("meta.native_map"),
+                M1Rotulo = UiText.Get("select.category"),
+                M1Valor = ehMod ? UiText.Get("meta.community") : UiText.Get("meta.original"),
+                M2Rotulo = linhas.HasValue ? UiText.Get("meta.lines") : UiText.Get("meta.scenery"),
+                M2Valor = linhas.HasValue ? linhas.Value.ToString() : UiText.Get("meta.urban"),
             };
         }
 
@@ -133,11 +134,11 @@ namespace PBSLoaderCommonInterface
                 Bruto = bruto,
                 Categoria = CategoriaItem.Padrao,
                 Nome = !string.IsNullOrEmpty(resto) ? resto : nome,
-                Subtitulo = !string.IsNullOrEmpty(codigo) ? "LINHA " + codigo.ToUpperInvariant() : "ROTA DO MAPA",
-                RotuloBadge = !string.IsNullOrEmpty(codigo) ? "LINHA " + codigo : "LINHA",
-                M1Rotulo = "Mapa",
-                M1Valor = !string.IsNullOrEmpty(UltimoMapaNome) ? Cortar(UltimoMapaNome, 22) : "Ativo",
-                M2Rotulo = "Disponíveis",
+                Subtitulo = !string.IsNullOrEmpty(codigo) ? UiText.Get("meta.line_prefix") + codigo.ToUpperInvariant() : UiText.Get("meta.map_route"),
+                RotuloBadge = !string.IsNullOrEmpty(codigo) ? UiText.Get("meta.line_prefix") + codigo : UiText.Get("meta.line_badge"),
+                M1Rotulo = UiText.Get("mods.origin_map"),
+                M1Valor = !string.IsNullOrEmpty(UltimoMapaNome) ? Cortar(UltimoMapaNome, 22) : UiText.Get("meta.active"),
+                M2Rotulo = UiText.Get("meta.available"),
                 M2Valor = totalLinhas > 0 ? totalLinhas.ToString() : "—",
             };
         }
@@ -150,12 +151,12 @@ namespace PBSLoaderCommonInterface
                 Bruto = bruto,
                 Categoria = ehMod ? CategoriaItem.Mod : CategoriaItem.Padrao,
                 Nome = LimparNomeArquivo(bruto),
-                Subtitulo = ehMod ? "MOD DE CARGA" : "CARGA PADRÃO",
-                RotuloBadge = ehMod ? "CARGA MOD" : "CARGA PADRÃO",
-                M1Rotulo = "Categoria",
-                M1Valor = ehMod ? "Mod" : "Padrão",
-                M2Rotulo = "Engate",
-                M2Valor = "Compatível",
+                Subtitulo = ehMod ? UiText.Get("meta.cargo_mod") : UiText.Get("meta.default_cargo"),
+                RotuloBadge = ehMod ? UiText.Get("meta.mod_cargo") : UiText.Get("meta.default_cargo"),
+                M1Rotulo = UiText.Get("select.category"),
+                M1Valor = ehMod ? UiText.Get("select.mod") : UiText.Get("select.default"),
+                M2Rotulo = UiText.Get("meta.hitch"),
+                M2Valor = UiText.Get("meta.compatible"),
             };
         }
 
@@ -203,35 +204,35 @@ namespace PBSLoaderCommonInterface
                 // Contagem de skins disponíveis (cacheada por ini)
                 int nSkins = ContarSkins(ini);
 
-                info.M1Rotulo = "Chassi";
-                info.M1Valor = !string.IsNullOrEmpty(chassiFmt) ? chassiFmt : "Convencional";
+                info.M1Rotulo = UiText.Get("meta.chassis");
+                info.M1Valor = !string.IsNullOrEmpty(chassiFmt) ? chassiFmt : UiText.Get("meta.conventional");
 
                 if (nSkins > 0)
                 {
-                    info.M2Rotulo = "Pinturas";
+                    info.M2Rotulo = UiText.Get("meta.paints");
                     info.M2Valor = nSkins.ToString();
                 }
                 else if (portas > 0)
                 {
-                    info.M2Rotulo = "Portas";
+                    info.M2Rotulo = UiText.Get("meta.doors");
                     info.M2Valor = portas.ToString();
                 }
                 else
                 {
-                    info.M2Rotulo = "Tipo";
-                    info.M2Valor = info.Categoria == CategoriaItem.Extra ? "Extra .glb" : "Clássico";
+                    info.M2Rotulo = UiText.Get("select.type");
+                    info.M2Valor = info.Categoria == CategoriaItem.Extra ? UiText.Get("meta.extra_glb") : UiText.Get("meta.classic");
                 }
 
-                var sub = new List<string> { info.Categoria == CategoriaItem.Extra ? "FASE EXTRA" : "MOD" };
+                var sub = new List<string> { info.Categoria == CategoriaItem.Extra ? "FASE EXTRA" : UiText.Get("select.badge_mod") };
                 if (!string.IsNullOrEmpty(chassiFmt)) sub.Add(chassiFmt.ToUpperInvariant());
                 if (!string.IsNullOrEmpty(autor)) sub.Add(autor.ToUpperInvariant());
                 info.Subtitulo = string.Join(" · ", sub);
 
                 var res = new List<string>();
-                if (!string.IsNullOrEmpty(autor)) res.Add("Autor: " + autor + (!string.IsNullOrEmpty(versao) ? $" (v{versao})" : ""));
-                if (massaKg >= 1000f) res.Add($"Massa: {massaKg / 1000f:0.#} t");
-                if (portas > 0) res.Add(portas == 1 ? "1 porta" : $"{portas} portas");
-                if (botoes > 0) res.Add($"{botoes} comandos no painel");
+                if (!string.IsNullOrEmpty(autor)) res.Add(UiText.Get("meta.author_prefix") + autor + (!string.IsNullOrEmpty(versao) ? $" (v{versao})" : ""));
+                if (massaKg >= 1000f) res.Add(UiText.Format("meta.mass", (massaKg / 1000f).ToString("0.#")));
+                if (portas > 0) res.Add(portas == 1 ? UiText.Get("meta.one_door") : UiText.Format("meta.n_doors", portas));
+                if (botoes > 0) res.Add(UiText.Format("meta.n_controls", botoes));
                 info.Resumo = string.Join("  ·  ", res);
             }
             catch
@@ -362,17 +363,17 @@ namespace PBSLoaderCommonInterface
         {
             if (string.IsNullOrWhiteSpace(raw)) return null;
             var k = raw.Trim().ToLowerInvariant();
-            if (k.Contains("biarticul")) return "Biarticulado";
-            if (k.Contains("superarticul")) return "Superarticulado";
-            if (k.Contains("articul")) return "Articulado";
+            if (k.Contains("biarticul")) return UiText.Get("meta.biarticulated");
+            if (k.Contains("superarticul")) return UiText.Get("meta.superarticulated");
+            if (k.Contains("articul")) return UiText.Get("meta.articulated");
             if (k.Contains("double_decker") || k == "dd") return "Double Decker";
             return k switch
             {
-                "rigido" or "4x2" or "4x2_rear" or "4x2_front" or "urban" => "4×2 Rígido",
-                "trucado" or "6x2" or "6x2_rear" => "6×2 Trucado",
-                "trucado_frontal" or "6x2_front" => "6×2 Direcional",
-                "trucado_duplo" or "8x2" => "8×2 Duplo",
-                "micro" or "microonibus" => "Micro-ônibus",
+                "rigido" or "4x2" or "4x2_rear" or "4x2_front" or "urban" => UiText.Get("meta.chassis_4x2"),
+                "trucado" or "6x2" or "6x2_rear" => UiText.Get("meta.chassis_6x2"),
+                "trucado_frontal" or "6x2_front" => UiText.Get("meta.chassis_6x2_front"),
+                "trucado_duplo" or "8x2" => UiText.Get("meta.chassis_8x2"),
+                "micro" or "microonibus" => UiText.Get("meta.minibus"),
                 _ => Cortar(raw.Trim().Replace('_', ' ').ToUpperInvariant(), 18),
             };
         }

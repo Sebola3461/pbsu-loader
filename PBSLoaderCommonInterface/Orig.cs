@@ -255,7 +255,7 @@ namespace PBSLoaderCommonInterface
         {
             var s = TextoBruto(t);
             if (Localization.NativeTextCollector.Enabled) Localization.NativeTextCollector.Record(t, s);
-            return s;
+            return Localization.UiText.Native(s);
         }
 
         static string TextoBruto(Transform t)

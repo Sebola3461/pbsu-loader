@@ -19,6 +19,7 @@ namespace PBSLoaderCommonInterface.Localization
         static readonly HashSet<string> _seen = new(StringComparer.Ordinal);
         static readonly Dictionary<IntPtr, string> _paths = new();
         static bool _seeded;
+        static readonly UTF8Encoding Utf8WithoutBom = new(false);
 
         internal static bool Enabled => _enabled != null && _enabled.Value;
 
@@ -40,7 +41,7 @@ namespace PBSLoaderCommonInterface.Localization
                 string line = string.Join("\t", language, SceneManager.GetActiveScene().name, Escape(path), Escape(text.Trim()));
                 SeedFromFile();
                 if (!_seen.Add(line)) return;
-                File.AppendAllText(FilePath, line + "\n", Encoding.UTF8);
+                File.AppendAllText(FilePath, line + "\n", Utf8WithoutBom);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

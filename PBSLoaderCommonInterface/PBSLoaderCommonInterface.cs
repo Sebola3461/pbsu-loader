@@ -87,6 +87,7 @@ namespace PBSLoaderCommonInterface
             Hud.CriarPreferencias(cat);
             Desempenho.CriarPreferencias(cat);
             Atualizacoes.ModUpdateNotifier.CreatePreferences(cat);
+            Localization.NativeTextCollector.CreatePreferences(cat);
             PermissaoScripts.Iniciar();
             TesteSdk.Iniciar();
             Atalhos.Registrar("PBSLoaderCommonInterface", "Painel", "Mostrar ou esconder o painel de condução", "", HudPainel.Alternar,
@@ -137,6 +138,7 @@ namespace PBSLoaderCommonInterface
             _carregando = null;
             Carregando.Segurar(4f);
             Orig.CenaMudou();
+            Localization.NativeTextCollector.SceneChanged();
             _proximaProcura = 0f;
             _procurarRapidoAte = Time.unscaledTime + 30f;
             _procurarCarregandoAte = Time.unscaledTime + 8f;

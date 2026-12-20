@@ -610,6 +610,7 @@ namespace PBSLoaderCommonInterface
                 if (!vis) return;
                 b.Interagivel(dd.interactable);
                 var cap = dd.captionText != null ? dd.captionText.text : null;
+                if (Localization.NativeTextCollector.Enabled) Localization.NativeTextCollector.Record(dd.transform, cap, "#caption");
                 if (!string.IsNullOrEmpty(cap)) b.Rotulo(cap);
             });
             return b;
@@ -645,6 +646,7 @@ namespace PBSLoaderCommonInterface
             for (int i = 0; i < ops.Count; i++)
             {
                 int idx = i;
+                if (Localization.NativeTextCollector.Enabled) Localization.NativeTextCollector.Record(dd.transform, ops[i].text, "#op");
                 var item = Kit.NovoBotao(conteudo, ops[i].text, null, Estilo.Fantasma, () =>
                 {
                     var d = orig();

@@ -253,6 +253,13 @@ namespace PBSLoaderCommonInterface
         // Texto do próprio objeto ou do primeiro Text ativo dentro dele (botões têm o rótulo num filho).
         internal static string Texto(Transform t)
         {
+            var s = TextoBruto(t);
+            if (Localization.NativeTextCollector.Enabled) Localization.NativeTextCollector.Record(t, s);
+            return s;
+        }
+
+        static string TextoBruto(Transform t)
+        {
             if (t == null) return null;
             var elo = EloDe(t);
             if (!elo.textoLido) LerTexto(t, elo);

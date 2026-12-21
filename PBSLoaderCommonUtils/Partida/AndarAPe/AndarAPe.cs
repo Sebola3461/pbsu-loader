@@ -128,6 +128,7 @@ namespace PBSLoaderCommonUtils.Partida
                     _legados.Add(m);
                     m.HarmonyInstance?.UnpatchSelf();
                     m.Unregister("o andar a pé do PBSLoader substitui o mod avulso", false);
+                    PularInicializacao(m);
                     MelonLogger.Warning($"[AndarAPe] Mod avulso '{nome}' desligado: o andar a pé do PBSLoader faz o mesmo. Pode apagar o .dll dele da pasta Mods.");
                 }
                 catch (Exception e)
@@ -136,6 +137,25 @@ namespace PBSLoaderCommonUtils.Partida
                 }
             }
         }
+
+        static HarmonyLib.Harmony _harmonyLegado;
+
+        // Desregistrado, o avulso ainda passa pela inicialização (o MelonLoader percorre uma cópia da lista) e criaria de
+        // novo as preferências da categoria FreeWalk, que já são do core: o CreateEntry duplicado estoura no log.
+        static void PularInicializacao(MelonBase m)
+        {
+            _harmonyLegado ??= new HarmonyLib.Harmony("PBSLoaderCommonUtils.AndarAPe.Legado");
+            var pular = new HarmonyLib.HarmonyMethod(typeof(AndarAPe), nameof(NaoExecutar));
+            const System.Reflection.BindingFlags daClasse = System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly;
+            foreach (var nome in new[] { nameof(MelonBase.OnInitializeMelon), nameof(MelonBase.OnLateInitializeMelon) })
+            {
+                var metodo = m.GetType().GetMethod(nome, daClasse, null, Type.EmptyTypes, null);
+                if (metodo != null) _harmonyLegado.Patch(metodo, prefix: pular);
+            }
+        }
+
+        static bool NaoExecutar() => false;
 
         // O MelonLoader inicializa os mods numa cópia da lista: mesmo desregistrado, o avulso ainda passa pela
         // inicialização, que reaplica os patches Harmony dele. Depois que todos inicializaram, eles saem de vez.

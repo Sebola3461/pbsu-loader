@@ -31,6 +31,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             SnapshotBucket = new TokenBucket(capacity: 10, refillPerSecond: 25, nowMs);
             ControlBucket = new TokenBucket(capacity: 20, refillPerSecond: 10, nowMs);
             WalkerBucket = new TokenBucket(capacity: 15, refillPerSecond: 20, nowMs);
+            StreamCeilingBucket = new TokenBucket(capacity: 320, refillPerSecond: 96, nowMs);
             ChatBucket = new TokenBucket(capacity: 5, refillPerSecond: 1, nowMs);
             AbuseBucket = new TokenBucket(capacity: 20, refillPerSecond: 2, nowMs);
         }
@@ -55,6 +56,12 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
         public TokenBucket ControlBucket { get; }
         public TokenBucket WalkerBucket { get; }
         public TokenBucket ChatBucket { get; }
+
+        /// <summary>
+        /// Teto de snapshots e estados a pé somados (o cliente manda até 32/s): passar dele de forma sustentada é falta.
+        /// Os baldes de taxa só descartam, porque Wi-Fi, 4G ou uma pausa do loop entregam segundos de pacotes de uma vez.
+        /// </summary>
+        public TokenBucket StreamCeilingBucket { get; }
 
         /// <summary>Cada falta (pacote inválido, taxa estourada) gasta uma ficha; sem fichas, o jogador sai.</summary>
         public TokenBucket AbuseBucket { get; }

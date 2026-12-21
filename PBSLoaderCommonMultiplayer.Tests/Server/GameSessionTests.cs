@@ -423,11 +423,62 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
             var h = new SessionHarness();
             int ana = h.Join("Ana");
             int bia = h.Join("Bia");
-            for (uint i = 1; i <= 40; i++) h.Session.OnPacket(ana, MessageTests.Snapshot(i, Vector3.Zero).Encode(), h.Now);
+            for (uint i = 1; i <= 400; i++) h.Session.OnPacket(ana, MessageTests.Snapshot(i, Vector3.Zero).Encode(), h.Now);
 
             Assert.Contains((ana, RejectReason.Flooding), h.Transport.Disconnected);
             Assert.True(h.Session.Stats.RateLimited >= 20);
             Assert.Single(h.Transport.To(bia, MessageType.PlayerLeft));
+        }
+
+        [Fact]
+        public void SnapshotsDelayedByTheNetworkArriveTogetherWithoutAKick()
+        {
+            var h = new SessionHarness();
+            int ana = h.Join("Ana");
+            uint sequence = 0;
+            // Cinco minutos a 20 Hz, com 5 s retidos pela rede e entregues de uma vez a cada 30 s.
+            for (int second = 0; second < 300; second++)
+            {
+                bool held = second % 30 >= 25;
+                for (int k = 0; k < 20; k++)
+                {
+                    if (!held) h.Session.OnPacket(ana, MessageTests.Snapshot(++sequence, Vector3.Zero).Encode(), h.Now);
+                    h.Now += 50;
+                }
+                if (second % 30 == 29)
+                    for (int k = 0; k < 100; k++) h.Session.OnPacket(ana, MessageTests.Snapshot(++sequence, Vector3.Zero).Encode(), h.Now);
+            }
+
+            Assert.Empty(h.Transport.Disconnected);
+            Assert.True(h.Session.Stats.RateLimited > 0);
+        }
+
+        [Fact]
+        public void WalkerStatesBurstIsDroppedWithoutAKick()
+        {
+            var h = new SessionHarness();
+            int ana = h.Join("Ana");
+            byte[] walker = new PlayerWalkerState(0, WalkerFlags.Active, Vector3.Zero, 0f, 0f).Encode();
+            for (int i = 0; i < 60; i++) h.Session.OnPacket(ana, walker, h.Now);
+
+            Assert.Empty(h.Transport.Disconnected);
+            Assert.Equal(45, h.Session.Stats.RateLimited);
+        }
+
+        [Fact]
+        public void SustainedStreamAboveTheCeilingGetsTheWalkerKicked()
+        {
+            var h = new SessionHarness();
+            int ana = h.Join("Ana");
+            byte[] walker = new PlayerWalkerState(0, WalkerFlags.Active, Vector3.Zero, 0f, 0f).Encode();
+            // 200 pacotes/s, mais que o dobro do teto de 96/s.
+            for (int i = 0; i < 2_000 && h.Transport.Disconnected.Count == 0; i++)
+            {
+                h.Session.OnPacket(ana, walker, h.Now);
+                h.Now += 5;
+            }
+
+            Assert.Contains((ana, RejectReason.Flooding), h.Transport.Disconnected);
         }
 
         [Fact]

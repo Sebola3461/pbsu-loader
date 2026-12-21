@@ -230,8 +230,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             switch (type)
             {
                 case MessageType.Snapshot:
-                    if (slot.SnapshotBucket.TryTake(nowMs)) HandleSnapshot(slot, VehicleSnapshot.Decode(packet), nowMs);
-                    else Fault(slot, nowMs, invalid: false);
+                    if (AdmitStream(slot, slot.SnapshotBucket, nowMs)) HandleSnapshot(slot, VehicleSnapshot.Decode(packet), nowMs);
                     break;
                 case MessageType.ChangeVehicle:
                     if (slot.ControlBucket.TryTake(nowMs)) HandleChangeVehicle(slot, ChangeVehicle.Decode(packet), nowMs);
@@ -242,8 +241,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
                     else Fault(slot, nowMs, invalid: false);
                     break;
                 case MessageType.WalkerState:
-                    if (slot.WalkerBucket.TryTake(nowMs)) HandleWalkerState(slot, PlayerWalkerState.Decode(packet), nowMs);
-                    else Fault(slot, nowMs, invalid: false);
+                    if (AdmitStream(slot, slot.WalkerBucket, nowMs)) HandleWalkerState(slot, PlayerWalkerState.Decode(packet), nowMs);
                     break;
                 case MessageType.ChatSend:
                     HandleChat(slot, ChatSend.Decode(packet), nowMs);
@@ -381,6 +379,20 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             byte[] encoded = new ChatMessage(0, ChatKind.System, "", clean).Encode();
             foreach (PlayerSlot slot in Joined())
                 _transport.Send(slot.PeerId, encoded, Delivery.ReliableOrdered);
+        }
+
+        // Snapshot e estado a pé são substituídos pelo próximo: acima da taxa, o pacote só é descartado. O tempo é o do
+        // processamento, então um amontoado vindo da rede parece rajada; só o teto sustentado conta como falta.
+        bool AdmitStream(PlayerSlot slot, TokenBucket rate, long nowMs)
+        {
+            if (!slot.StreamCeilingBucket.TryTake(nowMs))
+            {
+                Fault(slot, nowMs, invalid: false);
+                return false;
+            }
+            if (rate.TryTake(nowMs)) return true;
+            Stats.RateLimited++;
+            return false;
         }
 
         void Fault(PlayerSlot slot, long nowMs, bool invalid)

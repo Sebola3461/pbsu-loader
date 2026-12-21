@@ -31,3 +31,6 @@ servidor.toml
 PBSLoaderCommonMultiplayer.Server/logs/
 
 identidade.key
+
+# Saída do dotnet test --collect (cobertura)
+**/TestResults/

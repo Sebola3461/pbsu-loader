@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace PBSLoaderCommonInterface.Localization
 {
@@ -26,11 +27,22 @@ namespace PBSLoaderCommonInterface.Localization
     {
         public const string Header = "key\tpt\ten_author\ten\tes";
         const int Columns = 5;
+        const string NativePrefix = "native.";
+        static readonly Regex Placeholder = new(@"\{(\d+)\}", RegexOptions.Compiled);
 
         readonly Dictionary<string, TranslationRow> _byKey = new(StringComparer.Ordinal);
         readonly Dictionary<string, TranslationRow> _byNativeText = new(StringComparer.Ordinal);
         readonly List<TranslationRow> _rows = new();
         readonly List<string> _problems = new();
+        readonly List<NativePattern> _nativePatterns = new();
+
+        // Texto nativo com número que muda ("Map loaded in 1,99s"): casa pelo começo fixo e depois pelo regex.
+        sealed class NativePattern
+        {
+            public string Prefix;
+            public Regex Match;
+            public TranslationRow Row;
+        }
 
         public IReadOnlyList<TranslationRow> Rows => _rows;
         public IReadOnlyList<string> ParseProblems => _problems;
@@ -73,7 +85,28 @@ namespace PBSLoaderCommonInterface.Localization
         void IndexNative(string text, TranslationRow row)
         {
             var k = NormalizeNative(text);
-            if (k.Length > 0 && !_byNativeText.ContainsKey(k)) _byNativeText[k] = row;
+            if (k.Length == 0) return;
+            if (row.Key.StartsWith(NativePrefix, StringComparison.Ordinal) && Placeholder.IsMatch(k))
+            {
+                var prefix = k.Substring(0, Placeholder.Match(k).Index);
+                if (prefix.Length > 0) _nativePatterns.Add(new NativePattern { Prefix = prefix, Match = BuildPattern(k), Row = row });
+                return;
+            }
+            if (!_byNativeText.ContainsKey(k)) _byNativeText[k] = row;
+        }
+
+        static Regex BuildPattern(string text)
+        {
+            var pattern = new System.Text.StringBuilder("^");
+            int last = 0;
+            foreach (Match m in Placeholder.Matches(text))
+            {
+                pattern.Append(Regex.Escape(text.Substring(last, m.Index - last)));
+                pattern.Append("(?<p").Append(m.Groups[1].Value).Append(">.+?)");
+                last = m.Index + m.Length;
+            }
+            pattern.Append(Regex.Escape(text.Substring(last))).Append('$');
+            return new Regex(pattern.ToString(), RegexOptions.Singleline | RegexOptions.CultureInvariant);
         }
 
         public bool Contains(string key) => key != null && _byKey.ContainsKey(key);
@@ -86,8 +119,19 @@ namespace PBSLoaderCommonInterface.Localization
         public string TranslateNative(string text, UiLanguage language)
         {
             if (string.IsNullOrEmpty(text)) return text;
-            return _byNativeText.TryGetValue(NormalizeNative(text), out var row) ? row.In(language) : text;
+            var k = NormalizeNative(text);
+            if (_byNativeText.TryGetValue(k, out var row)) return row.In(language);
+            foreach (var p in _nativePatterns)
+            {
+                if (!k.StartsWith(p.Prefix, StringComparison.Ordinal)) continue;
+                var m = p.Match.Match(k);
+                if (m.Success) return Fill(p.Row.In(language), m);
+            }
+            return text;
         }
+
+        static string Fill(string template, Match values) =>
+            Placeholder.Replace(template, ph => values.Groups["p" + ph.Groups[1].Value] is { Success: true } g ? g.Value : ph.Value);
 
         static string NormalizeNative(string text) => (text ?? "").Trim();
 
@@ -107,8 +151,29 @@ namespace PBSLoaderCommonInterface.Localization
                 if (string.IsNullOrWhiteSpace(row.Es)) problems.Add($"{where}: falta es");
                 CheckNative(row.Pt, row, nativeOwner, problems);
                 CheckNative(row.EnAuthor, row, nativeOwner, problems);
+                if (row.Key.StartsWith(NativePrefix, StringComparison.Ordinal)) CheckNativePattern(row, where, problems);
             }
             return problems;
+        }
+
+        // Regra com lacuna precisa de começo fixo (é ele que evita rodar o regex em todo texto) e dos mesmos {n} nos
+        // três idiomas, senão um número some ou aparece "{1}" na tela.
+        static void CheckNativePattern(TranslationRow row, string where, List<string> problems)
+        {
+            var source = string.IsNullOrEmpty(row.EnAuthor) ? row.Pt : row.EnAuthor;
+            if (!Placeholder.IsMatch(source ?? "")) return;
+            if (Placeholder.Match(NormalizeNative(source)).Index == 0) problems.Add($"{where}: regra nativa começa com lacuna");
+            var expected = PlaceholderSet(source);
+            foreach (var language in new[] { UiLanguage.Portuguese, UiLanguage.English, UiLanguage.Spanish })
+                if (PlaceholderSet(row.In(language)) != expected)
+                    problems.Add($"{where}: lacunas de {language} diferentes de \"{source}\"");
+        }
+
+        static string PlaceholderSet(string text)
+        {
+            var found = new SortedSet<int>();
+            foreach (Match m in Placeholder.Matches(text ?? "")) found.Add(int.Parse(m.Groups[1].Value));
+            return string.Join(",", found);
         }
 
         static void CheckNative(string text, TranslationRow row, Dictionary<string, TranslationRow> owner, List<string> problems)

@@ -32,10 +32,40 @@ namespace PbsuLoader
 
         public static string BaixarTexto(string url)
         {
-            using (var w = Cliente())
+            return ComMensagemClara(() =>
             {
-                if (url.StartsWith("https://api.github.com/")) w.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
-                return w.DownloadString(url);
+                using (var w = Cliente())
+                {
+                    if (url.StartsWith("https://api.github.com/")) w.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
+                    return w.DownloadString(url);
+                }
+            });
+        }
+
+        // As telas mostram só a mensagem da exceção, e a do .NET para certificado ("relação de confiança para o canal
+        // seguro") não diz ao jogador o que fazer. A validação continua a mesma: só o texto muda.
+        internal static T ComMensagemClara<T>(Func<T> chamada)
+        {
+            try { return chamada(); }
+            catch (WebException e) when (MensagemDeConexao(e.Status) != null)
+            {
+                throw new WebException(MensagemDeConexao(e.Status) + " (" + e.Message + ")", e, e.Status, e.Response);
+            }
+        }
+
+        internal static string MensagemDeConexao(WebExceptionStatus status)
+        {
+            switch (status)
+            {
+                case WebExceptionStatus.TrustFailure:
+                    return "O Windows não confiou no certificado de segurança do GitHub. Confira se a data e a hora do PC estão certas "
+                        + "e se o antivírus não está inspecionando conexões HTTPS. Se continuar, atualize os certificados raiz do Windows "
+                        + "pelo Windows Update ou peça ajuda no grupo de suporte";
+                case WebExceptionStatus.SecureChannelFailure:
+                    return "Não deu para abrir uma conexão segura (TLS 1.2) com o GitHub. Atualize o Windows e confira se o antivírus "
+                        + "ou o firewall não está bloqueando o instalador";
+                default:
+                    return null;
             }
         }
 
@@ -43,7 +73,7 @@ namespace PbsuLoader
         public static string Baixar(string url, string sha256Esperado)
         {
             string tmp = Path.Combine(Path.GetTempPath(), "pbsu-loader-" + Guid.NewGuid().ToString("N"));
-            using (var w = Cliente()) w.DownloadFile(url, tmp);
+            ComMensagemClara(() => { using (var w = Cliente()) w.DownloadFile(url, tmp); return true; });
             if (!string.IsNullOrEmpty(sha256Esperado))
             {
                 string obtido = Sha256(tmp);

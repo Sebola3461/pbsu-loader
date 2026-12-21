@@ -2,6 +2,19 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonMultiplayer 0.14.0 / mp-servidor 0.10.0 (2026-12-21)
+
+Atualize o servidor e o mod juntos para ter tudo. Os dois funcionam com a versão anterior do outro: o mod 0.14.0 entra no mp-servidor 0.9.x, e quem está no mod 0.13.0 entra no mp-servidor 0.10.0.
+
+**mp-servidor 0.10.0**
+
+- **Fim do kick por "excesso de pacotes" em conexão instável:** quando o Wi-Fi, o 4G ou uma travada do jogo segurava os pacotes e depois entregava tudo de uma vez, o servidor tomava isso como ataque e expulsava o jogador. Agora o excesso de posições do ônibus e do jogador a pé só é descartado; a expulsão fica para quem passa de 96 pacotes por segundo de forma contínua (o jogo manda no máximo 32).
+- **Linha de cada jogador no registro:** o log da sessão (`sessao-*.jsonl`) ganha o evento `route_changed` e o campo `route` em todo evento do jogador (entrada, saída, expulsão, troca de veículo). O relatório de cada minuto no console mostra as linhas em operação, por exemplo `linhas: "100 CIRCULAR CENTRO" (2)`. Só o operador vê; nada é repassado aos outros jogadores.
+
+**PBSLoaderCommonMultiplayer 0.14.0**
+
+- Informa ao servidor dedicado a linha escolhida na tela de linhas, na entrada e a cada troca. Só manda para servidores que anunciam o recurso (mp-servidor 0.10.0 ou mais novo); na sala privada nada muda.
+
 ## PBSLoaderCommonUtils 2.6.1 / PBSLoaderCommonInterface 0.16.1 / Instalador 0.3.1 (2026-12-21)
 
 **PBSLoaderCommonUtils 2.6.1**

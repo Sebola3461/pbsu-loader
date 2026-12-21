@@ -54,6 +54,8 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         RideLeave = 31,
         RideOptions = 32,
         RideEject = 33,
+        /// <summary>Linha escolhida pelo jogador, só para o registro do servidor dedicado (<see cref="SetRoute"/>).</summary>
+        SetRoute = 34,
     }
 
     /// <summary>Só o código vai pela rede.</summary>

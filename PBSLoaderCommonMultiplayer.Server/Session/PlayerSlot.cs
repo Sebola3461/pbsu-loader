@@ -33,6 +33,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             WalkerBucket = new TokenBucket(capacity: 15, refillPerSecond: 20, nowMs);
             StreamCeilingBucket = new TokenBucket(capacity: 320, refillPerSecond: 96, nowMs);
             ChatBucket = new TokenBucket(capacity: 5, refillPerSecond: 1, nowMs);
+            RouteBucket = new TokenBucket(capacity: 4, refillPerSecond: 0.1, nowMs);
             AbuseBucket = new TokenBucket(capacity: 20, refillPerSecond: 2, nowMs);
         }
 
@@ -49,6 +50,9 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
         public SlotState State { get; set; } = SlotState.Pending;
         public VehicleChoice? Vehicle { get; set; }
         public string Sign { get; set; } = "";
+
+        /// <summary>Linha que o jogador informou (<see cref="SetRoute"/>), ou null se ainda não informou.</summary>
+        public string? Route { get; set; }
         public VehicleSnapshot? LastSnapshot { get; set; }
         public PlayerWalkerState? LastWalker { get; set; }
 
@@ -56,6 +60,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
         public TokenBucket ControlBucket { get; }
         public TokenBucket WalkerBucket { get; }
         public TokenBucket ChatBucket { get; }
+        public TokenBucket RouteBucket { get; }
 
         /// <summary>
         /// Teto de snapshots e estados a pé somados (o cliente manda até 32/s): passar dele de forma sustentada é falta.

@@ -618,5 +618,80 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
             Assert.Equal(idB, toA.Single().PlayerId);
             Assert.Equal(idA, toB.Single().PlayerId);
         }
+
+        [Fact]
+        public void RouteIsLoggedOncePerChangeAndNeverRelayed()
+        {
+            var h = new SessionHarness();
+            int ana = h.Join("Ana");
+            int bia = h.Join("Bia");
+            h.Transport.Clear();
+
+            h.Session.OnPacket(ana, new SetRoute("100 CIRCULAR CENTRO").Encode(), h.Now);
+            h.Session.OnPacket(ana, new SetRoute("100 CIRCULAR CENTRO").Encode(), h.Now);
+            h.Session.OnPacket(ana, new SetRoute("200 BAIRRO").Encode(), h.Now);
+
+            var changes = h.Log.Events.Where(e => e.Operation == "route_changed").ToList();
+            Assert.Equal(new[] { "100 CIRCULAR CENTRO", "200 BAIRRO" }, changes.Select(e => e.Route));
+            Assert.All(changes, e => Assert.Equal("Ana", e.Name));
+            Assert.Empty(h.Transport.Sent.Where(s => s.Peer == bia));
+        }
+
+        [Fact]
+        public void RouteGoesWithTheLaterEventsOfThePlayer()
+        {
+            var h = new SessionHarness();
+            int ana = h.Join("Ana");
+            h.Session.OnPacket(ana, new SetRoute("100 CIRCULAR CENTRO").Encode(), h.Now);
+
+            h.Session.OnDisconnected(ana);
+
+            Assert.Equal("100 CIRCULAR CENTRO", h.Log.Events.Last(e => e.Operation == "left").Route);
+        }
+
+        [Fact]
+        public void InvalidRouteIsAFaultAndKeepsThePreviousOne()
+        {
+            var h = new SessionHarness();
+            int ana = h.Join("Ana");
+            h.Session.OnPacket(ana, new SetRoute("100 CENTRO").Encode(), h.Now);
+
+            h.Session.OnPacket(ana, new SetRoute(" 100\u0007").Encode(), h.Now);
+
+            Assert.Equal(1, h.Session.Stats.InvalidPackets);
+            Assert.Single(h.Log.Events, e => e.Operation == "route_changed");
+            Assert.Equal("\"100 CENTRO\" (1)", h.Session.RouteSummary());
+        }
+
+        [Fact]
+        public void RouteSummaryCountsPlayersPerRouteAndCapsTheList()
+        {
+            var h = new SessionHarness();
+            Assert.Equal("", h.Session.RouteSummary());
+            string[] routes = { "A", "B", "B", "C", "D", "E", "F" };
+            foreach (string route in routes)
+                h.Session.OnPacket(h.Join("P" + route), new SetRoute(route).Encode(), h.Now);
+
+            Assert.Equal("\"B\" (2), \"A\" (1), \"C\" (1), \"D\" (1), \"E\" (1) e mais 1", h.Session.RouteSummary());
+        }
+
+        [Fact]
+        public void RouteFlappingIsDroppedWithoutAKickOrEndlessLogLines()
+        {
+            var h = new SessionHarness();
+            int ana = h.Join("Ana");
+            for (int i = 0; i < 40; i++)
+            {
+                h.Session.OnPacket(ana, new SetRoute(i % 2 == 0 ? "A" : "B").Encode(), h.Now);
+                h.Now += 100;
+            }
+
+            Assert.Empty(h.Transport.Disconnected);
+            Assert.InRange(h.Log.Events.Count(e => e.Operation == "route_changed"), 4, 5);
+
+            h.Now += 10_000;
+            h.Session.OnPacket(ana, new SetRoute("C").Encode(), h.Now);
+            Assert.Equal("C", h.Log.Events.Last(e => e.Operation == "route_changed").Route);
+        }
     }
 }

@@ -19,6 +19,9 @@ namespace PBSLoaderCommonMultiplayer.Protocol
         /// <summary>Bytes UTF-8 do texto do letreiro.</summary>
         public const int MaxSignBytes = 64;
 
+        /// <summary>Bytes UTF-8 do nome da linha que o jogador escolheu na tela de linhas do jogo.</summary>
+        public const int MaxRouteBytes = 96;
+
         /// <summary>Comprimento máximo de uma mensagem de chat em caracteres.</summary>
         public const int MaxChatChars = 160;
 

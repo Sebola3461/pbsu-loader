@@ -100,6 +100,7 @@ namespace PBSLoaderCommonMultiplayer.Tests.Protocol
             Assert.Equal(Bus, ChangeVehicle.Decode(new ChangeVehicle(Bus).Encode()).Vehicle);
             Assert.Equal(new VehicleChanged(5, Bus), VehicleChanged.Decode(new VehicleChanged(5, Bus).Encode()));
             Assert.Equal("Centro", SetSign.Decode(new SetSign("Centro").Encode()).Text);
+            Assert.Equal("100 CIRCULAR CENTRO", SetRoute.Decode(new SetRoute("100 CIRCULAR CENTRO").Encode()).Route);
             Assert.Equal(new SignChanged(5, "Centro"), SignChanged.Decode(new SignChanged(5, "Centro").Encode()));
             Assert.Equal(RejectReason.Flooding, Rejected.Decode(new Rejected(RejectReason.Flooding).Encode()).Reason);
         }

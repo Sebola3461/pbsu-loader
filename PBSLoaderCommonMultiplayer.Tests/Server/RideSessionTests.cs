@@ -48,6 +48,7 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
             SessionFeatures features = SessionFeatures.Decode(Assert.Single(on.Transport.To(on.Join(), MessageType.SessionFeatures)));
             Assert.True(features.HasRides);
             Assert.True(features.HasVehicleLayouts);
+            Assert.True(features.HasRoutes);
 
             var off = new SessionHarness(rides: false);
             SessionFeatures limited = SessionFeatures.Decode(Assert.Single(off.Transport.To(off.Join(), MessageType.SessionFeatures)));

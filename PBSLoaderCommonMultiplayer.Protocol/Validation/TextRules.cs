@@ -59,6 +59,32 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Validation
         public static bool IsValidSign(string? value) => IsDisplayText(value, ProtocolLimits.MaxSignBytes);
 
         /// <summary>
+        /// Nome de linha pronto para a rede: espaços e quebras viram um espaço só e o texto é cortado (sem partir um
+        /// caractere) até caber em <see cref="ProtocolLimits.MaxRouteBytes"/>. Null se ficar vazio ou tiver caractere invisível.
+        /// </summary>
+        public static string? NormalizeRoute(string? route)
+        {
+            if (route == null) return null;
+            string cleaned = string.Join(" ", route.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            if (cleaned.Length == 0 || HasHiddenCharacters(cleaned)) return null;
+            var elements = StringInfo.GetTextElementEnumerator(cleaned);
+            var fitted = new StringBuilder();
+            int bytes = 0;
+            while (elements.MoveNext())
+            {
+                string element = elements.GetTextElement();
+                bytes += Encoding.UTF8.GetByteCount(element);
+                if (bytes > ProtocolLimits.MaxRouteBytes) break;
+                fitted.Append(element);
+            }
+            string result = fitted.ToString().TrimEnd();
+            return result.Length == 0 ? null : result;
+        }
+
+        /// <summary>Linha como o servidor aceita: exatamente o que <see cref="NormalizeRoute"/> produziria.</summary>
+        public static bool IsValidRoute(string? value) => value != null && NormalizeRoute(value) == value;
+
+        /// <summary>
         /// Mensagem de chat aparada quando válida: de 1 a <see cref="ProtocolLimits.MaxChatChars"/> caracteres,
         /// até <see cref="ProtocolLimits.MaxChatBytes"/> bytes UTF-8, sem caracteres invisíveis nem quebras de linha.
         /// </summary>

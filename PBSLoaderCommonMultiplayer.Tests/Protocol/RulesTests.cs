@@ -136,5 +136,37 @@ namespace PBSLoaderCommonMultiplayer.Tests.Protocol
             Assert.False(PasswordProof.Verify(key, PasswordProof.CreateNonce(), proof));
             Assert.False(PasswordProof.Verify(key, nonce, new byte[3]));
         }
+
+        [Theory]
+        [InlineData("100 CIRCULAR CENTRO", "100 CIRCULAR CENTRO")]
+        [InlineData("  100\tCIRCULAR \r\n CENTRO ", "100 CIRCULAR CENTRO")]
+        [InlineData("", null)]
+        [InlineData("   ", null)]
+        [InlineData(null, null)]
+        [InlineData("100\u200BCENTRO", null)]
+        public void RouteIsNormalizedForTheWire(string? raw, string? expected)
+        {
+            Assert.Equal(expected, TextRules.NormalizeRoute(raw));
+            if (expected != null) Assert.True(TextRules.IsValidRoute(expected));
+        }
+
+        [Fact]
+        public void LongRouteIsCutWithoutSplittingACharacter()
+        {
+            string route = TextRules.NormalizeRoute(new string('ã', 60) + " fim")!;
+
+            Assert.True(System.Text.Encoding.UTF8.GetByteCount(route) <= PBSLoaderCommonMultiplayer.Protocol.ProtocolLimits.MaxRouteBytes);
+            Assert.Equal(new string('ã', PBSLoaderCommonMultiplayer.Protocol.ProtocolLimits.MaxRouteBytes / 2), route);
+            Assert.True(TextRules.IsValidRoute(route));
+        }
+
+        [Fact]
+        public void ServerRefusesRouteThatIsNotNormalized()
+        {
+            Assert.False(TextRules.IsValidRoute(" 100"));
+            Assert.False(TextRules.IsValidRoute("100  CENTRO"));
+            Assert.False(TextRules.IsValidRoute(""));
+            Assert.False(TextRules.IsValidRoute(null));
+        }
     }
 }

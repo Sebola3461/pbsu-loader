@@ -240,6 +240,10 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
                     if (slot.ControlBucket.TryTake(nowMs)) HandleSetSign(slot, SetSign.Decode(packet), nowMs);
                     else Fault(slot, nowMs, invalid: false);
                     break;
+                case MessageType.SetRoute:
+                    if (slot.ControlBucket.TryTake(nowMs)) HandleSetRoute(slot, SetRoute.Decode(packet), nowMs);
+                    else Fault(slot, nowMs, invalid: false);
+                    break;
                 case MessageType.WalkerState:
                     if (AdmitStream(slot, slot.WalkerBucket, nowMs)) HandleWalkerState(slot, PlayerWalkerState.Decode(packet), nowMs);
                     break;
@@ -339,6 +343,38 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             }
             slot.Sign = sign.Text;
             Broadcast(new SignChanged(slot.PlayerId, sign.Text).Encode(), except: slot);
+        }
+
+        void HandleSetRoute(PlayerSlot slot, SetRoute route, long nowMs)
+        {
+            if (!TextRules.IsValidRoute(route.Route))
+            {
+                Fault(slot, nowMs, invalid: true);
+                return;
+            }
+            if (string.Equals(slot.Route, route.Route, StringComparison.Ordinal)) return;
+            // Cada troca vira uma linha no disco: acima do ritmo de quem troca de linha de verdade, só descarta.
+            if (!slot.RouteBucket.TryTake(nowMs))
+            {
+                Stats.RateLimited++;
+                return;
+            }
+            slot.Route = route.Route;
+            Log("route_changed", slot);
+        }
+
+        /// <summary>Linhas em operação e quantos jogadores em cada, da mais cheia para a mais vazia; vazio se ninguém informou.</summary>
+        public string RouteSummary(int maxRoutes = 5)
+        {
+            var routes = Joined()
+                .Where(s => s.Route != null)
+                .GroupBy(s => s.Route!, StringComparer.Ordinal)
+                .OrderByDescending(g => g.Count())
+                .ThenBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => $"\"{g.Key}\" ({g.Count()})")
+                .ToList();
+            if (routes.Count <= maxRoutes) return string.Join(", ", routes);
+            return string.Join(", ", routes.Take(maxRoutes)) + $" e mais {routes.Count - maxRoutes}";
         }
 
         void HandleWalkerState(PlayerSlot slot, PlayerWalkerState walker, long nowMs)
@@ -569,7 +605,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             _log.Write(new SessionEvent(
                 _utcNow(), operation, playerId, slot?.Name,
                 where == null ? null : AddressMasking.Mask(where),
-                slot?.Vehicle?.VehicleId, reason));
+                slot?.Vehicle?.VehicleId, reason, slot?.Route));
         }
     }
 }

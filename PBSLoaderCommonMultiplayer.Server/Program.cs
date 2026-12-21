@@ -443,8 +443,9 @@ namespace PBSLoaderCommonMultiplayer.Server
                 if (nowMs < _nextMs) return;
                 _nextMs = nowMs + _everyMs;
                 long sent = _host.Statistics.BytesSent, received = _host.Statistics.BytesReceived;
+                string routes = _host.Session.RouteSummary();
                 Console.WriteLine(FormattableString.Invariant(
-                    $"[{DateTime.Now:HH:mm}] {_host.Session.JoinedCount} jogadores | entrada {(received - _lastReceived) / 1.024 / _everyMs:0.0} KB/s, saída {(sent - _lastSent) / 1.024 / _everyMs:0.0} KB/s | {_host.Session.Stats}{(_http == null ? "" : " | " + _http)}"));
+                    $"[{DateTime.Now:HH:mm}] {_host.Session.JoinedCount} jogadores | entrada {(received - _lastReceived) / 1.024 / _everyMs:0.0} KB/s, saída {(sent - _lastSent) / 1.024 / _everyMs:0.0} KB/s | {_host.Session.Stats}{(_http == null ? "" : " | " + _http)}{(routes.Length == 0 ? "" : " | linhas: " + routes)}"));
                 _lastSent = sent;
                 _lastReceived = received;
             }

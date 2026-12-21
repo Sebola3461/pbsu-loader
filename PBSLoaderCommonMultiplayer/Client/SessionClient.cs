@@ -27,6 +27,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         // Só na sala P2P: no servidor dedicado as imagens não circulam e os outros só enxergam o letreiro pelo nome da linha.
         readonly LocalCustomSign? _customSign;
         readonly VehicleLayoutPublisher _layoutPublisher;
+        readonly RoutePublisher _routePublisher;
         readonly SpawnProtectionState _localProtection = new();
         readonly Func<long> _clockMs;
         readonly Dictionary<ushort, (string VehicleId, string Skin)> _knownVehicles = new();
@@ -55,6 +56,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _traffic = new TrafficPuppetManager(Anchor);
             _walkers = new RemoteWalkerManager(connection, Roster, Anchor);
             _layoutPublisher = new VehicleLayoutPublisher(connection);
+            _routePublisher = new RoutePublisher(connection);
             var rides = new RideRoster();
             Puppets = new PuppetDirector(Roster, rides, Anchor, content, contentRoot);
             Seats = new SeatLocator(Roster, Puppets, _layoutPublisher, () => _capture.SectionTransforms);
@@ -267,6 +269,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 {
                     Features = SessionFeatures.Decode(packet);
                     _layoutPublisher.Supported = Features.HasVehicleLayouts;
+                    _routePublisher.Supported = Features.HasRoutes;
                 }
                 catch (MalformedPacketException)
                 {
@@ -416,6 +419,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 _traffic.Tick(time, UnityEngine.Time.unscaledDeltaTime, localProtected);
             }
             SyncSign(time);
+            _routePublisher.Tick(time);
             if (sections > 0 && _capture.Generation != _announcedGeneration) Announce(sections);
             // Captura e anúncio do visual P2P rodam só depois de Announce(sections) para nunca preceder ChangeVehicle na rede.
             _p2pVisuals?.Tick(_capture.Generation, sections > 0 && _capture.Generation == _announcedGeneration, time);

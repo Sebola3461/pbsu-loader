@@ -229,6 +229,23 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         }
     }
 
+    /// <summary>
+    /// Cliente para o servidor dedicado: a linha em que o jogador está, para o registro do operador. Ninguém mais recebe.
+    /// Só vai com <see cref="SessionFeatureFlags.Routes"/>, porque o servidor antigo trata tipo desconhecido como falta.
+    /// </summary>
+    public sealed record SetRoute(string Route)
+    {
+        public byte[] Encode() => MessageCodec.Begin(MessageType.SetRoute).WriteString(Route, ProtocolLimits.MaxRouteBytes).ToArray();
+
+        public static SetRoute Decode(ReadOnlySpan<byte> packet)
+        {
+            PacketReader r = MessageCodec.Open(packet, MessageType.SetRoute);
+            var message = new SetRoute(r.ReadString(ProtocolLimits.MaxRouteBytes));
+            r.EnsureEnd();
+            return message;
+        }
+    }
+
     public sealed record SignChanged(ushort PlayerId, string Text)
     {
         public byte[] Encode() => MessageCodec.Begin(MessageType.SignChanged).WriteUInt16(PlayerId).WriteString(Text, ProtocolLimits.MaxSignBytes).ToArray();

@@ -2,6 +2,20 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonUtils 2.6.1 / PBSLoaderCommonInterface 0.16.1 / Instalador 0.3.1 (2026-12-21)
+
+**PBSLoaderCommonUtils 2.6.1**
+
+- **FreeWalk avulso sem erro no log:** com o `FreeWalk.dll` ainda na pasta Mods, o andar a pé do PBSLoader já desligava o avulso, mas ele chegava a inicializar e o log mostrava "Calling CreateEntry for VelocidadeAndar when it Already Exists". Agora o avulso é desligado antes de inicializar. Dá para apagar o `FreeWalk.dll` mesmo assim.
+
+**PBSLoaderCommonInterface 0.16.1**
+
+- **Mais textos do jogo traduzidos:** "Map loaded in…" do carregamento (com os números de cada vez), a pasta das skins na tela de pintura, a ajuda de teclas da pausa, que o jogo mostra em inglês até no modo português, e a descrição do Vsync nas configurações.
+
+**Instalador 0.3.1**
+
+- **Erro de certificado explicado:** quando o Windows não confia no certificado do GitHub ("Não foi possível estabelecer relação de confiança para o canal seguro de SSL/TLS"), o instalador diz o que conferir: data e hora do PC, antivírus inspecionando HTTPS e os certificados raiz do Windows. Falha de TLS ganha mensagem própria. A conferência do certificado continua a mesma.
+
 ## PBSLoaderCommonInterface 0.16.0 / PBSLoaderCommonMultiplayer 0.13.0 (2026-12-20)
 
 Atualize os dois juntos: o multiplayer 0.13.0 exige a PBSLoaderCommonInterface 0.16.0.

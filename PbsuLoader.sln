@@ -35,6 +35,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PBSLoaderCommonFailuresSimu
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PBSLoaderCommonFailuresSimulation.Tests", "PBSLoaderCommonFailuresSimulation.Tests\PBSLoaderCommonFailuresSimulation.Tests.csproj", "{7DD18FE5-117F-4E3D-A1A6-6CA90AA2C1B2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PBSLoaderCommonFailuresSimulation", "PBSLoaderCommonFailuresSimulation\PBSLoaderCommonFailuresSimulation.csproj", "{02DD0059-271F-48A8-877D-2A2BE460390F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -108,5 +110,9 @@ Global
 		{7DD18FE5-117F-4E3D-A1A6-6CA90AA2C1B2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7DD18FE5-117F-4E3D-A1A6-6CA90AA2C1B2}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7DD18FE5-117F-4E3D-A1A6-6CA90AA2C1B2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{02DD0059-271F-48A8-877D-2A2BE460390F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{02DD0059-271F-48A8-877D-2A2BE460390F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{02DD0059-271F-48A8-877D-2A2BE460390F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{02DD0059-271F-48A8-877D-2A2BE460390F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

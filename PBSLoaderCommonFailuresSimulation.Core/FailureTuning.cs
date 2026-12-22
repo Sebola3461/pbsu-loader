@@ -52,15 +52,11 @@ namespace PBSLoaderCommonFailuresSimulation.Core
         /// <summary>Seconds at or above <see cref="SeizeCelsius"/> before the engine fails.</summary>
         public double SeizeSeconds { get; init; } = 45;
 
-        public double FullPressureBar { get; init; } = 10;
-        /// <summary>Compressor fill rate at idle and the extra at full revs.</summary>
-        public double CompressorIdleBarPerSecond { get; init; } = 0.05;
-        public double CompressorRevsBarPerSecond { get; init; } = 0.07;
-        public double LeakBarPerSecond { get; init; } = 0.10;
-        public double DoorCycleBar { get; init; } = 0.15;
-        public double HardBrakeBar { get; init; } = 0.10;
-        public double DoorsBlockedBelowBar { get; init; } = 6.0;
-        public double SpringBrakeBelowBar { get; init; } = 4.5;
+        /// <summary>
+        /// Free air lost by the leak. Above the compressor at idle (about 6 L/s), below it at high revs: the pressure
+        /// falls while stopped and partly comes back when the driver revs.
+        /// </summary>
+        public double AirLeakLitersPerSecond { get; init; } = 9;
 
         public double BaseRate(FailureKind kind) => BaseRatePerHour.TryGetValue(kind, out double rate) ? Math.Max(0, rate) : 0;
     }

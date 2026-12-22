@@ -96,7 +96,15 @@ namespace PBSLoaderCommonUtils.Veiculos
         public static void Eletrica(bool ligada) { if (Veiculo.EletricaLigada != ligada) Fazer("elétrica", c => c.ClicouLigaDesligaOnibus()); }
 
         /// <summary>Dá partida ou desliga o motor, se ainda não estiver assim. A partida precisa da elétrica ligada.</summary>
-        public static void Motor(bool ligado) { if (Veiculo.Motor.Ligado != ligado) Fazer("motor", c => c.LigaDesligaMotorEVP5()); }
+        public static void Motor(bool ligado)
+        {
+            if (Veiculo.Motor.Ligado == ligado || C == null) return;
+            if (Veiculo.Fisica != FisicaVeiculo.Vpp) { Fazer("motor", c => c.LigaDesligaMotorEVP5()); return; }
+            if (ligado && !Veiculo.EletricaLigada) return;
+            // No VPP o botão do motor do jogo só toca o som: quem liga e desliga é a chave do VPP (-1 para, 1 é o motor de
+            // partida). Parado pela chave, o motor só volta com a partida.
+            Conducao.PulsarChave(ligado ? 1 : -1, ligado ? 1.5f : 0.3f);
+        }
 
         /// <summary>Campainha de parada solicitada (a luz e o som do painel).</summary>
         public static void ParadaSolicitada(bool acesa) => Fazer("parada solicitada", c => c.LigaParadaSolicitada(acesa));

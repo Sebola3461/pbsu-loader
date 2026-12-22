@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net6.0": {
+      "pbsloadercommonfailuressimulation.core": {
+        "type": "Project"
+      },
+      "pbsloadercommoninterface": {
+        "type": "Project",
+        "dependencies": {
+          "PBSLoaderCommonUtils": "[1.0.0, )"
+        }
+      },
+      "pbsloadercommonutils": {
+        "type": "Project"
+      }
+    }
+  }
+}

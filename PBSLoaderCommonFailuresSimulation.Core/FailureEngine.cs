@@ -27,15 +27,12 @@ namespace PBSLoaderCommonFailuresSimulation.Core
             _random = new SeededRandom(seed);
             Rules = rules;
             Thermal = new ThermalModel(tuning, Math.Max(ambientCelsius, tuning.ThermostatCelsius));
-            Air = new AirSystemModel(tuning);
             foreach (FailureKind kind in FailureKinds.All) _threshold[kind] = _random.NextExponential();
         }
 
         public FailureRules Rules { get; private set; }
 
         public ThermalModel Thermal { get; }
-
-        public AirSystemModel Air { get; }
 
         public IReadOnlyList<ActiveFailure> Active => _active;
 
@@ -44,6 +41,10 @@ namespace PBSLoaderCommonFailuresSimulation.Core
 
         public bool IsActive(FailureKind kind) => _active.Any(f => f.Kind == kind);
 
+        public bool Supports(FailureKind kind) => _profile.Supports(kind);
+
+        public double KmSinceService(FailureKind kind) => _wear.KmSinceService(kind);
+
         /// <summary>Advances the simulation; returns the failures that started in this sample.</summary>
         public IReadOnlyList<ActiveFailure> Step(in UsageSample rawSample)
         {
@@ -51,7 +52,6 @@ namespace PBSLoaderCommonFailuresSimulation.Core
             double dt = Math.Max(0, sample.DeltaSeconds);
             ElapsedSeconds += dt;
             Thermal.Step(sample, IsActive(FailureKind.Overheat));
-            Air.Step(sample, IsActive(FailureKind.AirLeak));
             double km = Math.Max(0, sample.DistanceMeters) / 1000;
             if (!Rules.IsActive)
             {
@@ -106,7 +106,6 @@ namespace PBSLoaderCommonFailuresSimulation.Core
             return Raise(kind, chosen);
         }
 
-        /// <summary>The game state the active failures and the two models ask for.</summary>
         public EffectPlan Effects()
         {
             ActiveFailure? tire = Find(FailureKind.FlatTire);
@@ -118,8 +117,7 @@ namespace PBSLoaderCommonFailuresSimulation.Core
                 EngineDisabled: IsActive(FailureKind.EngineFailure),
                 FlatWheel: tire?.Detail,
                 LockedDoor: door?.Detail,
-                DoorsBlockedByAir: Air.DoorsBlocked,
-                SpringBrake: Air.SpringBrakeApplied,
+                AirLeakLitersPerSecond: IsActive(FailureKind.AirLeak) ? Math.Max(0, _tuning.AirLeakLitersPerSecond) : 0,
                 GearStuck: gear != null && gear.Detail == ActiveFailure.GearStuckInCurrent,
                 BlockedGear: gear != null && gear.Detail != ActiveFailure.GearStuckInCurrent ? gear.Detail : null,
                 AirConditioningBroken: IsActive(FailureKind.AirConditioning),

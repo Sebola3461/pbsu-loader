@@ -55,6 +55,14 @@ namespace PBSLoaderCommonUtils.Veiculos
             return quadro >= 0;
         }
 
+        static int _chave;
+        static float _chaveAte;
+
+        /// <summary>Segura a chave do VPP (-1 desliga, 1 dá partida).</summary>
+        internal static void PulsarChave(int chave, float segundos) { _chave = chave; _chaveAte = Time.time + segundos; }
+
+        static bool ChavePedida(out int chave) { chave = _chave; return Time.time < _chaveAte; }
+
         /// <summary>Buzina tocando enquanto for pedida (chame a cada quadro).</summary>
         public static void Buzina(string dono) => _buzina[dono] = Time.frameCount;
 
@@ -157,7 +165,8 @@ namespace PBSLoaderCommonUtils.Veiculos
                      em = Ler(Eixo.Embreagem, false, out float emb), m = Ler(Eixo.FreioDeMao, true, out float mao),
                      d = Ler(Eixo.Direcao, false, out float dir);
                 bool g = MarchaPedida(out int marcha) && Veiculo.Cambio.Manual;
-                if (!(a || f || em || m || d || g)) return;
+                bool k = ChavePedida(out int chave) && __instance.Pointer == Avancado.VppJogo?.Pointer;
+                if (!(a || f || em || m || d || g || k)) return;
                 try
                 {
                     var ent = __instance.data.Get(Channel.Input);
@@ -167,6 +176,7 @@ namespace PBSLoaderCommonUtils.Veiculos
                     if (m) ent[InputData.Handbrake] = (int)(mao * 10000f);
                     if (d) ent[InputData.Steer] = (int)(dir * 10000f);
                     if (g) ent[InputData.ManualGear] = marcha;
+                    if (k) ent[InputData.Key] = chave;
                 }
                 catch (Exception e) { Sdk.Registrar(e, "Conducao"); }
             }

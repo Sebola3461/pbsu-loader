@@ -1,8 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace PBSLoaderCommonFailuresSimulation.Core
 {
@@ -28,77 +25,25 @@ namespace PBSLoaderCommonFailuresSimulation.Core
         public double HazardMultiplier(FailureKind kind, FailureTuning tuning) =>
             Math.Min(Math.Max(1, tuning.MaxWearMultiplier), 1 + KmSinceService(kind) / Math.Max(1, tuning.WearDoublingKm));
 
-        internal IReadOnlyDictionary<FailureKind, double> Snapshot() => _km;
-
-        internal void Set(FailureKind kind, double km)
+        /// <summary>Km of each kind, indexed by the kind's number, to save.</summary>
+        public double[] ToArray()
         {
-            if (km >= 0 && !double.IsNaN(km) && !double.IsInfinity(km)) _km[kind] = km;
+            var values = new double[FailureKinds.All.Count];
+            foreach (FailureKind kind in FailureKinds.All) values[(int)kind] = Math.Round(KmSinceService(kind), 3);
+            return values;
         }
-    }
 
-    /// <summary>Wear of every bus the player drove, by vehicle id, as JSON. A damaged file starts over instead of failing.</summary>
-    public sealed class WearStore
-    {
-        const int FormatVersion = 1;
-        /// <summary>The file is user data: cap what one load can grow.</summary>
-        const int MaxVehicles = 2000;
-
-        readonly Dictionary<string, WearLedger> _vehicles = new(StringComparer.Ordinal);
-
-        public int Count => _vehicles.Count;
-
-        public WearLedger For(string vehicleId)
+        /// <summary>Ledger from a saved array; the file is user data, so missing, negative or invalid values count as 0.</summary>
+        public static WearLedger FromArray(IReadOnlyList<double>? values)
         {
-            if (!_vehicles.TryGetValue(vehicleId, out WearLedger? ledger)) _vehicles[vehicleId] = ledger = new WearLedger();
+            var ledger = new WearLedger();
+            if (values == null) return ledger;
+            foreach (FailureKind kind in FailureKinds.All)
+            {
+                int i = (int)kind;
+                if (i < values.Count && values[i] > 0 && !double.IsInfinity(values[i])) ledger._km[kind] = values[i];
+            }
             return ledger;
-        }
-
-        public string ToJson()
-        {
-            var file = new WearFile
-            {
-                Version = FormatVersion,
-                Vehicles = _vehicles.ToDictionary(
-                    v => v.Key,
-                    v => v.Value.Snapshot().ToDictionary(k => k.Key.ToString(), k => Math.Round(k.Value, 3))),
-            };
-            return JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true });
-        }
-
-        /// <summary>Reads a saved store; null or damaged text gives an empty store and <paramref name="damaged"/> true.</summary>
-        public static WearStore FromJson(string? json, out bool damaged)
-        {
-            var store = new WearStore();
-            damaged = false;
-            if (string.IsNullOrWhiteSpace(json)) return store;
-            try
-            {
-                WearFile? file = JsonSerializer.Deserialize<WearFile>(json);
-                if (file?.Vehicles == null || file.Version != FormatVersion)
-                {
-                    damaged = true;
-                    return store;
-                }
-                foreach (var vehicle in file.Vehicles.Take(MaxVehicles))
-                {
-                    if (string.IsNullOrWhiteSpace(vehicle.Key) || vehicle.Value == null) continue;
-                    WearLedger ledger = store.For(vehicle.Key);
-                    foreach (var entry in vehicle.Value)
-                        if (Enum.TryParse(entry.Key, out FailureKind kind) && Enum.IsDefined(typeof(FailureKind), kind)) ledger.Set(kind, entry.Value);
-                }
-            }
-            catch (JsonException)
-            {
-                damaged = true;
-                return new WearStore();
-            }
-            return store;
-        }
-
-        sealed class WearFile
-        {
-            [JsonPropertyName("version")] public int Version { get; set; }
-            [JsonPropertyName("vehicles")] public Dictionary<string, Dictionary<string, double>>? Vehicles { get; set; }
         }
     }
 }

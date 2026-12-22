@@ -105,32 +105,29 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         }
 
         [Fact]
-        public void LeakAtIdleDrainsTheAirAndBlocksDoorsThenBrakes()
+        public void WearRoundTripsThroughTheSavedArrayAndIgnoresBadValues()
         {
-            var air = new AirSystemModel(Tuning);
-            Assert.Equal(Tuning.FullPressureBar, air.Bar);
-            int seconds = 0;
-            while (!air.SpringBrakeApplied && seconds < 3600)
-            {
-                air.Step(UsageSample.Idle(1), leaking: true);
-                seconds++;
-                if (air.Bar < Tuning.DoorsBlockedBelowBar) Assert.True(air.DoorsBlocked);
-            }
-            Assert.True(air.SpringBrakeApplied);
-            Assert.InRange(seconds, 60, 600);
+            var ledger = new WearLedger();
+            ledger.AddKm(123.4567);
+            ledger.Reset(FailureKind.Wipers);
+            WearLedger loaded = WearLedger.FromArray(ledger.ToArray());
+            Assert.Equal(123.457, loaded.KmSinceService(FailureKind.FlatTire), 6);
+            Assert.Equal(0, loaded.KmSinceService(FailureKind.Wipers));
 
-            for (int i = 0; i < 600; i++) air.Step(Driving(1, revs: 1), leaking: false);
-            Assert.Equal(Tuning.FullPressureBar, air.Bar);
+            WearLedger bad = WearLedger.FromArray(new[] { -5, double.NaN, double.PositiveInfinity, 10 });
+            Assert.Equal(0, bad.KmSinceService(FailureKind.Overheat));
+            Assert.Equal(0, bad.KmSinceService(FailureKind.FlatTire));
+            Assert.Equal(0, bad.KmSinceService(FailureKind.EngineFailure));
+            Assert.Equal(10, bad.KmSinceService(FailureKind.AirLeak));
+            Assert.Equal(0, bad.KmSinceService(FailureKind.Wipers));
+            Assert.Equal(0, WearLedger.FromArray(null).KmSinceService(FailureKind.AirLeak));
         }
 
         [Fact]
-        public void DoorsAndHardBrakesSpendAirAndPressureNeverGoesNegative()
+        public void AirLeakNeedsTheAirSimulation()
         {
-            var air = new AirSystemModel(Tuning);
-            air.Step(new UsageSample(0, 0, false, 0, 0, 25, DoorCycles: 4, 0, 0, 0, HardBrakes: 5, 0, 0), leaking: false);
-            Assert.Equal(Tuning.FullPressureBar - 4 * Tuning.DoorCycleBar - 5 * Tuning.HardBrakeBar, air.Bar, 6);
-            air.Step(new UsageSample(0, 0, false, 0, 0, 25, DoorCycles: 1000, 0, 0, 0, 0, 0, 0), leaking: true);
-            Assert.Equal(0, air.Bar);
+            Assert.True(new VehicleProfile("x", 4, 2, true, false, 0).Supports(FailureKind.AirLeak));
+            Assert.False(new VehicleProfile("x", 4, 2, true, false, 0, HasAirSystem: false).Supports(FailureKind.AirLeak));
         }
 
         [Fact]

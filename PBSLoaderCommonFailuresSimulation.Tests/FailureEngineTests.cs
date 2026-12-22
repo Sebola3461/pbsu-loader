@@ -207,8 +207,18 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
             FailureEngine engine = Engine(rules: new FailureRules(true, FailureFrequency.Frequent, FailureKindMask.All));
             engine.Step(new UsageSample(double.NaN, double.PositiveInfinity, true, double.NaN, double.NaN, double.NaN, -3, -1, -1, -1, -1, -1, -1));
             Assert.True(double.IsFinite(engine.Thermal.Celsius));
-            Assert.True(double.IsFinite(engine.Air.Bar));
             Assert.NotEmpty(Drive(engine, 3000));
+        }
+
+        [Fact]
+        public void SheetReadsSupportAndWearFromTheEngine()
+        {
+            var wear = new WearLedger();
+            wear.AddKm(42);
+            FailureEngine engine = Engine(profile: Automatic with { HasAirSystem = false }, wear: wear);
+            Assert.False(engine.Supports(FailureKind.AirLeak));
+            Assert.True(engine.Supports(FailureKind.FlatTire));
+            Assert.Equal(42, engine.KmSinceService(FailureKind.Wipers));
         }
 
         [Fact]
@@ -231,15 +241,14 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         }
 
         [Fact]
-        public void AirLeakEffectsAppearAsThePressureFalls()
+        public void AirLeakAsksForTheTunedLeakUntilRepaired()
         {
             FailureEngine engine = Engine(rules: new FailureRules(true, FailureFrequency.Rare, FailureKindMask.AirLeak));
+            Assert.Equal(0, engine.Effects().AirLeakLitersPerSecond);
             engine.Force(FailureKind.AirLeak);
-            for (int i = 0; i < 600; i++) engine.Step(UsageSample.Idle(1));
-            EffectPlan plan = engine.Effects();
-            Assert.True(plan.DoorsBlockedByAir);
-            Assert.True(plan.SpringBrake);
-            Assert.True(engine.ElapsedSeconds >= 600);
+            Assert.Equal(FailureTuning.Default.AirLeakLitersPerSecond, engine.Effects().AirLeakLitersPerSecond);
+            engine.Repair(FailureKind.AirLeak);
+            Assert.Equal(EffectPlan.None, engine.Effects() with { ThrottleCap = 1, SmokeLevel = 0 });
         }
     }
 }

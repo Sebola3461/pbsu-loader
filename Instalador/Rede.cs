@@ -137,7 +137,7 @@ namespace PbsuLoader
                     Sha256 = digest.StartsWith("sha256:") ? digest.Substring(7) : null,
                     Pagina = Json.Texto(r, "html_url"),
                     PreLancamento = pre,
-                    Tamanho = asset is Dictionary<string, object> d && d.TryGetValue("size", out var t) && t is double n ? (long)n : 0,
+                    Tamanho = Json.LongValue(asset, "size"),
                 };
                 vMelhor = v;
             }

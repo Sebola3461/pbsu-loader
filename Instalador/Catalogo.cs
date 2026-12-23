@@ -79,6 +79,8 @@ namespace PbsuLoader
         public Origem Instalador;
         public string MelonVersao, MelonUrl, MelonSha256;
         public string Executavel = "Proton Bus Simulator.exe";
+        /// <summary>Zip oficial do jogo para a instalação automática, ou null se o catálogo não o tiver.</summary>
+        public GamePackage Package;
         public List<VersaoDoJogo> VersoesDoJogo = new List<VersaoDoJogo>();
         public List<ModDoCatalogo> Mods = new List<ModDoCatalogo>();
         /// <summary>Scripts de ônibus e mapa revisados: o jogo os roda sem perguntar ao jogador (ver Instalacao.GravarConfiaveis).</summary>
@@ -207,6 +209,7 @@ namespace PbsuLoader
 
             var jogo = Json.Obj(raiz, "jogo");
             c.Executavel = Json.Texto(jogo, "executavel", c.Executavel);
+            c.Package = GamePackage.From(Json.Obj(jogo, "pacote"));
             foreach (var v in Json.Lista(jogo, "versoes"))
                 c.VersoesDoJogo.Add(new VersaoDoJogo { Nome = Json.Texto(v, "nome"), Sha256 = Json.Texto(v, "gameassembly_sha256") });
 

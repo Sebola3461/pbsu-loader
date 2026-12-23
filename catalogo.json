@@ -14,7 +14,16 @@
     "executavel": "Proton Bus Simulator.exe",
     "versoes": [
       { "nome": "307", "gameassembly_sha256": "a61a1ab69420147838c110f5c364f5b808387d218f55978a65a8f859f036bacc" }
-    ]
+    ],
+    "pacote": {
+      "urls": [
+        "https://drive.usercontent.google.com/download?id=1jDZh2oGMQ00f_4WfYGoBcUri7MO6NuRd&export=download&confirm=t"
+      ],
+      "tamanho": 4823973924,
+      "tamanho_extraido": 5293272860,
+      "sha256": "85ae7ed7cca4cacd52fd65c1935bb4583bbc84198fb18770a61fdd5ef026a9c3",
+      "pasta": "PBSU V307"
+    }
   },
   "scriptsConfiaveis": [],
   "mods": [

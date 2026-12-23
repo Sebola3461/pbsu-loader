@@ -27,6 +27,23 @@ namespace PbsuLoader
             GameFolder = gameFolder;
         }
 
+        /// <summary>Folga para o MelonLoader, os mods e o que o MelonLoader gera na primeira abertura.</summary>
+        internal const long ExtraSpace = 500L * 1024 * 1024;
+        internal const string PartialExtension = ".parcial";
+
+        /// <summary>Espaço que uma instalação do zero ocupa no pior momento: o zip e o jogo extraído ao mesmo tempo.</summary>
+        public long TotalSpace => Size + ExtractedSize + ExtraSpace;
+
+        // O nome leva o SHA-256: se o catálogo trocar de versão, o parcial antigo não é emendado com o zip novo.
+        internal string PartialPathIn(string work) => Path.Combine(work, "jogo-" + Sha256.Substring(0, 12).ToLowerInvariant() + PartialExtension);
+
+        /// <summary>Bytes já baixados de uma instalação interrompida em <paramref name="folder"/>.</summary>
+        public long DownloadedAt(string folder)
+        {
+            var partial = new FileInfo(PartialPathIn(GameInstaller.WorkFolderOf(folder)));
+            return partial.Exists ? Math.Min(partial.Length, Size) : 0;
+        }
+
         /// <summary>Null quando o catálogo não tem o pacote ou ele está incompleto: o launcher só não oferece o download.</summary>
         public static GamePackage From(object json)
         {

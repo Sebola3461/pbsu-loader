@@ -23,6 +23,9 @@
     <!-- Cópia do catálogo para quando não houver rede. -->
     <EmbeddedResource Include="..\catalogo.json" LogicalName="PbsuLoader.catalogo.json" />
     <InternalsVisibleTo Include="Instalador.Tests" />
+    <EmbeddedResource Include="strings.tsv" LogicalName="PbsuLoader.strings.tsv" />
+    <Compile Include="..\PBSLoaderCommonInterface\Localization\TranslationTable.cs" Link="Localization\TranslationTable.cs" />
+    <Compile Include="..\PBSLoaderCommonInterface\Localization\UiLanguage.cs" Link="Localization\UiLanguage.cs" />
   </ItemGroup>
 
 </Project>

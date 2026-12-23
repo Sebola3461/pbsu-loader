@@ -32,8 +32,7 @@ namespace PbsuLoader.Testes
 
         GameInstaller Installer(string zip, string[] urls, Action<GameInstallProgress> onProgress = null)
         {
-            var package = new GamePackage(urls, new FileInfo(zip).Length, 1000, Rede.Sha256(zip), "PBSU V307");
-            return new GameInstaller(new Catalogo { Package = package }, _log.Add, onProgress ?? (p => _phases.Add(p.Phase)), _cancel.Token)
+            return new GameInstaller(new Catalogo { Package = PackageOf(zip, urls) }, _log.Add, onProgress ?? (p => _phases.Add(p.Phase)), _cancel.Token)
             {
                 AvailableSpace = _ => _availableSpace,
                 DriveFormat = _ => _driveFormat,
@@ -42,6 +41,9 @@ namespace PbsuLoader.Testes
                 ProgressInterval = TimeSpan.Zero,
             };
         }
+
+        static GamePackage PackageOf(string zip, params string[] urls)
+            => new GamePackage(urls, new FileInfo(zip).Length, 1000, Rede.Sha256(zip), "PBSU V307");
 
         static GameInstallError ErrorOf(Action install) => Assert.Throws<GameInstallException>(install).Error;
 
@@ -189,7 +191,7 @@ namespace PbsuLoader.Testes
         public void SemEspaco_NaoCriaNada()
         {
             string zip = _folder.Zip(ValidEntries);
-            _availableSpace = GameInstaller.ExtraSpace;
+            _availableSpace = GamePackage.ExtraSpace;
             Assert.Equal(GameInstallError.NotEnoughSpace, ErrorOf(() => Installer(zip).InstallFromDownload(Target)));
             Assert.False(Directory.Exists(Work));
         }
@@ -198,12 +200,18 @@ namespace PbsuLoader.Testes
         public void EspacoNecessario_DescontaOQueJaBaixou()
         {
             string zip = _folder.Zip(ValidEntries);
-            var installer = Installer(zip);
-            long full = installer.RequiredSpace(Target);
+            var package = PackageOf(zip);
+            Assert.Equal(0, package.DownloadedAt(Target));
+            Assert.False(GameInstaller.WasInterrupted(Target));
             Directory.CreateDirectory(Work);
             File.WriteAllBytes(PartialOf(zip), new byte[40]);
-            Assert.Equal(full - 40, installer.RequiredSpace(Target));
-            Assert.Equal(full - 40, installer.RequiredSpace(Target + "\\"));
+            Assert.Equal(40, package.DownloadedAt(Target));
+            Assert.Equal(40, package.DownloadedAt(Target + "\\"));
+            Assert.True(GameInstaller.WasInterrupted(Target));
+
+            var installer = Installer(zip);
+            _availableSpace = package.TotalSpace - 41;
+            Assert.Equal(GameInstallError.NotEnoughSpace, ErrorOf(() => installer.InstallFromDownload(Target)));
         }
 
         [Fact]

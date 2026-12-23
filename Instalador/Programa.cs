@@ -30,10 +30,10 @@ namespace PbsuLoader
             var idDoSite = args.Select(Protocolo.IdDoArgumento).FirstOrDefault(i => i != null);
             // Uma janela só: abrir de novo (inclusive pelo link do site) encaminha o id e sai — duas instâncias
             // brigariam pelo limite de consultas do GitHub e pelos arquivos do jogo.
-            Janela janela = null;
-            if (!InstanciaUnica.Entrar(idDoSite, mensagem => janela?.ReceberDoSite(mensagem))) return;
-            janela = new Janela(args);
-            Application.Run(janela);
+            LauncherContext launcher = null;
+            if (!InstanciaUnica.Entrar(idDoSite, mensagem => launcher?.Receive(mensagem))) return;
+            launcher = new LauncherContext(args);
+            Application.Run(launcher);
         }
     }
 

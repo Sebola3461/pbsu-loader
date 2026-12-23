@@ -23,10 +23,7 @@ namespace PbsuLoader
     /// </summary>
     sealed class GameInstaller
     {
-        /// <summary>Folga para o MelonLoader, os mods e o que o MelonLoader gera na primeira abertura.</summary>
-        internal const long ExtraSpace = 500L * 1024 * 1024;
         internal const string WorkFolderSuffix = ".instalando";
-        const string PartialExtension = ".parcial";
         const string StagingFolderName = "extraido";
         const string LockFileName = "em-uso";
         // O jogo e o MelonLoader param no limite de 260 caracteres do Windows; o maior caminho do zip tem 95.
@@ -67,18 +64,10 @@ namespace PbsuLoader
         /// <exception cref="OperationCanceledException">Cancelado.</exception>
         public void InstallFromZip(string folder, string zipPath) => Install(folder, zipPath);
 
-        /// <summary>Bytes que ainda precisam caber no disco, já descontado o que foi baixado antes.</summary>
-        public long RequiredSpace(string folder)
-        {
-            var partial = new FileInfo(PartialPathIn(WorkFolderOf(folder)));
-            long received = partial.Exists ? Math.Min(partial.Length, _package.Size) : 0;
-            return _package.Size - received + _package.ExtractedSize + ExtraSpace;
-        }
+        /// <summary>Uma instalação nesta pasta parou no meio e pode continuar?</summary>
+        public static bool WasInterrupted(string folder) => Directory.Exists(WorkFolderOf(folder));
 
-        static string WorkFolderOf(string folder) => folder.TrimEnd('\\') + WorkFolderSuffix;
-
-        // O nome leva o SHA-256: se o catálogo trocar de versão, o parcial antigo não é emendado com o zip novo.
-        string PartialPathIn(string work) => Path.Combine(work, "jogo-" + _package.Sha256.Substring(0, 12).ToLowerInvariant() + PartialExtension);
+        internal static string WorkFolderOf(string folder) => folder.TrimEnd('\\') + WorkFolderSuffix;
 
         void Install(string chosenFolder, string playerZip)
         {
@@ -105,10 +94,10 @@ namespace PbsuLoader
 
         void InstallLocked(string folder, string work, string playerZip)
         {
-            string staging = Path.Combine(work, StagingFolderName), partial = PartialPathIn(work);
+            string staging = Path.Combine(work, StagingFolderName), partial = _package.PartialPathIn(work);
             DeleteFolder(staging);
             DeletePartialsExcept(partial, work);
-            CheckSpace(folder, playerZip == null ? RequiredSpace(folder) : _package.ExtractedSize + ExtraSpace);
+            CheckSpace(folder, playerZip == null ? _package.TotalSpace - _package.DownloadedAt(folder) : _package.TotalSpace - _package.Size);
             if (playerZip == null) DownloadVerified(partial);
             else if (!IsExpectedPackage(playerZip))
                 throw new GameInstallException(GameInstallError.CorruptPackage, "este zip não é o da versão do jogo que o loader usa");
@@ -128,7 +117,7 @@ namespace PbsuLoader
 
         static void DeletePartialsExcept(string current, string work)
         {
-            foreach (string other in Directory.GetFiles(work, "*" + PartialExtension))
+            foreach (string other in Directory.GetFiles(work, "*" + GamePackage.PartialExtension))
                 if (!string.Equals(other, current, StringComparison.OrdinalIgnoreCase)) File.Delete(other);
         }
 

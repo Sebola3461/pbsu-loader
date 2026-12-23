@@ -263,6 +263,7 @@ namespace PbsuLoader
                 {
                     string rel = "Mods/" + o.Arquivo;
                     Directory.CreateDirectory(Path.Combine(jogo, "Mods"));
+                    KeepFileChangedByHand(jogo, rel, e.Instalado, novo.Sha256, log);
                     File.Copy(tmp, Absoluto(jogo, rel), true);
                     novo.Arquivos[rel] = novo.Sha256;
                 }
@@ -275,6 +276,7 @@ namespace PbsuLoader
                             if (!TentarAbsoluto(jogo, entrada.FullName, out var destino, out var chave))
                                 throw new InvalidDataException("o zip tem um caminho inválido ou fora da pasta do jogo: " + entrada.FullName);
                             Directory.CreateDirectory(Path.GetDirectoryName(destino));
+                            KeepFileChangedByHand(jogo, chave, e.Instalado, Sha256Of(entrada), log);
                             entrada.ExtractToFile(destino, true);
                             novo.Arquivos[chave] = Rede.Sha256(destino);
                         }
@@ -288,6 +290,40 @@ namespace PbsuLoader
                 log("  " + e.Mod.Nome + " " + novo.Versao + " instalado.");
             }
             finally { ApagarSeExistir(tmp); }
+        }
+
+        internal const string ReplacedFilesFolder = "UserData/pbsu-loader/substituidos/";
+
+        /// <summary>Arquivo do mod que está no jogo sem ser o que o instalador gravou: build local ou cópia manual.</summary>
+        public static bool WasChangedByHand(EstadoMod e, string jogo)
+            => e.Instalado != null ? e.Instalado.Arquivos.Keys.Any(a => IsChangedByHand(jogo, a, e.Instalado))
+                : EhDll(e.Mod.Origem) && IsChangedByHand(jogo, "Mods/" + e.Mod.Origem.Arquivo, null);
+
+        public static bool HasMissingFiles(EstadoMod e, string jogo)
+            => e.Instalado != null && e.Instalado.Arquivos.Keys.Any(a => !File.Exists(Absoluto(jogo, a)));
+
+        static string Sha256Of(ZipArchiveEntry entry)
+        {
+            using (var content = entry.Open()) return Rede.Sha256(content);
+        }
+
+        static bool IsChangedByHand(string jogo, string relativo, Registro.Item registrado)
+        {
+            string arquivo = Absoluto(jogo, relativo), sha = null;
+            bool semHashNoRegistro = registrado != null && registrado.Arquivos.TryGetValue(relativo, out sha) && sha == null;
+            return !semHashNoRegistro && File.Exists(arquivo) && !string.Equals(Rede.Sha256(arquivo), sha, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Guarda só a última cópia de cada arquivo, para a pasta não crescer a cada atualização.
+        static void KeepFileChangedByHand(string jogo, string relativo, Registro.Item registrado, string incomingSha, Action<string> log)
+        {
+            if (!IsChangedByHand(jogo, relativo, registrado)) return;
+            // Instalação repetida: o arquivo já é o oficial, e copiá-lo apagaria a cópia do arquivo do jogador.
+            if (string.Equals(Rede.Sha256(Absoluto(jogo, relativo)), incomingSha, StringComparison.OrdinalIgnoreCase)) return;
+            string copia = Absoluto(jogo, ReplacedFilesFolder + relativo);
+            Directory.CreateDirectory(Path.GetDirectoryName(copia));
+            File.Copy(Absoluto(jogo, relativo), copia, true);
+            log("  " + relativo + " não era o do instalador; cópia guardada em " + ReplacedFilesFolder + ".");
         }
 
         public static void Remover(EstadoMod e, string jogo, Registro reg, Action<string> log)

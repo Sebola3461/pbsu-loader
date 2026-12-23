@@ -88,7 +88,11 @@ namespace PbsuLoader
 
         public static string Sha256(string caminho)
         {
-            using (var s = File.OpenRead(caminho))
+            using (var s = File.OpenRead(caminho)) return Sha256(s);
+        }
+
+        public static string Sha256(Stream s)
+        {
             using (var h = SHA256.Create())
                 return BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant();
         }

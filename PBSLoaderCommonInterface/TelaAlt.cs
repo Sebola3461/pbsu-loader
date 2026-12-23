@@ -29,7 +29,7 @@ namespace PBSLoaderCommonInterface
         protected override int? OrdemCanvas => 500;
         protected override bool SempreVisivel => true;
 
-        const float Largura = 340, Margem = 24;
+        const float Largura = 340, Margem = TripButtonLayout.Margin;
 
         internal static Atalho TeclaMenu;
         static string NomeTecla => TeclaMenu != null ? TeclaMenu.Combinacao.Legivel() : UiText.Get("mods.key_backquote");
@@ -101,6 +101,7 @@ namespace PBSLoaderCommonInterface
             _raizAtual = raiz;
             Sidebar();
             Chevron();
+            BuildTripButtons();
             Aplicar();
             Carroceria();
             ChevronCarroceria();
@@ -459,8 +460,7 @@ namespace PBSLoaderCommonInterface
             Kit.Ancorar(_chevron, new Vector2(0, 1), new Vector2(Margem, -Margem), new Vector2(44, 44));
             b.go.GetComponent<LayoutElement>().ignoreLayout = true;
             b.visual.dica = Kit.Dica(_chevron, UiText.Format("alt.trip_menu_hint", NomeTecla), direita: true);
-            var grupo = b.go.AddComponent<CanvasGroup>();
-            Kit.AoQuadro(b.go, () => grupo.alpha = Mathf.Lerp(0.45f, 1f, b.visual.h));
+            FadeAtRest(b);
         }
 
         internal void Abrir(bool aberta)
@@ -480,6 +480,7 @@ namespace PBSLoaderCommonInterface
         {
             _sidebar.gameObject.SetActive(_aberta);
             _chevron.gameObject.SetActive(!_aberta);
+            _tripButtons.gameObject.SetActive(!_aberta);
         }
 
         // ---------- cursor ----------

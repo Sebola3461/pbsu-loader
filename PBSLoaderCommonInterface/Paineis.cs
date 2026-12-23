@@ -322,15 +322,14 @@ namespace PBSLoaderCommonInterface
             _canvas.AddComponent<GraphicRaycaster>();
         }
 
-        // Janelas abertas em cascata a partir do canto superior esquerdo, abaixo do botão do menu lateral.
+        // Janelas abertas em cascata a partir do canto superior esquerdo, abaixo da seta do menu lateral e dos botões dos mods.
         static RectTransform Montar(Painel p)
         {
             int abertos = 0;
             foreach (var o in _todos) if (o != p && o.Aberto && o.Janela != null && o.Direita == p.Direita) abertos++;
             var j = Kit.Novo("Painel_" + p.Mod + "_" + p.Id, _canvas.transform);
             j.anchorMin = j.anchorMax = new Vector2(0, 1); j.pivot = new Vector2(0, 1);
-            // Abaixo do botão do menu lateral (TelaAlt, 44 px no canto).
-            j.anchoredPosition = new Vector2(24 + 28 * abertos, -84 - 28 * abertos);
+            j.anchoredPosition = new Vector2(24 + 28 * abertos, -TripButtons.ContentTop - 28 * abertos);
             if (p.Direita)
             {
                 // À direita, abaixo da coluna de cartões de HUD do canto (até ~100 px).

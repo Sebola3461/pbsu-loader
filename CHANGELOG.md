@@ -2,6 +2,20 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonUtils 2.7.0 / PBSLoaderCommonInterface 0.17.0 (2026-12-23)
+
+Nada muda sozinho no jogo: as duas dão a base do modo foto do BetterGraphics 3.4.0.
+
+**PBSLoaderCommonUtils 2.7.0**
+
+- **`Sessao.EmSala`:** diz se o jogador está numa sala multiplayer, mesmo com a presença do Discord desligada. Mod que congela o tempo deve conferir antes.
+- **`Teclado.TeclaSegurada`:** lê uma tecla apertada mesmo com `BloquearTeclasDiretas` ligado, para o mod que tomou o teclado do jogo continuar lendo as teclas dele.
+- **`Atalhos.Digitando`** passa a ser pública: diz se o jogador está escrevendo num campo de texto.
+
+**PBSLoaderCommonInterface 0.17.0**
+
+- **`TripButtons.Add`:** um mod pode pôr um botão de ícone na tela da partida, abaixo da seta do menu lateral. Nome, tecla e ação vêm do atalho do mod. Com algum botão na tela, os retrovisores virtuais e os painéis ficam um pouco mais baixos.
+
 ## Instalador 0.4.0 (2026-12-23)
 
 **Instalador 0.4.0**

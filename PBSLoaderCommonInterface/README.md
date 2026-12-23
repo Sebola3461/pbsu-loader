@@ -125,7 +125,7 @@ p.Abrir();   // ou Fechar(), Alternar(); Aberto diz o estado
 
 - Cada painel aparece também como botão na página do mod no menu **Mods**.
 - Com atalho, ele vai para a página **Atalhos** e o jogador pode trocar a tecla.
-- Os painéis abertos ficam em cascata no canto superior esquerdo, abaixo do botão do menu lateral.
+- Os painéis abertos ficam em cascata no canto superior esquerdo, abaixo da seta do menu lateral e dos botões dos mods.
 - Uma exceção num item mostra "—" e vai para o log; o painel continua.
 
 ### Valores na tela: `Hud`
@@ -139,6 +139,18 @@ w.Visivel = false;   // esconde sem remover; w.Remover() tira de vez
 ```
 
 O jogador desliga todos os cartões com `WidgetsNaTela`.
+
+### Botão na partida: `TripButtons`
+
+Botão só de ícone, abaixo da seta do menu lateral, para o que o jogador usa muito (0.17.0). Nome, tecla e ação vêm de um
+atalho já registrado:
+
+```csharp
+var foto = Atalhos.Registrar("MeuMod", "Foto", "Modo foto", "Ctrl+Alt+F12", AlternarFoto);
+TripButtons.Add(foto, "\uE722", () => _ligado);   // ícone da Segoe Fluent Icons; o último é opcional: quando aparecer
+```
+
+Chame no `OnLateInitializeMelon`. O retrovisor virtual e os painéis descem para dar lugar aos botões.
 
 ## Desenvolvimento
 

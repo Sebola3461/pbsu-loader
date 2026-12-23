@@ -297,8 +297,7 @@ namespace PBSLoaderCommonInterface
             b.go.GetComponent<LayoutElement>().ignoreLayout = true;
             string tecla = TeclaCarroceria != null && !TeclaCarroceria.Combinacao.Vazia ? " (" + TeclaCarroceria.Combinacao.Legivel() + ")" : "";
             b.visual.dica = Kit.Dica(_chevronCarroceria, UiText.Get("body.controls_hint") + tecla);
-            var grupo = b.go.AddComponent<CanvasGroup>();
-            Kit.AoQuadro(b.go, () => grupo.alpha = Mathf.Lerp(0.45f, 1f, b.visual.h));
+            FadeAtRest(b);
         }
 
         internal void AbrirCarroceria(bool aberta)

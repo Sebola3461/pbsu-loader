@@ -2,6 +2,19 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## Instalador 0.4.0 (2026-12-23)
+
+**Instalador 0.4.0**
+
+- **Instala o jogo também:** o jogador escolhe a pasta, e o launcher baixa o Proton Bus Simulator, confere o arquivo e põe o MelonLoader e os mods obrigatórios. O download continua de onde parou se a internet cair, e quem já tem o jogo ou o zip dele pode usá-los.
+- **Tela inicial nova:** um botão só, com o visual da interface do jogo. A lista completa de mods foi para o **Modo avançado**, onde os opcionais são instalados e atualizados.
+- **Atalho na área de trabalho:** atualiza o launcher e os mods obrigatórios e abre o jogo. Sem internet, abre com o que já está instalado. Quem já usava o PBSLoader clica uma vez em **Criar atalho na área de trabalho**.
+- **Escolher mods:** liga e desliga os mods opcionais sem apagar nada. Os obrigatórios não aparecem na lista.
+- **Voltar à versão anterior:** desfaz a última atualização, e a versão recusada não entra de novo sozinha. Se uma atualização falhar ou for interrompida, os mods voltam ao que eram.
+- **Mods trocados à mão ficam como estão** até o jogador clicar em **Atualizar tudo**.
+- **.NET do MelonLoader incluído na instalação:** a primeira abertura do jogo não precisa mais do instalador da Microsoft.
+- **Link do site:** as opções de linha de comando que vierem junto de um link `pbsloader://` são ignoradas.
+
 ## PBSLoaderCommonMultiplayer 0.14.1 / PBSLoaderCommonInterface 0.16.2 (2026-12-23)
 
 **PBSLoaderCommonMultiplayer 0.14.1**

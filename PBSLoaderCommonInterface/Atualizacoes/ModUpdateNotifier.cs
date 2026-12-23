@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MelonLoader;
 using PBSLoaderCommonUtils;
-using UnityEngine;
 using PBSLoaderCommonInterface.Localization;
 
 namespace PBSLoaderCommonInterface.Atualizacoes
@@ -108,13 +107,12 @@ namespace PBSLoaderCommonInterface.Atualizacoes
             Gaveta saved = Salvos.Global(ModName);
             if (saved.Ler(DismissedKey, "") == signature) return;
 
-            string url = updates.Select(u => u.ReleaseUrl).Distinct().Count() == 1 ? updates[0].ReleaseUrl : "https://github.com/Sebola3461/pbsu-loader/releases";
             Telas.Aviso(
                 updates.Count == 1 ? UiText.Get("updates.one") : UiText.Get("updates.many"),
                 ModUpdateCheck.Describe(updates) + "\n\n" + UiText.Get("updates.how_to"),
-                UiText.Get("updates.view"),
-                () => Application.OpenURL(url),
-                UiText.Get("common.not_now"),
+                null,
+                null,
+                UiText.Get("updates.got_it"),
                 UiText.Get("updates.dismiss"),
                 () =>
                 {

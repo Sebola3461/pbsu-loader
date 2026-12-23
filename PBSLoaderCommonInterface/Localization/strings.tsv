@@ -637,7 +637,7 @@ prefs.update_notices	Avisar atualizações dos mods		Notify mod updates	Avisar d
 prefs.update_notices_hint	Ao abrir o jogo, confere no GitHub se há versão nova dos mods do PBSLoader e avisa no menu principal.		When the game opens, checks GitHub for new versions of the PBSLoader mods and shows a notice in the main menu.	Al abrir el juego, comprueba en GitHub si hay versiones nuevas de los mods de PBSLoader y avisa en el menú principal.
 updates.one	Atualização disponível		Update available	Actualización disponible
 updates.many	Atualizações disponíveis		Updates available	Actualizaciones disponibles
-updates.view	Ver no GitHub		View on GitHub	Ver en GitHub
+updates.got_it	Entendi		Got it	Entendido
 updates.dismiss	Não avisar destas versões		Don't notify about these versions	No avisar de estas versiones
 prefs.log_slow_frames	Registrar quadros lentos no log		Log slow frames	Registrar fotogramas lentos en el log
 prefs.log_slow_frames_hint	Diagnóstico: grava no Latest.log cada quadro lento com o tempo gasto pela interface. Deixe desligado no dia a dia.		Diagnostics: writes each slow frame to Latest.log with the time spent by the interface. Leave it off day to day.	Diagnóstico: guarda en Latest.log cada fotograma lento con el tiempo que gastó la interfaz. Déjalo desactivado en el día a día.
@@ -752,7 +752,7 @@ body.retarder_level	Nível {0} de {1}		Level {0} of {1}	Nivel {0} de {1}
 perm.run	RODAR "{0}"?		RUN "{0}"?	¿EJECUTAR "{0}"?
 perm.body_bus	Este ônibus traz código próprio, de {0} (versão {1}). Ele roda com as mesmas permissões dos seus mods: só permita se você confia em quem fez.		This bus carries its own code, by {0} (version {1}). It runs with the same permissions as your mods: only allow it if you trust whoever made it.	Este autobús trae código propio, de {0} (versión {1}). Se ejecuta con los mismos permisos que tus mods: permítelo solo si confías en quien lo hizo.
 perm.body_map	Este mapa traz código próprio, de {0} (versão {1}). Ele roda com as mesmas permissões dos seus mods: só permita se você confia em quem fez.		This map carries its own code, by {0} (version {1}). It runs with the same permissions as your mods: only allow it if you trust whoever made it.	Este mapa trae código propio, de {0} (versión {1}). Se ejecuta con los mismos permisos que tus mods: permítelo solo si confías en quien lo hizo.
-updates.how_to	Para atualizar, feche o jogo e abra o PbsuLoader.		To update, close the game and open PbsuLoader.	Para actualizar, cierra el juego y abre PbsuLoader.
+updates.how_to	É recomendado atualizar os mods para jogar. Feche o jogo e abra o launcher (PbsuLoader) para verificar as atualizações.		Updating the mods before playing is recommended. Close the game and open the launcher (PbsuLoader) to check for updates.	Se recomienda actualizar los mods para jugar. Cierra el juego y abre el launcher (PbsuLoader) para comprobar las actualizaciones.
 # Multiplayer: servidores e sala privada
 mp.room	Sala		Room	Sala
 mp.step_server	Servidor		Server	Servidor

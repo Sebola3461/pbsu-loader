@@ -8,9 +8,7 @@ namespace PBSLoaderCommonInterface.Atualizacoes
 {
     internal sealed record CatalogMod(string Id, string Repo, string TagPrefix, string Asset);
 
-    internal sealed record ModUpdate(string Id, Version Installed, Version Latest, string ReleaseUrl);
-
-    internal sealed record LatestRelease(Version Version, string Url);
+    internal sealed record ModUpdate(string Id, Version Installed, Version Latest);
 
     /// <summary>
     /// Regras puras da verificação de atualizações: lê o catálogo do instalador e a lista de releases do GitHub
@@ -56,15 +54,15 @@ namespace PBSLoaderCommonInterface.Atualizacoes
         }
 
         /// <summary>
-        /// Release publicada mais nova do mod: sem rascunho nem pré-lançamento, com a tag do mod e o arquivo
+        /// Versão da release publicada mais nova do mod: sem rascunho nem pré-lançamento, com a tag do mod e o arquivo
         /// do catálogo anexado. Null se nenhuma servir.
         /// </summary>
         /// <exception cref="JsonException">Resposta que não é JSON.</exception>
-        internal static LatestRelease NewestRelease(string releasesJson, CatalogMod mod)
+        internal static Version NewestRelease(string releasesJson, CatalogMod mod)
         {
             using JsonDocument doc = JsonDocument.Parse(releasesJson);
             if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
-            LatestRelease best = null;
+            Version best = null;
             foreach (JsonElement r in doc.RootElement.EnumerateArray())
             {
                 if (Flag(r, "draft") || Flag(r, "prerelease")) continue;
@@ -72,8 +70,8 @@ namespace PBSLoaderCommonInterface.Atualizacoes
                 if (tag == null || !tag.StartsWith(mod.TagPrefix, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!HasAsset(r, mod.Asset)) continue;
                 Version v = ParseVersion(tag.Substring(mod.TagPrefix.Length));
-                if (v == null || (best != null && v <= best.Version)) continue;
-                best = new LatestRelease(v, SafeReleaseUrl(Text(r, "html_url"), mod.Repo));
+                if (v == null || (best != null && v <= best)) continue;
+                best = v;
             }
             return best;
         }
@@ -82,7 +80,7 @@ namespace PBSLoaderCommonInterface.Atualizacoes
         internal static IReadOnlyList<ModUpdate> Compare(
             IEnumerable<CatalogMod> catalog,
             IReadOnlyDictionary<string, string> installed,
-            Func<CatalogMod, LatestRelease> latestOf)
+            Func<CatalogMod, Version> latestOf)
         {
             var result = new List<ModUpdate>();
             foreach (CatalogMod mod in catalog)
@@ -90,9 +88,9 @@ namespace PBSLoaderCommonInterface.Atualizacoes
                 if (!installed.TryGetValue(mod.Id, out string text)) continue;
                 Version current = ParseVersion(text);
                 if (current == null) continue;
-                LatestRelease latest = latestOf(mod);
-                if (latest != null && latest.Version > current)
-                    result.Add(new ModUpdate(mod.Id, current, latest.Version, latest.Url));
+                Version latest = latestOf(mod);
+                if (latest != null && latest > current)
+                    result.Add(new ModUpdate(mod.Id, current, latest));
             }
             return result;
         }
@@ -105,16 +103,6 @@ namespace PBSLoaderCommonInterface.Atualizacoes
 
         internal static string Describe(IReadOnlyList<ModUpdate> updates) =>
             string.Join("\n", updates.Select(u => $"• {u.Id}: {Short(u.Installed)} → {Short(u.Latest)}"));
-
-        // A página aberta no navegador vem da resposta da API: só aceita endereço de release do próprio repositório.
-        static string SafeReleaseUrl(string url, string repo)
-        {
-            string fallback = $"https://github.com/{repo}/releases";
-            if (url == null) return fallback;
-            return url.StartsWith(fallback + "/", StringComparison.OrdinalIgnoreCase)
-                && Uri.TryCreate(url, UriKind.Absolute, out Uri u) && u.Scheme == Uri.UriSchemeHttps
-                ? url : fallback;
-        }
 
         static bool IsRepoName(string repo)
         {

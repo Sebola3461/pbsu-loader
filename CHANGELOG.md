@@ -2,6 +2,18 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonMultiplayer 0.14.1 / PBSLoaderCommonInterface 0.16.2 (2026-12-23)
+
+**PBSLoaderCommonMultiplayer 0.14.1**
+
+- **Letreiro personalizado do host na sala privada:** quem começava a viagem com o ônibus desligado mandava aos outros jogadores um ônibus sem a peça do letreiro. Agora ela vai sempre. Quem leva o ônibus para a sala precisa estar nesta versão, e cada ônibus é preparado de novo uma vez.
+- **Preparo do ônibus para a sala mais rápido:** num ônibus de 50 MB, a compressão cai de cerca de 3,5 minutos para 3 segundos.
+
+**PBSLoaderCommonInterface 0.16.2**
+
+- **Aviso de mods desatualizados:** recomenda atualizar para jogar e manda abrir o launcher, no lugar do botão que abria o GitHub.
+- `Telas.Aviso` aceita ação nula: a janela fica só com o botão de fechar.
+
 ## PBSLoaderCommonMultiplayer 0.14.0 / mp-servidor 0.10.0 (2026-12-21)
 
 Atualize o servidor e o mod juntos para ter tudo. Os dois funcionam com a versão anterior do outro: o mod 0.14.0 entra no mp-servidor 0.9.x, e quem está no mod 0.13.0 entra no mp-servidor 0.10.0.

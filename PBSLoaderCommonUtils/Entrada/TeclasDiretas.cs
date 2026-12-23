@@ -72,6 +72,10 @@ namespace PBSLoaderCommonUtils.Entrada
         /// <summary>A tecla desceu neste quadro, mesmo com o bloqueio ligado.</summary>
         internal static bool Desceu(KeyCode tecla) =>
             _desceu != null ? _desceu.Trampoline((int)tecla) != 0 : Input.GetKeyDown(tecla);
+
+        /// <summary>A tecla está apertada, mesmo com o bloqueio ligado.</summary>
+        internal static bool Segurada(KeyCode tecla) =>
+            _segurada != null ? _segurada.Trampoline((int)tecla) != 0 : Input.GetKey(tecla);
     }
 
     // MepMobileControls.Update troca o modo da interface (o último esconde o minimapa) com Shift, Ctrl ou Alt mais o

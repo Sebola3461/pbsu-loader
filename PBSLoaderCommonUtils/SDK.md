@@ -286,6 +286,7 @@ foreach (var s in Trafego.Semaforos)
 |---|---|
 | `Sessao.Onibus`, `OrigemDoOnibus` (Jogo, Mod), `PastaDaPintura`, `ArquivoDaPintura`, `Mapa`, `PontoDePartida` | o que o jogador escolheu |
 | `Sessao.Pausado` | o menu de pausa está aberto |
+| `Sessao.EmSala` | o jogador está numa sala multiplayer; não congele o tempo enquanto valer (2.7.0) |
 | `Vista.Modo` (Motorista, Salao, Externa, Livre, Painel, Editor), `Vista.Interna`, `Vista.Camera` | câmera do jogo |
 | `Vista.IrParaMotorista()` | volta para a câmera do motorista |
 | `Vista.Assumir(dono, precisa)` | seu mod posiciona a câmera neste quadro (veja abaixo) |

@@ -118,7 +118,8 @@ namespace PBSLoaderCommonUtils.Entrada
         static UnityEngine.UI.InputField _campo;
         static Il2CppTMPro.TMP_InputField _campoTmp;
 
-        internal static bool Digitando()
+        /// <summary>O jogador está escrevendo num campo de texto. Quem lê teclas por <see cref="Teclado.TeclaDesceu"/> precisa conferir.</summary>
+        public static bool Digitando()
         {
             try
             {

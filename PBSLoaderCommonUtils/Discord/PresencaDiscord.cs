@@ -57,6 +57,8 @@ namespace PBSLoaderCommonUtils.Discord
             _proximaLeitura = 0f;
         }
 
+        internal static bool NaSala => _sala != null;
+
         /// <summary>O jogador saiu da sala.</summary>
         public static void LimparSala() => DefinirSala(null);
 

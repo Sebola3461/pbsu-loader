@@ -51,6 +51,9 @@ namespace PBSLoaderCommonUtils.Entrada
         /// <summary>Tecla que desceu neste quadro, inclusive com <see cref="BloquearTeclasDiretas"/> ligado.</summary>
         public static bool TeclaDesceu(KeyCode tecla) => TeclasDiretas.Desceu(tecla);
 
+        /// <summary>Tecla apertada agora, inclusive com <see cref="BloquearTeclasDiretas"/> ligado.</summary>
+        public static bool TeclaSegurada(KeyCode tecla) => TeclasDiretas.Segurada(tecla);
+
         /// <summary>Oculta temporariamente LeftAlt/RightAlt das leituras diretas do jogo usando o gancho único do SDK.</summary>
         public static void OcultarAlt(bool ocultar)
         {

@@ -40,6 +40,8 @@ namespace PbsuLoader
         readonly Stopwatch _sincePrimaryChanged = Stopwatch.StartNew();
         bool _closeWhenIdle;
 
+        /// <summary>Aberto pelo atalho do jogo: atualiza e já abre o jogo, sem esperar clique.</summary>
+        public bool PlayWhenReady;
         /// <summary>O jogador pediu a janela com a lista de mods.</summary>
         public event Action AdvancedModeRequested;
         public event Action BecameIdle;
@@ -57,6 +59,8 @@ namespace PbsuLoader
 
         // Os diálogos do Windows travam um teste; ele troca estes por respostas prontas.
         internal Func<string> PickInstallFolder, PickGameExecutable, PickZip;
+        /// <summary>Mostra a lista e devolve se o jogador salvou.</summary>
+        internal Func<ModSelection, bool> EditMods;
         internal Action<string> OpenFile = path => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
 
         public SimpleWindow(SimpleModeController controller, LauncherLog log)
@@ -77,6 +81,7 @@ namespace PbsuLoader
             HandleCreated += (s, e) => Tema.AplicarBarraEscura(this);
 
             PickInstallFolder = AskInstallFolder;
+            EditMods = AskMods;
             PickGameExecutable = () => AskFile("folder.pick_game", GameExecutable + "|" + GameExecutable);
             PickZip = () => AskFile("folder.pick_zip", "Zip (*.zip)|*.zip");
 
@@ -96,7 +101,7 @@ namespace PbsuLoader
         static LinkLabel CreateLink() => new LinkLabel
         {
             AutoSize = true, Font = Tema.FonteCorpo, LinkColor = Tema.TextoSecundario, ActiveLinkColor = Tema.Texto,
-            LinkBehavior = LinkBehavior.HoverUnderline, Margin = new Padding(0, 0, 20, 0),
+            LinkBehavior = LinkBehavior.HoverUnderline, Margin = new Padding(0, 0, 20, 6),
         };
 
         void BuildLayout()
@@ -165,6 +170,7 @@ namespace PbsuLoader
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             _advancedLink.Anchor = AnchorStyles.Left;
+            _advancedLink.Margin = Padding.Empty;
             var version = new Label { Text = "v" + Programa.Versao, AutoSize = true, ForeColor = Tema.TextoSecundario, Font = Tema.FontePequena, Anchor = AnchorStyles.None };
             footer.Controls.Add(_advancedLink, 0, 0);
             footer.Controls.Add(version, 1, 0);
@@ -203,8 +209,9 @@ namespace PbsuLoader
         void ConnectEvents()
         {
             _controller.Changed += OnControllerChanged;
-            _controller.GameLaunched += OnGameLaunched;
-            Shown += (s, e) => _controller.Start();
+            _controller.GameLaunched += OnLauncherLeaving;
+            _controller.LauncherReplaced += OnLauncherLeaving;
+            Shown += (s, e) => _controller.Start(PlayWhenReady);
             _primary.Click += (s, e) => { if (_sincePrimaryChanged.Elapsed >= DoubleClickGuard) Execute(_primaryAction); };
             _changeFolder.Click += (s, e) => WithChoice(PickInstallFolder, _controller.ChooseFolder);
             _advancedLink.LinkClicked += (s, e) => AdvancedModeRequested?.Invoke();
@@ -219,7 +226,7 @@ namespace PbsuLoader
             else BecameIdle?.Invoke();
         });
 
-        void OnGameLaunched() => OnWindowThread(Close);
+        void OnLauncherLeaving() => OnWindowThread(Close);
 
         void OnWindowThread(Action action)
         {
@@ -240,7 +247,22 @@ namespace PbsuLoader
                 case SimpleAction.PrepareAndPlay: _controller.PrepareAndPlay(); break;
                 case SimpleAction.Play: _controller.Play(); break;
                 case SimpleAction.Cancel: _controller.Cancel(); break;
+                case SimpleAction.ChooseMods: ChooseMods(); break;
+                case SimpleAction.UpdateEverything: _controller.UpdateEverything(); break;
+                case SimpleAction.RollBack: _controller.RollBack(); break;
+                case SimpleAction.CreateShortcut: _controller.CreateShortcut(); break;
             }
+        }
+
+        void ChooseMods()
+        {
+            var selection = _controller.SelectMods();
+            if (selection != null && EditMods(selection)) _controller.SaveMods(selection);
+        }
+
+        bool AskMods(ModSelection selection)
+        {
+            using (var window = new ModsWindow(selection, _text)) return window.ShowDialog(this) == DialogResult.OK;
         }
 
         static void WithChoice(Func<string> pick, Action<string> use)
@@ -351,8 +373,8 @@ namespace PbsuLoader
             {
                 e.Cancel = true;
                 _closeWhenIdle = true;
-                _controller.Cancel();
             }
+            _controller.Cancel();
             base.OnFormClosing(e);
         }
 
@@ -361,7 +383,8 @@ namespace PbsuLoader
             if (disposing)
             {
                 _controller.Changed -= OnControllerChanged;
-                _controller.GameLaunched -= OnGameLaunched;
+                _controller.GameLaunched -= OnLauncherLeaving;
+                _controller.LauncherReplaced -= OnLauncherLeaving;
                 _logLink.Dispose();
             }
             base.Dispose(disposing);

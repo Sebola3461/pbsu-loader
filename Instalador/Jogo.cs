@@ -130,7 +130,7 @@ namespace PbsuLoader
     /// <summary>Preferências do instalador em %APPDATA%\pbsu-loader\config.txt (chave=valor).</summary>
     static class Config
     {
-        static string Arquivo => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "pbsu-loader", "config.txt");
+        internal static string Arquivo = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "pbsu-loader", "config.txt");
 
         static Dictionary<string, string> Tudo()
         {

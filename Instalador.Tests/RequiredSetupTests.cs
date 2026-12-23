@@ -13,17 +13,22 @@ namespace PbsuLoader.Testes
         readonly List<string> _calls = new List<string>(), _log = new List<string>();
         readonly Dictionary<string, Situacao> _situations = new Dictionary<string, Situacao>();
         readonly string _trustFolder = Instalacao.PastaDeConfianca;
+        readonly Func<string, int, string> _readReleases = Rede.ReadReleases;
         readonly Catalogo _catalog = new Catalogo { MelonVersao = "0.7.3" };
 
         public RequiredSetupTests()
         {
             Instalacao.PastaDeConfianca = Path.Combine(_folder.Raiz, "confianca");
             _folder.NoJogo("GameAssembly.dll");
+            Rede.EsquecerReleases();
+            Rede.ReadReleases = (repo, page) => "[]";
         }
 
         public void Dispose()
         {
             Instalacao.PastaDeConfianca = _trustFolder;
+            Rede.ReadReleases = _readReleases;
+            Rede.EsquecerReleases();
             _folder.Dispose();
         }
 
@@ -42,8 +47,9 @@ namespace PbsuLoader.Testes
                 Instalado = _situations[mod.Id] == Situacao.Atualizado ? new Registro.Item() : null,
                 Remoto = _situations[mod.Id] == Situacao.Erro ? null : new Lancamento { Versao = "1.0" },
             },
-            InstallMelon = (catalog, folder, log) => _calls.Add("melon"),
-            InstallMod = (mod, folder, registry, log) => _calls.Add(mod.Mod.Id),
+            DownloadMelon = (catalog, log) => { _calls.Add("melon"); return _folder.Zip("version.dll"); },
+            DownloadRuntime = (catalog, log) => { _calls.Add("dotnet"); return _folder.Zip("dotnet/dotnet.exe"); },
+            DownloadMod = (mod, log) => { _calls.Add(mod.Mod.Id); return _folder.Temporary(mod.Mod.Id + " novo"); },
         };
 
         [Fact]
@@ -57,7 +63,6 @@ namespace PbsuLoader.Testes
             Assert.False(status.IsComplete);
             Assert.True(status.FirstLaunchPending);
             Assert.Null(status.GameVersion);
-            Assert.False(status.ReplacesFilesChangedByHand);
 
             var steps = new List<string>();
             setup.Apply(status, (done, total) => steps.Add(done + "/" + total));
@@ -89,12 +94,150 @@ namespace PbsuLoader.Testes
             Assert.Equal(new[] { "Utils" }, setup.Check(_folder.Jogo).Unavailable);
         }
 
+        string InGame(string relative) => Path.Combine(_folder.Jogo, relative);
+
+        void InstallMelon()
+        {
+            // Sem versão no arquivo, o MelonLoader instalado conta como "?".
+            _folder.NoJogo("MelonLoader/net6/MelonLoader.dll");
+            _folder.NoJogo("version.dll");
+        }
+
         [Fact]
-        public void DllTrocadaAMao_ApareceNoEstado()
+        public void DllDesconhecida_SeguraElaEQuemDependeDela()
         {
             _folder.NoJogo("Mods/Utils.dll");
+            foreach (string id in new[] { "Utils", "Interface", "Solto" }) Add(id, Situacao.Diferente);
+            _catalog.Mod("Interface").Dependencias.Add("Utils");
+            var status = Setup().Check(_folder.Jogo);
+            Assert.Equal(new[] { "Utils", "Interface" }, status.Held.Select(e => e.Mod.Id));
+            Assert.Equal(new[] { "Solto" }, status.Pending.Select(e => e.Mod.Id));
+            Assert.Equal(3, Setup().Check(_folder.Jogo, includeHeld: true).Pending.Count);
+        }
+
+        [Fact]
+        public void ReleaseAntigoCopiadoAMao_PodeSerAtualizado()
+        {
+            string sha = Rede.Sha256(_folder.NoJogo("Mods/Utils.dll"));
+            Rede.ReadReleases = (repo, page) => "[{\"assets\":[{\"name\":\"Utils.dll\",\"digest\":\"sha256:" + sha + "\"}]}]";
             Add("Utils", Situacao.Diferente);
-            Assert.True(Setup().Check(_folder.Jogo).ReplacesFilesChangedByHand);
+            Assert.Single(Setup().Check(_folder.Jogo).Pending);
+        }
+
+        [Fact]
+        public void FalhaNaTroca_DevolveTudoComoEstava()
+        {
+            InstallMelon();
+            _folder.NoJogo("Mods/Utils.dll");
+            Add("Utils", Situacao.Atualizacao);
+            Add("Extra", Situacao.Atualizacao);
+            var setup = Setup();
+            setup.InstallMod = (mod, file, folder, registry, log) =>
+            {
+                if (mod.Mod.Id == "Extra") throw new IOException("em uso");
+                Instalacao.InstallFile(mod, file, folder, registry, log);
+            };
+            var status = setup.Check(_folder.Jogo, includeHeld: true);
+            Assert.True(status.NeedsMelon);
+            Assert.Throws<IOException>(() => setup.Apply(status, (done, total) => { }));
+            Assert.Equal("Mods/Utils.dll", File.ReadAllText(InGame("Mods/Utils.dll")));
+            Assert.Equal("version.dll", File.ReadAllText(InGame("version.dll")));
+            Assert.True(File.Exists(InGame("MelonLoader/net6/MelonLoader.dll")));
+            Assert.Empty(Registro.Abrir(_folder.Jogo).Mods);
+            Assert.False(UpdateBackup.CanRollBack(_folder.Jogo));
+        }
+
+        [Fact]
+        public void FalhaNoDownload_NaoMexeEmNada()
+        {
+            _folder.NoJogo("Mods/Utils.dll");
+            Add("Utils", Situacao.Atualizacao);
+            Add("Extra", Situacao.Atualizacao);
+            var setup = Setup();
+            var download = setup.DownloadMod;
+            string first = null;
+            setup.DownloadMod = (mod, log) => mod.Mod.Id == "Extra" ? throw new IOException("caiu") : first = download(mod, log);
+            Assert.Throws<IOException>(() => setup.Apply(setup.Check(_folder.Jogo, includeHeld: true), (done, total) => { }));
+            Assert.Equal("Mods/Utils.dll", File.ReadAllText(InGame("Mods/Utils.dll")));
+            Assert.False(File.Exists(first));
+        }
+
+        [Fact]
+        public void VoltarDeVersao_NaoReinstalaAMesma_MasAceitaAProxima()
+        {
+            InstallMelon();
+            _catalog.MelonSha256 = "melon-novo";
+            string dll = _folder.NoJogo("Mods/Utils.dll");
+            _folder.Registro("{\"mods\":{\"Utils\":{\"versao\":\"0.9\",\"arquivos\":{\"Mods/Utils.dll\":\"" + Rede.Sha256(dll) + "\"}}}}");
+            Add("Utils", Situacao.Atualizacao);
+            string published = "aaa";
+            var setup = Setup();
+            setup.Evaluate = (mod, folder, registry, build) => new EstadoMod
+            {
+                Mod = mod, Situacao = Situacao.Atualizacao, Instalado = registry.Mods["Utils"], Remoto = new Lancamento { Versao = "1.0", Sha256 = published },
+            };
+            setup.Apply(setup.Check(_folder.Jogo), (done, total) => { });
+            Assert.Equal("Utils novo", File.ReadAllText(dll));
+            // A troca do MelonLoader levou a DLL dele, e a versão nova de mentira só tem o version.dll.
+            _folder.NoJogo("MelonLoader/net6/MelonLoader.dll");
+
+            Assert.True(UpdateBackup.CanRollBack(_folder.Jogo));
+            UpdateBackup.RollBack(_folder.Jogo, _log.Add);
+            Assert.Equal("Mods/Utils.dll", File.ReadAllText(dll));
+            var status = setup.Check(_folder.Jogo);
+            Assert.True(status.IsComplete && status.HoldsMelon && status.HoldsUpdates);
+            Assert.Single(status.Held);
+            published = "bbb";
+            Assert.Single(setup.Check(_folder.Jogo).Pending);
+        }
+
+        [Fact]
+        public void SemRede_NaoTrocaOMelonPeloDoCatalogoEmbutido()
+        {
+            InstallMelon();
+            Assert.True(Setup().Check(_folder.Jogo).NeedsMelon);
+            _catalog.Fonte = Catalogo.EmbeddedSource;
+            Assert.False(Setup().Check(_folder.Jogo).NeedsMelon);
+        }
+
+        [Fact]
+        public void Dotnet_VaiParaAPastaDoMelon_EFaltarNaoImpede()
+        {
+            _catalog.RuntimeUrl = "https://x/y.zip";
+            var setup = Setup();
+            var status = setup.Check(_folder.Jogo);
+            Assert.True(status.NeedsRuntime);
+            setup.Apply(status, (done, total) => { });
+            Assert.Equal(new[] { "melon", "dotnet" }, _calls);
+            Assert.True(File.Exists(InGame("MelonLoader/Dependencies/dotnet/dotnet.exe")));
+            Assert.Equal(new[] { "dotnet" }, Directory.GetDirectories(InGame("MelonLoader/Dependencies")).Select(Path.GetFileName));
+            Assert.False(setup.Check(_folder.Jogo).NeedsRuntime);
+
+            Directory.Delete(InGame("MelonLoader"), true);
+            setup.DownloadRuntime = (catalog, log) => _folder.Zip("outra/dotnet.exe");
+            setup.Apply(setup.Check(_folder.Jogo), (done, total) => { });
+            Assert.False(Instalacao.HasRuntime(_folder.Jogo));
+            setup.DownloadRuntime = (catalog, log) => throw new IOException("caiu");
+            setup.Apply(setup.Check(_folder.Jogo), (done, total) => { });
+            Assert.False(Instalacao.HasRuntime(_folder.Jogo));
+        }
+
+        [Fact]
+        public void Catalogo_DotnetSoComHttpsEHash()
+        {
+            string Json(string url, string sha) => "{\"melonloader\":{\"dotnet\":{\"url\":\"" + url + "\",\"sha256\":\"" + sha + "\"}}}";
+            string hash = new string('a', 64);
+            Assert.Equal(hash, Catalogo.Ler(Json("https://x/y.zip", hash)).RuntimeSha256);
+            Assert.Null(Catalogo.Ler(Json("http://x/y.zip", hash)).RuntimeUrl);
+            Assert.Null(Catalogo.Ler(Json("https://x/y.zip", "abc")).RuntimeUrl);
+            Assert.NotNull(Catalogo.Ler(File.ReadAllText(CatalogFile())).RuntimeUrl);
+        }
+
+        static string CatalogFile()
+        {
+            string folder = AppDomain.CurrentDomain.BaseDirectory;
+            while (!File.Exists(Path.Combine(folder, "catalogo.json"))) folder = Path.GetDirectoryName(folder);
+            return Path.Combine(folder, "catalogo.json");
         }
 
         [Fact]

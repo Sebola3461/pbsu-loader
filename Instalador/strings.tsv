@@ -45,7 +45,6 @@ prepare.update_title	Tem atualização		Update available	Hay una actualización
 prepare.message	O launcher vai instalar: {0}.		The launcher will install: {0}.	El launcher va a instalar: {0}.
 prepare.message_unknown	O launcher vai conferir e instalar o que falta.		The launcher will check and install what is missing.	El launcher va a comprobar e instalar lo que falta.
 prepare.unavailable	Não consegui obter agora: {0}. Confira a internet.		Could not get these right now: {0}. Check your internet connection.	No pude obtener ahora: {0}. Revisa la conexión a internet.
-prepare.changed_by_hand	Há arquivos de mods trocados à mão. Eles serão substituídos, com cópia em {0}.		Some mod files were changed by hand. They will be replaced, with a copy kept in {0}.	Hay archivos de mods cambiados a mano. Se reemplazarán, con copia en {0}.
 ready.title	Tudo pronto		All set	Todo listo
 ready.message	O jogo e os mods do PBSLoader estão em dia.		The game and the PBSLoader mods are up to date.	El juego y los mods de PBSLoader están al día.
 ready.first_launch	Na primeira vez, o jogo leva alguns minutos para abrir.		The first launch takes a few minutes.	La primera vez, el juego tarda unos minutos en abrir.
@@ -70,3 +69,18 @@ error.unexpected	Algo deu errado: {0}		Something went wrong: {0}	Algo salió mal
 kicker.install	Instalação		Install	Instalación
 kicker.launcher	Launcher		Launcher	Launcher
 preparing.closing	O launcher fecha assim que terminar este passo. O jogo não será aberto.		The launcher will close when this step is done. The game will not start.	El launcher se cierra al terminar este paso. El juego no se abrirá.
+link.choose_mods	Escolher mods		Choose mods	Elegir mods
+link.update_everything	Atualizar tudo		Update everything	Actualizar todo
+link.roll_back	Voltar à versão anterior		Go back to the previous version	Volver a la versión anterior
+link.create_shortcut	Criar atalho na área de trabalho		Create a desktop shortcut	Crear acceso directo en el escritorio
+ready.shortcut	O atalho PBSLoader, na área de trabalho, atualiza os mods e abre o jogo.		The PBSLoader desktop shortcut updates the mods and opens the game.	El acceso directo PBSLoader, en el escritorio, actualiza los mods y abre el juego.
+ready.held	Estes ficaram como estão: {0}. Atualizar tudo troca pela versão mais nova e guarda em {1} os arquivos trocados à mão.		These were left as they are: {0}. Update everything installs the newest version and keeps your hand-changed files in {1}.	Estos quedaron como están: {0}. Actualizar todo instala la versión más nueva y guarda en {1} los archivos cambiados a mano.
+mods.title	Escolher mods		Choose mods	Elegir mods
+mods.message	Marque o que deve abrir com o jogo. Desmarcar não apaga nada. Mapas e ônibus não aparecem aqui.		Tick what should load with the game. Unticking deletes nothing. Maps and buses are not listed here.	Marca lo que debe abrirse con el juego. Desmarcar no borra nada. Los mapas y autobuses no aparecen aquí.
+mods.empty	Você ainda não tem mods opcionais instalados.		You have no optional mods installed yet.	Todavía no tienes mods opcionales instalados.
+mods.save	Salvar		Save	Guardar
+mods.close	Fechar		Close	Cerrar
+mods.enable_all	Marcar todos		Tick all	Marcar todos
+mods.disable_all	Desmarcar todos		Untick all	Desmarcar todos
+error.update_failed	A atualização não terminou, e os mods ficaram como estavam: {0}		The update did not finish and the mods were left as they were: {0}	La actualización no terminó y los mods quedaron como estaban: {0}
+error.shortcut	Não consegui criar o atalho: {0}		Could not create the shortcut: {0}	No se pudo crear el acceso directo: {0}

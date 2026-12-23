@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace PbsuLoader
 {
-    enum SimpleAction { None, Retry, Install, InstallFromZip, LocateGame, PrepareAndPlay, Play, Cancel }
+    enum SimpleAction { None, Retry, Install, InstallFromZip, LocateGame, PrepareAndPlay, Play, Cancel, ChooseMods, UpdateEverything, RollBack, CreateShortcut }
 
     struct ScreenButton
     {
@@ -121,9 +121,13 @@ namespace PbsuLoader
         static SimpleModeScreen NeedsPreparation(SimpleModeState state, LauncherText text)
         {
             var setup = state.Setup;
-            bool isUpdate = setup != null && setup.MelonInstalled && setup.Pending.All(e => e.Presente) && setup.Unavailable.Count == 0;
+            bool isUpdate = setup != null && setup.IsPlayable;
             var links = new List<ScreenButton>();
-            if (setup != null && setup.MelonInstalled) links.Add(Button(text, "link.play_without_update", SimpleAction.Play));
+            if (setup != null && setup.MelonInstalled)
+            {
+                links.Add(Button(text, "link.play_without_update", SimpleAction.Play));
+                links.Add(Button(text, "link.choose_mods", SimpleAction.ChooseMods));
+            }
             links.Add(Button(text, "link.other_folder", SimpleAction.LocateGame));
             return new SimpleModeScreen
             {
@@ -145,8 +149,14 @@ namespace PbsuLoader
             if (setup.NeedsMelon) names.Insert(0, "MelonLoader");
             if (names.Count > 0) lines.Add(text.Format("prepare.message", string.Join(", ", names)));
             if (setup.Unavailable.Count > 0) lines.Add(text.Format("prepare.unavailable", string.Join(", ", setup.Unavailable)));
-            if (setup.ReplacesFilesChangedByHand) lines.Add(text.Format("prepare.changed_by_hand", Instalacao.ReplacedFilesFolder.TrimEnd('/').Replace('/', '\\')));
             return string.Join("\n", lines);
+        }
+
+        static string HeldNote(SetupStatus setup, LauncherText text)
+        {
+            var names = setup.Held.Select(e => e.Mod.Nome).ToList();
+            if (setup.HoldsMelon) names.Insert(0, "MelonLoader");
+            return text.Format("ready.held", string.Join(", ", names), Instalacao.ReplacedFilesFolder.TrimEnd('/').Replace('/', '\\'));
         }
 
         static string VersionNote(SetupStatus setup, LauncherText text)
@@ -154,17 +164,24 @@ namespace PbsuLoader
 
         static SimpleModeScreen Ready(SimpleModeState state, LauncherText text)
         {
-            string message = text["ready.message"];
-            if (state.Setup != null && state.Setup.FirstLaunchPending) message += "\n" + text["ready.first_launch"];
+            var setup = state.Setup ?? new SetupStatus { HasShortcut = true };
+            var lines = new List<string> { setup.HoldsUpdates ? HeldNote(setup, text) : text["ready.message"] };
+            if (setup.FirstLaunchPending) lines.Add(text["ready.first_launch"]);
+            if (setup.HasShortcut) lines.Add(text["ready.shortcut"]);
+            var links = new List<ScreenButton> { Button(text, "link.choose_mods", SimpleAction.ChooseMods) };
+            if (setup.HoldsUpdates) links.Add(Button(text, "link.update_everything", SimpleAction.UpdateEverything));
+            if (setup.CanRollBack) links.Add(Button(text, "link.roll_back", SimpleAction.RollBack));
+            if (!setup.HasShortcut) links.Add(Button(text, "link.create_shortcut", SimpleAction.CreateShortcut));
+            links.Add(Button(text, "link.other_folder", SimpleAction.LocateGame));
             return new SimpleModeScreen
             {
                 Title = text["ready.title"],
-                Message = message,
+                Message = string.Join("\n", lines),
                 Folder = state.Folder,
                 FolderNote = VersionNote(state.Setup, text),
                 FolderNoteIsProblem = true,
                 Primary = Button(text, "action.play", SimpleAction.Play),
-                Links = new[] { Button(text, "link.other_folder", SimpleAction.LocateGame) },
+                Links = links,
             };
         }
     }

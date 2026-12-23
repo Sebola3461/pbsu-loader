@@ -83,8 +83,7 @@ namespace PbsuLoader
                     ["sha256"] = p.Value.Sha256,
                     ["arquivos"] = new SortedDictionary<string, object>(p.Value.Arquivos.ToDictionary(a => a.Key, a => (object)a.Value), StringComparer.OrdinalIgnoreCase),
                 };
-            Directory.CreateDirectory(Path.GetDirectoryName(_arquivo));
-            File.WriteAllText(_arquivo, Json.Escrever(new SortedDictionary<string, object> { ["formato"] = 1, ["mods"] = mods }) + "\n", new UTF8Encoding(false));
+            SafeFile.WriteJson(_arquivo, new Dictionary<string, object> { ["formato"] = 1, ["mods"] = mods });
         }
     }
 
@@ -150,6 +149,23 @@ namespace PbsuLoader
         internal static bool AceitaPreLancamento(bool aceitarPre, ModDoCatalogo mod)
             => aceitarPre || mod.Obrigatorio;
 
+        /// <summary>
+        /// Onde está um arquivo do mod. O opcional desligado tem outro nome em Mods e continua sendo atualizado e removido;
+        /// um obrigatório desligado conta como ausente.
+        /// </summary>
+        static string InGame(ModDoCatalogo mod, string jogo, string relativo)
+            => mod.Obrigatorio ? Absoluto(jogo, relativo) : ModActivation.CurrentPath(Absoluto(jogo, relativo));
+
+        static bool FindDamage(EstadoMod e, string jogo)
+        {
+            var missing = e.Instalado.Arquivos.Keys.Where(a => !File.Exists(InGame(e.Mod, jogo, a))).ToList();
+            var changed = e.Instalado.Arquivos.Keys.Except(missing).Where(a => IsChangedByHand(e.Mod, jogo, a, e.Instalado)).ToList();
+            if (missing.Count == 0 && changed.Count == 0) return false;
+            e.Situacao = Situacao.Diferente;
+            e.Detalhe = missing.Count > 0 ? "faltam arquivos: " + string.Join(", ", missing) : "arquivo trocado fora do instalador: " + string.Join(", ", changed);
+            return true;
+        }
+
         /// <param name="local">Build local do mod (modo desenvolvedor), ou null para usar o release.</param>
         public static EstadoMod Avaliar(ModDoCatalogo mod, string jogo, Registro reg, bool aceitarPre, string local = null)
         {
@@ -167,12 +183,7 @@ namespace PbsuLoader
             {
                 if (e.Instalado != null)
                 {
-                    var faltando = e.Instalado.Arquivos.Keys.Where(a => !File.Exists(Absoluto(jogo, a))).ToList();
-                    var alterados = e.Instalado.Arquivos.Where(a => File.Exists(Absoluto(jogo, a.Key)) && a.Value != null
-                        && !string.Equals(Rede.Sha256(Absoluto(jogo, a.Key)), a.Value, StringComparison.OrdinalIgnoreCase)).Select(a => a.Key).ToList();
-                    if (faltando.Count > 0) { e.Situacao = Situacao.Diferente; e.Detalhe = "faltam arquivos: " + string.Join(", ", faltando); }
-                    else if (alterados.Count > 0) { e.Situacao = Situacao.Diferente; e.Detalhe = "arquivo trocado fora do instalador: " + string.Join(", ", alterados); }
-                    else
+                    if (!FindDamage(e, jogo))
                     {
                         e.Situacao = Situacao.Atualizado;
                         e.Detalhe = "origem externa: o instalador não sabe quando o arquivo muda; desmarque e aplique para baixar de novo";
@@ -190,7 +201,7 @@ namespace PbsuLoader
                 e.Local = local;
                 e.LocalSha = Rede.Sha256(local);
                 e.Detalhe = local + ", compilado em " + File.GetLastWriteTime(local).ToString("dd/MM HH:mm");
-                string noJogo = Absoluto(jogo, "Mods/" + mod.Origem.Arquivo);
+                string noJogo = InGame(mod, jogo, "Mods/" + mod.Origem.Arquivo);
                 e.ArquivoNoJogo = File.Exists(noJogo);
                 if (!e.ArquivoNoJogo) e.Situacao = Situacao.NaoInstalado;
                 else e.Situacao = string.Equals(Rede.Sha256(noJogo), e.LocalSha, StringComparison.OrdinalIgnoreCase) ? Situacao.LocalAtualizado : Situacao.LocalNovo;
@@ -199,12 +210,8 @@ namespace PbsuLoader
 
             if (e.Instalado != null)
             {
-                var faltando = e.Instalado.Arquivos.Keys.Where(a => !File.Exists(Absoluto(jogo, a))).ToList();
-                var alterados = e.Instalado.Arquivos.Where(a => File.Exists(Absoluto(jogo, a.Key)) && a.Value != null
-                    && !string.Equals(Rede.Sha256(Absoluto(jogo, a.Key)), a.Value, StringComparison.OrdinalIgnoreCase)).Select(a => a.Key).ToList();
-                if (faltando.Count > 0) { e.Situacao = Situacao.Diferente; e.Detalhe = "faltam arquivos: " + string.Join(", ", faltando); }
-                else if (alterados.Count > 0) { e.Situacao = Situacao.Diferente; e.Detalhe = "arquivo trocado fora do instalador: " + string.Join(", ", alterados); }
-                else if (e.Remoto == null) e.Situacao = e.Detalhe.Length > 0 ? Situacao.Erro : Situacao.SemLancamento;
+                if (FindDamage(e, jogo)) return e;
+                if (e.Remoto == null) e.Situacao = e.Detalhe.Length > 0 ? Situacao.Erro : Situacao.SemLancamento;
                 else if (e.Remoto.Sha256 != null ? string.Equals(e.Remoto.Sha256, e.Instalado.Sha256, StringComparison.OrdinalIgnoreCase) : e.Remoto.Versao == e.Instalado.Versao)
                     e.Situacao = Situacao.Atualizado;
                 else e.Situacao = Situacao.Atualizacao;
@@ -212,7 +219,7 @@ namespace PbsuLoader
             }
 
             // Sem registro: pode ter sido copiada à mão para Mods.
-            string dll = Absoluto(jogo, "Mods/" + mod.Origem.Arquivo);
+            string dll = InGame(mod, jogo, "Mods/" + mod.Origem.Arquivo);
             if (EhDll(mod.Origem) && File.Exists(dll))
             {
                 string sha = Rede.Sha256(dll);
@@ -239,90 +246,142 @@ namespace PbsuLoader
 
         public static void Instalar(EstadoMod e, string jogo, Registro reg, Action<string> log)
         {
-            var o = e.Mod.Origem;
-            if (e.Local != null)
-            {
-                string rel = "Mods/" + o.Arquivo;
-                Directory.CreateDirectory(Path.Combine(jogo, "Mods"));
-                File.Copy(e.Local, Absoluto(jogo, rel), true);
-                var local = new Registro.Item { Versao = "local", Sha256 = e.LocalSha };
-                local.Arquivos[rel] = e.LocalSha;
-                reg.Mods[e.Mod.Id] = local;
-                reg.Salvar();
-                log("  " + e.Mod.Nome + " copiado do build local (" + e.Local + ").");
-                return;
-            }
+            string file = Download(e, log);
+            try { InstallFile(e, file, jogo, reg, log); }
+            finally { DeleteDownload(e, file); }
+        }
+
+        /// <summary>Baixa e confere o arquivo do mod sem mexer no jogo. O build local é usado de onde está.</summary>
+        public static string Download(EstadoMod e, Action<string> log)
+        {
+            if (e.Local != null) return e.Local;
             if (ExigeShaDoRelease(e.Mod, e.Remoto))
                 throw new InvalidOperationException(e.Mod.Nome + " " + e.Remoto.Versao + " está sem sha256 no GitHub; o autor precisa publicar o release de novo.");
             log("Baixando " + e.Mod.Nome + " " + e.Remoto.Versao + "...");
-            string tmp = Rede.Baixar(e.Remoto.Url, e.Remoto.Sha256);
-            try
+            return Rede.Baixar(e.Remoto.Url, e.Remoto.Sha256);
+        }
+
+        public static void DeleteDownload(EstadoMod e, string file)
+        {
+            if (e.Local == null) ApagarSeExistir(file);
+        }
+
+        /// <summary>Arquivos do jogo que <see cref="InstallFile"/> vai gravar ou apagar, com o caminho relativo à pasta dele.</summary>
+        public static IEnumerable<string> FilesTouchedBy(EstadoMod e, string file, string jogo)
+        {
+            var touched = new HashSet<string>(e.Instalado?.Arquivos.Keys ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            if (EhDll(e.Mod.Origem)) touched.Add("Mods/" + e.Mod.Origem.Arquivo);
+            else
+                using (var zip = ZipFile.OpenRead(file))
+                    foreach (var entry in zip.Entries.Where(z => !z.FullName.EndsWith("/")))
+                        if (TentarAbsoluto(jogo, entry.FullName, out _, out var key)) touched.Add(key);
+            return touched;
+        }
+
+        public static void InstallFile(EstadoMod e, string tmp, string jogo, Registro reg, Action<string> log)
+        {
+            if (e.Local != null) InstallLocalBuild(e, jogo, reg, log);
+            else InstallDownloaded(e, tmp, jogo, reg, log);
+        }
+
+        static void InstallLocalBuild(EstadoMod e, string jogo, Registro reg, Action<string> log)
+        {
+            string rel = "Mods/" + e.Mod.Origem.Arquivo;
+            Directory.CreateDirectory(Path.Combine(jogo, "Mods"));
+            File.Copy(e.Local, InGame(e.Mod, jogo, rel), true);
+            var local = new Registro.Item { Versao = "local", Sha256 = e.LocalSha };
+            local.Arquivos[rel] = e.LocalSha;
+            reg.Mods[e.Mod.Id] = local;
+            reg.Salvar();
+            log("  " + e.Mod.Nome + " copiado do build local (" + e.Local + ").");
+        }
+
+        static void InstallDownloaded(EstadoMod e, string tmp, string jogo, Registro reg, Action<string> log)
+        {
+            var novo = new Registro.Item { Versao = e.Remoto.Versao, Sha256 = Rede.Sha256(tmp) };
+            if (EhDll(e.Mod.Origem))
             {
-                var novo = new Registro.Item { Versao = e.Remoto.Versao, Sha256 = Rede.Sha256(tmp) };
-                if (EhDll(o))
-                {
-                    string rel = "Mods/" + o.Arquivo;
-                    Directory.CreateDirectory(Path.Combine(jogo, "Mods"));
-                    KeepFileChangedByHand(jogo, rel, e.Instalado, novo.Sha256, log);
-                    File.Copy(tmp, Absoluto(jogo, rel), true);
-                    novo.Arquivos[rel] = novo.Sha256;
-                }
-                else
-                {
-                    using (var z = ZipFile.OpenRead(tmp))
-                        foreach (var entrada in z.Entries)
-                        {
-                            if (entrada.FullName.EndsWith("/")) continue;
-                            if (!TentarAbsoluto(jogo, entrada.FullName, out var destino, out var chave))
-                                throw new InvalidDataException("o zip tem um caminho inválido ou fora da pasta do jogo: " + entrada.FullName);
-                            Directory.CreateDirectory(Path.GetDirectoryName(destino));
-                            KeepFileChangedByHand(jogo, chave, e.Instalado, Sha256Of(entrada), log);
-                            entrada.ExtractToFile(destino, true);
-                            novo.Arquivos[chave] = Rede.Sha256(destino);
-                        }
-                }
-                // Arquivos da versão antiga que a nova não tem mais.
-                if (e.Instalado != null)
-                    foreach (var velho in e.Instalado.Arquivos.Keys.Where(a => !novo.Arquivos.ContainsKey(a) && !DeOutroMod(reg, e.Mod.Id, a)))
-                        ApagarSeExistir(Absoluto(jogo, velho));
-                reg.Mods[e.Mod.Id] = novo;
-                reg.Salvar();
-                log("  " + e.Mod.Nome + " " + novo.Versao + " instalado.");
+                string rel = "Mods/" + e.Mod.Origem.Arquivo;
+                Directory.CreateDirectory(Path.Combine(jogo, "Mods"));
+                KeepFileChangedByHand(e, jogo, rel, novo.Sha256, log);
+                File.Copy(tmp, InGame(e.Mod, jogo, rel), true);
+                novo.Arquivos[rel] = novo.Sha256;
             }
-            finally { ApagarSeExistir(tmp); }
+            else ExtractMod(e, tmp, jogo, novo, log);
+            if (e.Instalado != null)
+                foreach (var velho in e.Instalado.Arquivos.Keys.Where(a => !novo.Arquivos.ContainsKey(a) && !DeOutroMod(reg, e.Mod.Id, a)))
+                    ApagarSeExistir(InGame(e.Mod, jogo, velho));
+            reg.Mods[e.Mod.Id] = novo;
+            reg.Salvar();
+            log("  " + e.Mod.Nome + " " + novo.Versao + " instalado.");
+        }
+
+        static bool IsModDll(string relativo)
+            => relativo.StartsWith("Mods/", StringComparison.OrdinalIgnoreCase) && relativo.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
+
+        // Uma DLL que só existe na versão nova não pode religar pela metade um mod que o jogador desligou.
+        static bool IsOff(EstadoMod e, string jogo)
+        {
+            var dlls = e.Instalado?.Arquivos.Keys.Where(IsModDll).ToList();
+            return dlls != null && dlls.Count > 0 && dlls.All(d => InGame(e.Mod, jogo, d).EndsWith(ModActivation.DisabledSuffix, StringComparison.OrdinalIgnoreCase));
+        }
+
+        static void ExtractMod(EstadoMod e, string tmp, string jogo, Registro.Item novo, Action<string> log)
+        {
+            bool isOff = IsOff(e, jogo);
+            using (var z = ZipFile.OpenRead(tmp))
+                foreach (var entrada in z.Entries)
+                {
+                    if (entrada.FullName.EndsWith("/")) continue;
+                    if (!TentarAbsoluto(jogo, entrada.FullName, out _, out var chave))
+                        throw new InvalidDataException("o zip tem um caminho inválido ou fora da pasta do jogo: " + entrada.FullName);
+                    string destino = InGame(e.Mod, jogo, chave);
+                    if (isOff && IsModDll(chave) && !File.Exists(destino)) destino += ModActivation.DisabledSuffix;
+                    Directory.CreateDirectory(Path.GetDirectoryName(destino));
+                    KeepFileChangedByHand(e, jogo, chave, Sha256Of(entrada), log);
+                    entrada.ExtractToFile(destino, true);
+                    novo.Arquivos[chave] = Rede.Sha256(destino);
+                }
         }
 
         internal const string ReplacedFilesFolder = "UserData/pbsu-loader/substituidos/";
 
         /// <summary>Arquivo do mod que está no jogo sem ser o que o instalador gravou: build local ou cópia manual.</summary>
         public static bool WasChangedByHand(EstadoMod e, string jogo)
-            => e.Instalado != null ? e.Instalado.Arquivos.Keys.Any(a => IsChangedByHand(jogo, a, e.Instalado))
-                : EhDll(e.Mod.Origem) && IsChangedByHand(jogo, "Mods/" + e.Mod.Origem.Arquivo, null);
+        {
+            if (e.Instalado != null ? !e.Instalado.Arquivos.Keys.Any(a => IsChangedByHand(e.Mod, jogo, a, e.Instalado)) : !EhDll(e.Mod.Origem)) return false;
+            string dll = InGame(e.Mod, jogo, "Mods/" + Path.ChangeExtension(e.Mod.Origem.Arquivo, ".dll"));
+            if (e.Instalado == null && !File.Exists(dll)) return false;
+            // Um release antigo que o jogador copiou à mão não é trabalho dele: pode ser atualizado.
+            bool isRelease = EhDll(e.Mod.Origem) && !e.Mod.Origem.Externa && File.Exists(dll) && Rede.WasPublished(e.Mod.Origem, Rede.Sha256(dll));
+            return !isRelease;
+        }
 
         public static bool HasMissingFiles(EstadoMod e, string jogo)
-            => e.Instalado != null && e.Instalado.Arquivos.Keys.Any(a => !File.Exists(Absoluto(jogo, a)));
+            => e.Instalado != null && e.Instalado.Arquivos.Keys.Any(a => !File.Exists(InGame(e.Mod, jogo, a)));
 
         static string Sha256Of(ZipArchiveEntry entry)
         {
             using (var content = entry.Open()) return Rede.Sha256(content);
         }
 
-        static bool IsChangedByHand(string jogo, string relativo, Registro.Item registrado)
+        static bool IsChangedByHand(ModDoCatalogo mod, string jogo, string relativo, Registro.Item registrado)
         {
-            string arquivo = Absoluto(jogo, relativo), sha = null;
+            string arquivo = InGame(mod, jogo, relativo), sha = null;
             bool semHashNoRegistro = registrado != null && registrado.Arquivos.TryGetValue(relativo, out sha) && sha == null;
             return !semHashNoRegistro && File.Exists(arquivo) && !string.Equals(Rede.Sha256(arquivo), sha, StringComparison.OrdinalIgnoreCase);
         }
 
         // Guarda só a última cópia de cada arquivo, para a pasta não crescer a cada atualização.
-        static void KeepFileChangedByHand(string jogo, string relativo, Registro.Item registrado, string incomingSha, Action<string> log)
+        static void KeepFileChangedByHand(EstadoMod e, string jogo, string relativo, string incomingSha, Action<string> log)
         {
-            if (!IsChangedByHand(jogo, relativo, registrado)) return;
+            if (!IsChangedByHand(e.Mod, jogo, relativo, e.Instalado)) return;
+            string atual = InGame(e.Mod, jogo, relativo);
             // Instalação repetida: o arquivo já é o oficial, e copiá-lo apagaria a cópia do arquivo do jogador.
-            if (string.Equals(Rede.Sha256(Absoluto(jogo, relativo)), incomingSha, StringComparison.OrdinalIgnoreCase)) return;
+            if (string.Equals(Rede.Sha256(atual), incomingSha, StringComparison.OrdinalIgnoreCase)) return;
             string copia = Absoluto(jogo, ReplacedFilesFolder + relativo);
             Directory.CreateDirectory(Path.GetDirectoryName(copia));
-            File.Copy(Absoluto(jogo, relativo), copia, true);
+            File.Copy(atual, copia, true);
             log("  " + relativo + " não era o do instalador; cópia guardada em " + ReplacedFilesFolder + ".");
         }
 
@@ -330,7 +389,7 @@ namespace PbsuLoader
         {
             var arquivos = e.Instalado?.Arquivos.Keys.ToList() ?? new List<string>();
             if (arquivos.Count == 0 && EhDll(e.Mod.Origem)) arquivos.Add("Mods/" + e.Mod.Origem.Arquivo);
-            foreach (var a in arquivos.Where(a => !DeOutroMod(reg, e.Mod.Id, a))) ApagarSeExistir(Absoluto(jogo, a));
+            foreach (var a in arquivos.Where(a => !DeOutroMod(reg, e.Mod.Id, a))) ApagarSeExistir(InGame(e.Mod, jogo, a));
             reg.Mods.Remove(e.Mod.Id);
             reg.Salvar();
             log("  " + e.Mod.Nome + " removido.");
@@ -386,29 +445,69 @@ namespace PbsuLoader
 
         public static void InstalarMelon(Catalogo c, string jogo, Action<string> log)
         {
-            string atual = Jogo.VersaoMelon(jogo);
-            log("Baixando MelonLoader " + c.MelonVersao + "...");
-            string tmp = Rede.Baixar(c.MelonUrl, c.MelonSha256);
-            try
-            {
-                // Versão diferente: tira a anterior inteira. O MelonLoader recria o resto (Il2CppAssemblies, logs) ao abrir.
-                if (atual != null && atual != c.MelonVersao)
-                {
-                    log("  Removendo o MelonLoader " + atual + ".");
-                    RemoverMelonArquivos(jogo);
-                }
-                using (var z = ZipFile.OpenRead(tmp))
-                    foreach (var entrada in z.Entries)
-                    {
-                        if (!TentarAbsoluto(jogo, entrada.FullName, out var destino)) continue;
-                        if (entrada.FullName.EndsWith("/")) { Directory.CreateDirectory(destino); continue; }
-                        Directory.CreateDirectory(Path.GetDirectoryName(destino));
-                        entrada.ExtractToFile(destino, true);
-                    }
-                foreach (var d in new[] { "Mods", "Plugins", "UserData", "UserLibs" }) Directory.CreateDirectory(Path.Combine(jogo, d));
-                log("  MelonLoader " + c.MelonVersao + " instalado. Na primeira abertura do jogo ele leva alguns minutos preparando os arquivos.");
-            }
+            string tmp = DownloadMelon(c, log);
+            try { InstallMelonFile(c, tmp, jogo, log); }
             finally { ApagarSeExistir(tmp); }
+        }
+
+        public static string DownloadMelon(Catalogo c, Action<string> log)
+        {
+            log("Baixando MelonLoader " + c.MelonVersao + "...");
+            return Rede.Baixar(c.MelonUrl, c.MelonSha256);
+        }
+
+        public static void InstallMelonFile(Catalogo c, string tmp, string jogo, Action<string> log)
+        {
+            string atual = Jogo.VersaoMelon(jogo);
+            // Versão diferente: tira a anterior inteira. O MelonLoader recria o resto (Il2CppAssemblies, logs) ao abrir.
+            if (atual != null && atual != c.MelonVersao)
+            {
+                log("  Removendo o MelonLoader " + atual + ".");
+                RemoverMelonArquivos(jogo);
+            }
+            using (var z = ZipFile.OpenRead(tmp))
+                foreach (var entrada in z.Entries)
+                {
+                    if (!TentarAbsoluto(jogo, entrada.FullName, out var destino)) continue;
+                    if (entrada.FullName.EndsWith("/")) { Directory.CreateDirectory(destino); continue; }
+                    Directory.CreateDirectory(Path.GetDirectoryName(destino));
+                    entrada.ExtractToFile(destino, true);
+                }
+            foreach (var d in new[] { "Mods", "Plugins", "UserData", "UserLibs" }) Directory.CreateDirectory(Path.Combine(jogo, d));
+            log("  MelonLoader " + c.MelonVersao + " instalado. Na primeira abertura do jogo ele leva alguns minutos preparando os arquivos.");
+        }
+
+        const string RuntimeFolder = "MelonLoader/Dependencies/dotnet";
+
+        /// <summary>
+        /// Sem esta pasta e sem o .NET 6 no Windows, o MelonLoader roda o instalador da Microsoft na primeira abertura e,
+        /// se não resolver, baixa este mesmo pacote.
+        /// </summary>
+        public static bool HasRuntime(string jogo) => Directory.Exists(Absoluto(jogo, RuntimeFolder));
+
+        public static string DownloadRuntime(Catalogo c, Action<string> log)
+        {
+            log("Baixando o .NET que o MelonLoader usa...");
+            return Rede.Baixar(c.RuntimeUrl, c.RuntimeSha256);
+        }
+
+        public static void InstallRuntimeFile(string zip, string jogo, Action<string> log)
+        {
+            // Extrai ao lado e renomeia: o MelonLoader aceita a pasta só por ela existir, mesmo pela metade.
+            string target = Absoluto(jogo, RuntimeFolder), staging = target + "-novo";
+            if (Directory.Exists(staging)) Directory.Delete(staging, true);
+            using (var archive = ZipFile.OpenRead(zip))
+                foreach (var entry in archive.Entries)
+                {
+                    if (entry.FullName.EndsWith("/")) continue;
+                    if (!TentarAbsoluto(staging, entry.FullName, out var file)) throw new InvalidDataException("o zip do .NET tem um caminho inválido: " + entry.FullName);
+                    Directory.CreateDirectory(Path.GetDirectoryName(file));
+                    entry.ExtractToFile(file, true);
+                }
+            if (Directory.Exists(target)) Directory.Delete(target, true);
+            Directory.Move(Path.Combine(staging, "dotnet"), target);
+            Directory.Delete(staging, true);
+            log("  .NET do MelonLoader instalado.");
         }
 
         public static void RemoverMelon(string jogo, Action<string> log)
@@ -424,7 +523,7 @@ namespace PbsuLoader
             if (Directory.Exists(pasta)) Directory.Delete(pasta, true);
         }
 
-        static void ApagarSeExistir(string caminho)
+        internal static void ApagarSeExistir(string caminho)
         {
             if (File.Exists(caminho)) File.Delete(caminho);
         }

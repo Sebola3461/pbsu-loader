@@ -27,6 +27,8 @@ namespace PbsuLoader
         public string GameExecutable => _catalog?.Executavel;
         public event Action Changed;
         public event Action GameLaunched;
+        /// <summary>Uma versão nova do launcher já foi aberta: esta precisa sair.</summary>
+        public event Action LauncherReplaced;
 
         public SimpleModeController(ILauncherServices services, Action<Action> runInBackground = null)
         {
@@ -34,11 +36,13 @@ namespace PbsuLoader
             _runInBackground = runInBackground ?? (work => Task.Run(work));
         }
 
-        public void Start() => Run(SimpleStep.Checking, SimpleStep.ChooseFolder, () =>
+        /// <param name="playWhenReady">Abre o jogo assim que ele estiver em dia, ou como está se não der para atualizar.</param>
+        public void Start(bool playWhenReady = false) => Run(SimpleStep.Checking, SimpleStep.ChooseFolder, () =>
         {
             _catalog = _services.LoadCatalog();
+            if (_services.UpdateLauncher(_catalog)) { LauncherReplaced?.Invoke(); return; }
             string game = _services.FindGame(_catalog);
-            if (game != null) { ShowGame(game); return; }
+            if (game != null) { ShowGame(game, playWhenReady); return; }
             string suggested = _services.SuggestFolder(_catalog);
             if (_services.IsGameFolder(_catalog, suggested)) ShowGame(suggested);
             else ShowFolderChoice(suggested);
@@ -80,10 +84,65 @@ namespace PbsuLoader
             Run(SimpleStep.Preparing, SimpleStep.NeedsPreparation, () =>
             {
                 if (IsBlockedByRunningGame(folder)) return;
+                bool isFirstTime = State.Setup != null && !State.Setup.MelonInstalled;
                 var status = Prepare(folder);
-                if (_cancel.IsCancellationRequested) ShowSetup(status);
-                else Launch(folder, status);
+                Launch(folder, isFirstTime ? AddShortcut(folder, status) : status);
             });
+        }
+
+        /// <summary>Atualiza também os mods trocados à mão e os que o jogador tinha voltado de versão.</summary>
+        public void UpdateEverything() => ChangeMods(SimpleStep.Preparing, folder => Prepare(folder, includeHeld: true));
+
+        public void RollBack() => ChangeMods(SimpleStep.Preparing, _services.RollBack);
+
+        /// <summary>Os mods que o jogador pode ligar e desligar, ou null se a pasta não pôde ser lida.</summary>
+        public ModSelection SelectMods()
+        {
+            if (State.IsBusy || _catalog == null) return null;
+            try { return new ModSelection(_services.ListMods(_catalog, State.Folder)); }
+            catch (Exception e) when (e is UnauthorizedAccessException || e is IOException || e is FormatException)
+            {
+                _services.Log("Não consegui ler a pasta dos mods: " + e.Message);
+                Update(s => { s.ErrorKey = "error.unexpected"; s.ErrorDetail = e.Message; });
+                return null;
+            }
+        }
+
+        public void SaveMods(ModSelection selection)
+        {
+            if (selection.HasChanges) ChangeMods(SimpleStep.Checking, folder => _services.ApplyMods(folder, selection));
+        }
+
+        void ChangeMods(SimpleStep busyStep, Action<string> change)
+        {
+            string folder = State.Folder;
+            Run(busyStep, State.Step, () =>
+            {
+                if (IsBlockedByRunningGame(folder)) return;
+                change(folder);
+                ShowSetup(_services.CheckSetup(_catalog, folder, false));
+            });
+        }
+
+        public void CreateShortcut()
+        {
+            string folder = State.Folder;
+            Run(SimpleStep.Checking, State.Step, () => ShowSetup(AddShortcut(folder, State.Setup)));
+        }
+
+        SetupStatus AddShortcut(string folder, SetupStatus status)
+        {
+            try
+            {
+                _services.CreateShortcut(folder);
+                return _services.CheckSetup(_catalog, folder, false);
+            }
+            catch (Exception e)
+            {
+                _services.Log("Não consegui criar o atalho: " + e.Message);
+                Update(s => { s.ErrorKey = "error.shortcut"; s.ErrorDetail = e.Message; });
+                return status;
+            }
         }
 
         /// <summary>Abre o jogo como está, mesmo com atualização pendente.</summary>
@@ -99,7 +158,8 @@ namespace PbsuLoader
         /// </summary>
         public void Cancel()
         {
-            if (Update(s => s.Stopping = true, s => s.Step == SimpleStep.Installing || s.Step == SimpleStep.Preparing)) _cancel.Cancel();
+            Update(s => s.Stopping = true, s => s.Step == SimpleStep.Installing || s.Step == SimpleStep.Preparing);
+            if (State.IsBusy) _cancel.Cancel();
         }
 
         void UseGame(string folder) => Run(SimpleStep.Checking, State.Step, () => ShowGame(folder));
@@ -113,36 +173,61 @@ namespace PbsuLoader
                 _services.InstallGame(_catalog, folder, playerZip, ShowInstallProgress, _cancel.Token);
                 _stepAfterFailure = SimpleStep.NeedsPreparation;
                 Update(s => { s.Step = SimpleStep.Preparing; s.Done = s.Total = 0; });
-                ShowSetup(Prepare(folder));
+                ShowSetup(AddShortcut(folder, Prepare(folder)));
             });
         }
 
-        SetupStatus Prepare(string folder)
+        SetupStatus Prepare(string folder, bool includeHeld = false)
         {
-            var status = _services.CheckSetup(_catalog, folder);
-            _services.ApplySetup(_catalog, status, (done, total) => Update(s => { s.Done = done; s.Total = total; }));
-            return _services.CheckSetup(_catalog, folder);
+            Apply(_services.CheckSetup(_catalog, folder, includeHeld));
+            return _services.CheckSetup(_catalog, folder, false);
         }
+
+        void Apply(SetupStatus status)
+            => _services.ApplySetup(_catalog, status, (done, total) => Update(s => { s.Done = done; s.Total = total; }));
 
         bool IsBlockedByRunningGame(string folder)
         {
             if (!_services.IsGameRunning(_catalog, folder)) return false;
-            Update(s => { s.Step = SimpleStep.NeedsPreparation; s.ErrorKey = "error.game_running"; });
+            Update(s => { s.Step = _stepAfterFailure; s.ErrorKey = "error.game_running"; });
             return true;
         }
 
         void Launch(string folder, SetupStatus status)
         {
+            if (_cancel.IsCancellationRequested) { ShowSetup(status); return; }
             _services.Launch(_catalog, folder);
             Update(s => { s.Step = SimpleStep.Ready; s.Setup = status; });
             GameLaunched?.Invoke();
         }
 
-        void ShowGame(string folder)
+        void ShowGame(string folder, bool play = false)
         {
             _stepAfterFailure = SimpleStep.NeedsPreparation;
             Update(s => { s.Folder = folder; s.Setup = null; });
-            ShowSetup(_services.CheckSetup(_catalog, folder));
+            var status = _services.CheckSetup(_catalog, folder, false);
+            if (_services.IsGameRunning(_catalog, folder))
+            {
+                if (play) Update(s => s.ErrorKey = "error.game_running");
+                ShowSetup(status);
+                return;
+            }
+            if (status.CanUpdateByItself) status = UpdateByItself(folder, status);
+            if (play && status.IsPlayable) Launch(folder, status);
+            else ShowSetup(status);
+        }
+
+        // O jogo já abria antes: uma atualização que falha não pode tirar isso do jogador.
+        SetupStatus UpdateByItself(string folder, SetupStatus status)
+        {
+            Update(s => s.Step = SimpleStep.Preparing);
+            try { Apply(status); }
+            catch (Exception e)
+            {
+                _services.Log("Não consegui atualizar: " + e);
+                Update(s => { s.ErrorKey = "error.update_failed"; s.ErrorDetail = e.Message; });
+            }
+            return _services.CheckSetup(_catalog, folder, false);
         }
 
         void ShowSetup(SetupStatus status)
@@ -188,6 +273,7 @@ namespace PbsuLoader
             });
             _runInBackground(() =>
             {
+                _services.ForgetNetworkFailures();
                 try { work(); }
                 catch (OperationCanceledException) { ReturnAfterFailure(null, null); }
                 catch (Exception e)
@@ -201,14 +287,15 @@ namespace PbsuLoader
         void ReturnAfterFailure(string errorKey, string detail)
         {
             var space = _stepAfterFailure == SimpleStep.ChooseFolder && State.Folder != null ? _services.SpaceFor(_catalog, State.Folder) : null;
-            var setup = _stepAfterFailure == SimpleStep.NeedsPreparation ? RecheckAfterFailure() : State.Setup;
-            Update(s => { s.Step = _stepAfterFailure; s.Space = space; s.Setup = setup; s.ErrorKey = errorKey; s.ErrorDetail = detail; });
+            var setup = _stepAfterFailure == SimpleStep.ChooseFolder ? State.Setup : RecheckAfterFailure();
+            var step = _stepAfterFailure == SimpleStep.Ready && setup?.IsComplete != true ? SimpleStep.NeedsPreparation : _stepAfterFailure;
+            Update(s => { s.Step = step; s.Space = space; s.Setup = setup; s.ErrorKey = errorKey; s.ErrorDetail = detail; });
         }
 
         // Parte dos mods pode ter entrado antes da falha: a tela mostra o que ainda falta e se já dá para jogar.
         SetupStatus RecheckAfterFailure()
         {
-            try { return _services.CheckSetup(_catalog, State.Folder); }
+            try { return _services.CheckSetup(_catalog, State.Folder, false); }
             catch (Exception e)
             {
                 _services.Log("Não consegui conferir a pasta depois do erro: " + e.Message);

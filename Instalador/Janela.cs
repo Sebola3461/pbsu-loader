@@ -116,6 +116,8 @@ namespace PbsuLoader
         public event Action SimpleModeRequested;
         /// <summary>Pasta do jogo em uso, ou null.</summary>
         public string GameFolder => _jogo;
+        /// <summary>Nenhum trabalho em andamento: a janela pode ser trocada.</summary>
+        public bool IsIdle => !_ocupado;
 
         const string PlaceholderBusca = "Buscar mods...";
 
@@ -496,12 +498,7 @@ namespace PbsuLoader
                 Rede.EsquecerReleases();
                 if (_jogo == null) _jogo = Jogo.Procurar(_cat, _args);
                 Avaliar();
-                try
-                {
-                    var l = _cat.Instalador != null ? Rede.UltimoLancamento(_cat.Instalador, _aceitarPre) : null;
-                    var vl = Versoes.Ler(l?.Versao);
-                    _novoInstalador = vl != null && vl > Versoes.Ler(Programa.Versao) ? l : null;
-                }
+                try { _novoInstalador = AutoAtualizacao.FindNewer(_cat, _aceitarPre, Programa.Versao); }
                 catch { _novoInstalador = null; }
             });
         }
@@ -514,6 +511,7 @@ namespace PbsuLoader
             if (!Jogo.Valida(_jogo, _cat)) return;
             Config.Gravar("jogo", _jogo);
             _versaoJogo = Jogo.Versao(_jogo, _cat, out _);
+            if (!Jogo.Aberto(_cat, _jogo)) UpdateBackup.UndoInterrupted(_jogo, Log);
             _versaoMelon = Jogo.VersaoMelon(_jogo);
             _reg = Registro.Abrir(_jogo);
             _reg.AvisarIgnorados(Log);

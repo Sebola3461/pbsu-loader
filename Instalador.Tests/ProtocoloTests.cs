@@ -15,5 +15,14 @@ namespace PbsuLoader.Testes
         [InlineData(null, null)]
         public void IdDoArgumento_Parseia(string arg, string esperado)
             => Assert.Equal(esperado, Protocolo.IdDoArgumento(arg));
+
+        [Fact]
+        public void LinkComOpcoesJunto_FicaSoOLink()
+        {
+            Assert.Equal(new[] { "pbsloader://mod/x" }, Protocolo.OnlyLink(new[] { "pbsloader://mod/x", "--jogar", @"\\servidor\pasta" }));
+            Assert.Equal(new[] { "--atualizado", "PBSLOADER:x" }, Protocolo.OnlyLink(new[] { "--atualizado", "PBSLOADER:x", "--silencioso" }));
+            var shortcut = new[] { "--jogar", @"C:\Jogo" };
+            Assert.Same(shortcut, Protocolo.OnlyLink(shortcut));
+        }
     }
 }

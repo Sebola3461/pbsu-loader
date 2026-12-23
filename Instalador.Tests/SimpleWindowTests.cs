@@ -188,7 +188,7 @@ namespace PbsuLoader.Testes
         [Fact]
         public void ModPedidoPeloSite_EsperaOTrabalhoTerminar() => OnWindowThread(() =>
         {
-            using (var context = new LauncherContext(new[] { "C:\\nada", "pbsloader://mod/velho" }, false, Log))
+            using (var context = new LauncherContext(new[] { "C:\\nada", "pbsloader://mod/velho" }, false, Log, args => _services))
             {
                 Assert.IsType<Janela>(context.MainForm);
                 context.HandleMessage("");
@@ -228,9 +228,51 @@ namespace PbsuLoader.Testes
         }
 
         [Fact]
+        public void EscolherMods_SoGravaQuandoOJogadorSalva()
+        {
+            _services.InstalledGame = @"D:\Jogo";
+            _services.Mods.Add(new OptionalMod { Id = "a", Name = "A", Enabled = true });
+            WithWindow((window, controller) =>
+            {
+                window.EditMods = selection => { selection.Set("a", false); return false; };
+                window.Execute(SimpleAction.ChooseMods);
+                Assert.DoesNotContain("mods ", _services.Calls);
+                window.EditMods = selection => { selection.Set("a", false); return true; };
+                window.Execute(SimpleAction.ChooseMods);
+                Assert.Contains("mods ", _services.Calls);
+                foreach (var action in new[] { SimpleAction.RollBack, SimpleAction.CreateShortcut, SimpleAction.UpdateEverything }) window.Execute(action);
+                Assert.Contains(@"check D:\Jogo held", _services.Calls);
+            });
+        }
+
+        [Fact]
+        public void PedidoDeJogar_ValeSoNaPrimeiraJanela() => OnWindowThread(() =>
+        {
+            using (var context = new LauncherContext(new[] { GameShortcut.PlayArgument, _folder.Raiz }, true, Log, args => _services))
+            {
+                Assert.True(Assert.IsType<SimpleWindow>(context.MainForm).PlayWhenReady);
+                context.ShowAdvanced(null);
+                context.ShowSimple();
+                Assert.False(((SimpleWindow)context.MainForm).PlayWhenReady);
+
+                // Atalho clicado com o launcher já aberto: ocupado só vem à frente; livre, joga.
+                string message = LauncherContext.PlayMessage(new[] { GameShortcut.PlayArgument, _folder.Raiz });
+                var busy = context.MainForm;
+                context.HandleMessage(message);
+                Assert.Same(busy, context.MainForm);
+                context.ShowAdvanced(null);
+                Assert.True(((Janela)context.MainForm).IsIdle);
+                context.HandleMessage(message);
+                Assert.True(Assert.IsType<SimpleWindow>(context.MainForm).PlayWhenReady);
+                Assert.Null(LauncherContext.PlayMessage(new[] { _folder.Raiz }));
+                context.MainForm.Close();
+            }
+        });
+
+        [Fact]
         public void Contexto_TrocaDeJanelaSemEncerrar() => OnWindowThread(() =>
         {
-            using (var context = new LauncherContext(new string[0], false, Log))
+            using (var context = new LauncherContext(new string[0], false, Log, args => _services))
             {
                 bool ended = false;
                 context.ThreadExit += (s, e) => ended = true;

@@ -21,6 +21,8 @@ namespace PbsuLoader.Testes
         public static SetupStatus MissingMelon() => new SetupStatus { GameVersion = "307", NeedsMelon = true, FirstLaunchPending = true };
 
         public void Log(string line) => LogLines.Add(line);
+        public int NetworkRetries;
+        public void ForgetNetworkFailures() => NetworkRetries++;
         public Catalogo LoadCatalog() => OnLoadCatalog();
         public string FindGame(Catalogo catalog) => InstalledGame;
         public bool IsGameFolder(Catalogo catalog, string folder) => GameFolders.Contains(folder);
@@ -34,9 +36,26 @@ namespace PbsuLoader.Testes
             OnInstall(onProgress, cancel);
         }
 
-        public SetupStatus CheckSetup(Catalogo catalog, string folder)
+        public bool LauncherWasUpdated;
+        public List<OptionalMod> Mods = new List<OptionalMod>();
+        public Action<string> OnChange = call => { };
+
+        void Record(string call) { Calls.Add(call); OnChange(call); }
+
+        public bool UpdateLauncher(Catalogo catalog) => LauncherWasUpdated;
+        public void RollBack(string folder) => Record("rollback " + folder);
+        public void CreateShortcut(string folder) => Record("shortcut " + folder);
+        public void ApplyMods(string folder, ModSelection selection) => Record("mods " + string.Join(",", selection.EnabledIds));
+
+        public IReadOnlyList<OptionalMod> ListMods(Catalogo catalog, string folder)
         {
-            Calls.Add("check " + folder);
+            OnChange("list");
+            return Mods;
+        }
+
+        public SetupStatus CheckSetup(Catalogo catalog, string folder, bool includeHeld)
+        {
+            Calls.Add("check " + folder + (includeHeld ? " held" : ""));
             return Statuses.Count > 0 ? Statuses.Dequeue() : Complete();
         }
 

@@ -149,13 +149,12 @@ namespace PbsuLoader.Testes
         }
 
         [Fact]
-        public void Atualizacao_AvisaDoArquivoTrocadoEDeixaJogarSemAtualizar()
+        public void AtualizacaoQueFalhou_DeixaJogarSemAtualizar()
         {
-            var setup = new SetupStatus { MelonInstalled = true, ReplacesFilesChangedByHand = true, Pending = new[] { Mod("Utils", Situacao.Diferente) } };
+            var setup = new SetupStatus { MelonInstalled = true, Pending = new[] { Mod("Utils", Situacao.Diferente) } };
             var screen = Show(new SimpleModeState { Step = SimpleStep.NeedsPreparation, Setup = setup });
             Assert.Equal("Atualizar e jogar", screen.Primary.Text);
-            Assert.Contains(@"UserData\pbsu-loader\substituidos", screen.Message);
-            Assert.Equal(new[] { SimpleAction.Play, SimpleAction.LocateGame }, screen.Links.Select(l => l.Action));
+            Assert.Equal(new[] { SimpleAction.Play, SimpleAction.ChooseMods, SimpleAction.LocateGame }, screen.Links.Select(l => l.Action));
             Assert.StartsWith("Esta versão do jogo", screen.FolderNote);
         }
 
@@ -176,6 +175,23 @@ namespace PbsuLoader.Testes
             var screen = Show(new SimpleModeState { Step = SimpleStep.Ready, Setup = setup });
             Assert.Contains("primeira vez", screen.Message);
             Assert.Equal(SimpleAction.Play, screen.Primary.Action);
+        }
+
+        [Fact]
+        public void Pronto_OfereceSoOQueFazSentido()
+        {
+            var setup = FakeLauncherServices.Complete();
+            var screen = Show(new SimpleModeState { Step = SimpleStep.Ready, Setup = setup });
+            Assert.Equal(new[] { SimpleAction.ChooseMods, SimpleAction.CreateShortcut, SimpleAction.LocateGame }, screen.Links.Select(l => l.Action));
+            Assert.DoesNotContain("atalho", screen.Message);
+
+            setup.HasShortcut = setup.CanRollBack = setup.HoldsMelon = true;
+            setup.Held = new[] { Mod("Utils", Situacao.Diferente) };
+            screen = Show(new SimpleModeState { Step = SimpleStep.Ready, Setup = setup });
+            Assert.Equal(new[] { SimpleAction.ChooseMods, SimpleAction.UpdateEverything, SimpleAction.RollBack, SimpleAction.LocateGame }, screen.Links.Select(l => l.Action));
+            Assert.Contains("MelonLoader, Utils", screen.Message);
+            Assert.Contains(@"UserData\pbsu-loader\substituidos", screen.Message);
+            Assert.Contains("atalho", screen.Message);
         }
 
         [Fact]

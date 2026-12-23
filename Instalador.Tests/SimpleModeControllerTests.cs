@@ -70,7 +70,7 @@ namespace PbsuLoader.Testes
             };
             controller.Install();
 
-            Assert.Equal(new[] { "install " + Suggested, "check " + Suggested, "apply", "check " + Suggested }, _services.Calls);
+            Assert.Equal(new[] { "install " + Suggested, "check " + Suggested, "apply", "check " + Suggested, "shortcut " + Suggested, "check " + Suggested }, _services.Calls);
             Assert.True(controller.State.Setup.IsComplete);
             Assert.Equal(SimpleStep.Ready, controller.State.Step);
             Assert.Equal(new[] { SimpleStep.Installing, SimpleStep.Preparing, SimpleStep.Ready }, _history.Select(s => s.Step).Distinct());
@@ -191,6 +191,172 @@ namespace PbsuLoader.Testes
                 await cancelling;
                 Assert.Equal(SimpleStep.ChooseFolder, controller.State.Step);
             }
+        }
+
+        static SetupStatus Outdated() => new SetupStatus
+        {
+            MelonInstalled = true, HasLoader = true, Pending = new[] { new EstadoMod { Mod = new ModDoCatalogo { Nome = "Utils" }, Situacao = Situacao.Atualizacao, ArquivoNoJogo = true } },
+        };
+
+        SimpleModeController Opened(bool play, params SetupStatus[] statuses)
+        {
+            _services.InstalledGame = Game;
+            foreach (var status in statuses) _services.Statuses.Enqueue(status);
+            var controller = Controller();
+            controller.Start(play);
+            return controller;
+        }
+
+        [Fact]
+        public void VersaoNova_EntraSozinhaAoAbrirOLauncher()
+        {
+            var controller = Opened(false, Outdated());
+            Assert.Equal(new[] { "check " + Game, "apply", "check " + Game }, _services.Calls);
+            Assert.Equal(SimpleStep.Ready, controller.State.Step);
+            Assert.Equal(0, _launched);
+        }
+
+        [Fact]
+        public void PeloAtalho_AtualizaEAbre()
+        {
+            Opened(true, Outdated());
+            Assert.Equal(new[] { "check " + Game, "apply", "check " + Game, "launch " + Game }, _services.Calls);
+            Assert.Equal(1, _launched);
+        }
+
+        [Theory]
+        [InlineData(true, 1)]
+        [InlineData(false, 0)]
+        public void AtualizacaoQueFalha_NaoImpedeDeJogar(bool play, int launched)
+        {
+            _services.OnApply = () => throw new WebException("sem rede");
+            var controller = Opened(play, Outdated(), Outdated());
+            Assert.Equal(launched, _launched);
+            Assert.Equal("error.update_failed", controller.State.ErrorKey);
+            if (!play) Assert.Equal(SimpleStep.NeedsPreparation, controller.State.Step);
+        }
+
+        [Fact]
+        public void PeloAtalho_ModSemArquivoQueNaoBaixa_NaoAbreQuebrado()
+        {
+            _services.OnApply = () => throw new WebException("sem rede");
+            var damaged = Outdated();
+            damaged.IsDamaged = true;
+            var controller = Opened(true, damaged, damaged);
+            Assert.Contains("apply", _services.Calls);
+            Assert.Equal(0, _launched);
+            Assert.Equal(SimpleStep.NeedsPreparation, controller.State.Step);
+        }
+
+        [Fact]
+        public void JogoComMelonMasSemOsMods_EsperaOJogadorAceitar()
+        {
+            var foreign = Outdated();
+            foreign.HasLoader = false;
+            Assert.Equal(SimpleStep.NeedsPreparation, Opened(false, foreign).State.Step);
+            Assert.DoesNotContain("apply", _services.Calls);
+        }
+
+        [Fact]
+        public void ComandoQueFalhaNoMeio_ConfereAPastaDeNovo()
+        {
+            var controller = Opened(false);
+            _services.OnApply = () => throw new IOException("em uso");
+            _services.Statuses.Enqueue(Outdated());
+            _services.Statuses.Enqueue(Outdated());
+            int retries = _services.NetworkRetries;
+            controller.UpdateEverything();
+            Assert.Equal(SimpleStep.NeedsPreparation, controller.State.Step);
+            Assert.Equal("error.unexpected", controller.State.ErrorKey);
+            Assert.Equal(retries + 1, _services.NetworkRetries);
+        }
+
+        [Fact]
+        public void PeloAtalho_SemOsMods_MostraATelaEmVezDeAbrir()
+        {
+            Assert.Equal(SimpleStep.NeedsPreparation, Opened(true, FakeLauncherServices.MissingMelon()).State.Step);
+            Assert.Equal(0, _launched);
+        }
+
+        [Fact]
+        public void PeloAtalho_JogoJaAberto_SoAvisa()
+        {
+            _services.GameRunning = true;
+            var controller = Opened(true, Outdated());
+            Assert.Equal("error.game_running", controller.State.ErrorKey);
+            Assert.Equal(new[] { "check " + Game }, _services.Calls);
+        }
+
+        [Fact]
+        public void PeloAtalho_FecharNoMeio_NaoAbreOJogo()
+        {
+            var controller = Controller();
+            _services.InstalledGame = Game;
+            _services.Statuses.Enqueue(Outdated());
+            _services.OnApply = controller.Cancel;
+            controller.Start(true);
+            Assert.Equal(0, _launched);
+            Assert.False(controller.State.IsBusy);
+        }
+
+        [Fact]
+        public void LauncherAtualizado_SaiSemMexerNoJogo()
+        {
+            _services.LauncherWasUpdated = true;
+            _services.InstalledGame = Game;
+            var controller = Controller();
+            int replaced = 0;
+            controller.LauncherReplaced += () => replaced++;
+            controller.Start(true);
+            Assert.Equal(1, replaced);
+            Assert.Empty(_services.Calls);
+        }
+
+        [Fact]
+        public void PrepararPelaPrimeiraVez_CriaOAtalho_SeFalharAbreAssimMesmo()
+        {
+            var controller = Opened(false, FakeLauncherServices.MissingMelon());
+            _services.OnChange = call => throw new IOException("sem permissão");
+            controller.PrepareAndPlay();
+            Assert.Contains("shortcut " + Game, _services.Calls);
+            Assert.Equal(1, _launched);
+        }
+
+        [Fact]
+        public void ComandosDaTelaPronta_ChegamAosServicosEVoltamParaEla()
+        {
+            _services.Mods.Add(new OptionalMod { Id = "a", Name = "A", Enabled = true });
+            var controller = Opened(false);
+            _services.Calls.Clear();
+            var selection = controller.SelectMods();
+            controller.SaveMods(selection);
+            Assert.Empty(_services.Calls);
+            selection.Set("a", false);
+            controller.SaveMods(selection);
+            controller.RollBack();
+            controller.CreateShortcut();
+            controller.UpdateEverything();
+            string check = "check " + Game;
+            Assert.Equal(new[] { "mods ", check, "rollback " + Game, check, "shortcut " + Game, check, check + " held", "apply", check, check }, _services.Calls);
+            Assert.Equal(SimpleStep.Ready, controller.State.Step);
+            Assert.Null(controller.State.ErrorKey);
+        }
+
+        [Fact]
+        public void TelaPronta_ErroOuJogoAberto_ContinuaPronta()
+        {
+            var controller = Opened(false);
+            _services.OnChange = call => throw new IOException("arquivo em uso");
+            Assert.Null(controller.SelectMods());
+            Assert.Equal("arquivo em uso", controller.State.ErrorDetail);
+            controller.RollBack();
+            Assert.Equal("error.unexpected", controller.State.ErrorKey);
+            controller.CreateShortcut();
+            Assert.Equal("error.shortcut", controller.State.ErrorKey);
+            _services.GameRunning = true;
+            controller.RollBack();
+            Assert.Equal("error.game_running", controller.State.ErrorKey);
+            Assert.Equal(SimpleStep.Ready, controller.State.Step);
         }
 
         [Fact]

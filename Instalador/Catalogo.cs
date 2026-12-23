@@ -78,6 +78,8 @@ namespace PbsuLoader
 
         public Origem Instalador;
         public string MelonVersao, MelonUrl, MelonSha256;
+        /// <summary>O .NET que o MelonLoader usa, num zip com a pasta "dotnet"; null se o catálogo não o tiver.</summary>
+        public string RuntimeUrl, RuntimeSha256;
         public string Executavel = "Proton Bus Simulator.exe";
         /// <summary>Zip oficial do jogo para a instalação automática, ou null se o catálogo não o tiver.</summary>
         public GamePackage Package;
@@ -143,7 +145,10 @@ namespace PbsuLoader
             return string.IsNullOrEmpty(value) ? fallback : value;
         }
 
-        const string EmbeddedSource = "cópia embutida";
+        internal const string EmbeddedSource = "cópia embutida";
+
+        /// <summary>Veio de dentro do .exe, por falta de rede: pode ser mais antigo que o que já está instalado.</summary>
+        public bool IsEmbedded => Fonte == EmbeddedSource;
 
         static bool IsUrl(string source) => source.StartsWith("http", StringComparison.OrdinalIgnoreCase);
 
@@ -207,6 +212,8 @@ namespace PbsuLoader
             c.MelonUrl = Json.Texto(ml, "url");
             c.MelonSha256 = Json.Texto(ml, "sha256");
 
+            c.ReadRuntime(Json.Obj(ml, "dotnet"));
+
             var jogo = Json.Obj(raiz, "jogo");
             c.Executavel = Json.Texto(jogo, "executavel", c.Executavel);
             c.Package = GamePackage.From(Json.Obj(jogo, "pacote"));
@@ -229,6 +236,14 @@ namespace PbsuLoader
                 });
             }
             return c;
+        }
+
+        void ReadRuntime(object runtime)
+        {
+            string url = Json.Texto(runtime, "url", ""), sha = Json.Texto(runtime, "sha256", "");
+            if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || sha.Length != 64 || !sha.All(Uri.IsHexDigit)) return;
+            RuntimeUrl = url;
+            RuntimeSha256 = sha;
         }
 
         static ModDoCatalogo ReadMod(object m)

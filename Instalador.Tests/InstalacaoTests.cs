@@ -35,6 +35,13 @@ namespace PbsuLoader.Testes
             File.WriteAllText(arq, json, new UTF8Encoding(false));
         }
 
+        public string Temporary(string content)
+        {
+            var file = Path.Combine(Raiz, Guid.NewGuid().ToString("N") + ".tmp");
+            File.WriteAllText(file, content);
+            return file;
+        }
+
         public string Zip(params string[] entradas)
         {
             var arq = Path.Combine(Raiz, Guid.NewGuid().ToString("N") + ".zip");

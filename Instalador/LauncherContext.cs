@@ -11,12 +11,14 @@ namespace PbsuLoader
 
         string[] _args;
         readonly LauncherLog _log;
+        readonly Func<string[], ILauncherServices> _createServices;
         string _modFromSite;
 
-        public LauncherContext(string[] args) : this(args, Local.Ativo, LauncherLog.Default()) { }
+        public LauncherContext(string[] args) : this(args, Local.Ativo, LauncherLog.Default(), null) { }
 
-        internal LauncherContext(string[] args, bool developerMode, LauncherLog log)
+        internal LauncherContext(string[] args, bool developerMode, LauncherLog log, Func<string[], ILauncherServices> createServices)
         {
+            _createServices = createServices ?? (current => new LauncherServices(current, log));
             _args = args;
             _log = log;
             if (StartsInAdvancedMode(args, developerMode)) ShowAdvanced(null);
@@ -25,12 +27,30 @@ namespace PbsuLoader
 
         /// <summary>Quem veio do site por um mod, usa builds locais ou pediu pela linha de comando já abre na lista de mods.</summary>
         internal static bool StartsInAdvancedMode(string[] args, bool developerMode)
-            => developerMode || args.Contains(AdvancedArgument) || args.Any(a => a.StartsWith("--captura=") || Protocolo.IdDoArgumento(a) != null);
+            => !args.Contains(GameShortcut.PlayArgument) && (developerMode || args.Contains(AdvancedArgument) || args.Any(a => a.StartsWith("--captura=") || Protocolo.IdDoArgumento(a) != null));
 
-        internal void ShowSimple()
+        /// <summary>O pedido do atalho para um launcher que já está aberto, ou null se estes argumentos não pedem para jogar.</summary>
+        internal static string PlayMessage(string[] args)
+            => args.Contains(GameShortcut.PlayArgument) ? GameShortcut.PlayArgument + " " + args.FirstOrDefault(a => !a.StartsWith("--")) : null;
+
+        void PlayFromShortcut(string folder)
+        {
+            bool isIdle = MainForm is SimpleWindow simple ? simple.IsIdle : ((Janela)MainForm).IsIdle;
+            if (isIdle) ShowSimple(new[] { GameShortcut.PlayArgument, folder }.Where(a => a.Length > 0).ToArray());
+        }
+
+        internal void ShowSimple() => ShowSimple(null);
+
+        void ShowSimple(string[] args)
         {
             KeepGameFolder((MainForm as Janela)?.GameFolder);
-            var window = new SimpleWindow(new SimpleModeController(new LauncherServices(_args, _log)), _log);
+            if (args != null) _args = args;
+            var window = new SimpleWindow(new SimpleModeController(_createServices(_args)), _log)
+            {
+                PlayWhenReady = _args.Contains(GameShortcut.PlayArgument),
+            };
+            // O pedido de abrir o jogo vale uma vez: quem volta do modo avançado não quer que ele abra sozinho.
+            _args = _args.Where(a => a != GameShortcut.PlayArgument).ToArray();
             window.AdvancedModeRequested += () => ShowAdvanced(null);
             window.BecameIdle += () => { if (_modFromSite != null) ShowAdvanced(_modFromSite); };
             SwitchTo(window);
@@ -72,6 +92,14 @@ namespace PbsuLoader
 
         internal void HandleMessage(string message)
         {
+            string text = message ?? "";
+            if (text.StartsWith(GameShortcut.PlayArgument, StringComparison.Ordinal))
+            {
+                MainForm.WindowState = FormWindowState.Normal;
+                MainForm.Activate();
+                PlayFromShortcut(text.Substring(GameShortcut.PlayArgument.Length).Trim());
+                return;
+            }
             if (MainForm is Janela advanced) { advanced.ReceberDoSite(message); return; }
             string id = (message ?? "").Trim();
             MainForm.WindowState = FormWindowState.Normal;

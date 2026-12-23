@@ -456,7 +456,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             catch
             {
             }
-            string raw = $"v2|{vehicle.VehicleId.ToLowerInvariant()}|{vehicle.Skin.ToLowerInvariant()}|{len}|{ticks}";
+            // O prefixo muda quando a captura passa a incluir outras peças: o pacote antigo em disco deixa de valer.
+            string raw = $"v3|{vehicle.VehicleId.ToLowerInvariant()}|{vehicle.Skin.ToLowerInvariant()}|{len}|{ticks}";
             string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).Substring(0, 16).ToLowerInvariant();
             return Path.Combine(_cacheDir, $"local_{hash}.ref");
         }

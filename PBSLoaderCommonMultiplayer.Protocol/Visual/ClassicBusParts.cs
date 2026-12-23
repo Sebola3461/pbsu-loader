@@ -392,5 +392,13 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Visual
             }
             return DisplaySlot.None;
         }
+
+        /// <summary>
+        /// Se o jogo desliga o renderer desta peça junto com o ônibus (<c>TrocaItinerario.LigaDesligaLetreiros</c>): LED,
+        /// capelinha digital e rolantes. Lonas e placas ficam sempre desenhadas.
+        /// </summary>
+        public static bool IsDisplaySwitchedWithBus(string? partName) =>
+            DisplayOf(partName) is DisplaySlot.FrontDigital or DisplaySlot.BackDigital
+                or DisplaySlot.Scroll1 or DisplaySlot.Scroll2 or DisplaySlot.Scroll3;
     }
 }

@@ -17,6 +17,9 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Visual
         const byte FormatVersion = 1;
         public const long MaxBlobBytes = 48L << 20;
         public const long MaxUnpackedBytes = 128L << 20;
+        const int FastQuality = 5;
+        const int SmallestQuality = 11;
+        const int BrotliWindow = 22;
 
         /// <summary>Empacota a pasta exportada em um bloco Brotli e devolve os bytes + SHA-256 em hex minúsculo.</summary>
         public static (byte[] Blob, byte[] Sha256, string Sha256Hex) PackFolder(string folder, long maxUnpackedBytes = MaxUnpackedBytes)
@@ -66,17 +69,26 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Visual
                 }
             }
 
-            using var compressed = new MemoryStream();
-            using (var brotli = new BrotliStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
-            {
-                raw.Position = 0;
-                raw.CopyTo(brotli);
-            }
-            byte[] blob = compressed.ToArray();
-            if (blob.LongLength == 0 || blob.LongLength > MaxBlobBytes)
-                throw new ContentRejectedException($"p2p visual blob too large ({blob.LongLength} bytes)");
+            byte[] blob = Compress(raw.GetBuffer().AsSpan(0, (int)raw.Length), MaxBlobBytes);
             byte[] sha = SHA256.HashData(blob);
             return (blob, sha, Convert.ToHexString(sha).ToLowerInvariant());
+        }
+
+        /// <summary>
+        /// Comprime com Brotli. O nível máximo leva minutos num ônibus de 50 MB para sair uns 15% menor, e até lá os outros só
+        /// veem o holograma; ele fica para o pacote que não couber em <paramref name="maxBytes"/> no nível rápido.
+        /// </summary>
+        public static byte[] Compress(ReadOnlySpan<byte> raw, long maxBytes)
+        {
+            var buffer = new byte[BrotliEncoder.GetMaxCompressedLength(raw.Length)];
+            int written = 0;
+            foreach (int quality in new[] { FastQuality, SmallestQuality })
+            {
+                if (!BrotliEncoder.TryCompress(raw, buffer, out written, quality, BrotliWindow))
+                    throw new InvalidOperationException("brotli could not compress the p2p visual");
+                if (written <= maxBytes) return buffer.AsSpan(0, written).ToArray();
+            }
+            throw new ContentRejectedException($"p2p visual blob too large ({written} bytes)");
         }
 
         /// <summary>Descomprime e valida um bloco visual P2P diretamente em memória, pronto para montar no Unity.</summary>
@@ -147,7 +159,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Visual
                 }
                 return dst.ToArray();
             }
-            catch (InvalidDataException)
+            catch (Exception e) when (e is InvalidDataException or InvalidOperationException)
             {
                 throw new ContentRejectedException("corrupt brotli stream in p2p visual");
             }

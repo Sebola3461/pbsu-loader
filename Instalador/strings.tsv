@@ -1,0 +1,86 @@
+key	pt	en_author	en	es
+checking.title	Verificando...		Checking...	Verificando...
+checking.message	Procurando o jogo e as atualizações.		Looking for the game and for updates.	Buscando el juego y las actualizaciones.
+choose.title	Instalar o PBSLoader		Install PBSLoader	Instalar PBSLoader
+choose.message	O PBSLoader é um projeto de fãs, sem ligação com a MEP. O launcher baixa uma cópia do Proton Bus Simulator e instala os mods nela. Você só escolhe a pasta.		PBSLoader is a fan project, not affiliated with MEP. The launcher downloads a copy of Proton Bus Simulator and installs the mods in it. You only pick the folder.	PBSLoader es un proyecto de fans, sin relación con MEP. El launcher descarga una copia de Proton Bus Simulator e instala los mods en ella. Tú solo eliges la carpeta.
+choose.resume_message	O download parou em {0} de {1}. Ele continua de onde parou.		The download stopped at {0} of {1}. It will pick up where it left off.	La descarga se detuvo en {0} de {1}. Continúa desde donde quedó.
+choose.no_package	O download do jogo não está disponível agora. Se você já tem o jogo, aponte a pasta dele.		The game download is not available right now. If you already have the game, point to its folder.	La descarga del juego no está disponible ahora. Si ya tienes el juego, indica su carpeta.
+choose.space	Precisa de {0} livres. Este disco tem {1}.		Needs {0} free. This drive has {1}.	Necesita {0} libres. Este disco tiene {1}.
+choose.space_short	Falta espaço: precisa de {0} livres e este disco tem {1}. Escolha outro disco.		Not enough space: it needs {0} free and this drive has {1}. Pick another drive.	Falta espacio: necesita {0} libres y este disco tiene {1}. Elige otro disco.
+choose.space_unknown	Precisa de {0} livres.		Needs {0} free.	Necesita {0} libres.
+folder.change	Mudar pasta...		Change folder...	Cambiar carpeta...
+folder.pick_install	Onde instalar o PBSLoader e o jogo?		Where should PBSLoader and the game be installed?	¿Dónde instalar PBSLoader y el juego?
+folder.pick_game	Onde está o jogo?		Where is the game?	¿Dónde está el juego?
+folder.pick_zip	Escolha o zip do jogo		Choose the game zip	Elige el zip del juego
+action.install	Instalar		Install	Instalar
+action.resume	Continuar instalação		Resume install	Continuar instalación
+action.retry	Tentar de novo		Try again	Intentar de nuevo
+action.pause	Pausar		Pause	Pausar
+action.cancel	Cancelar		Cancel	Cancelar
+action.prepare	Preparar e jogar		Set up and play	Preparar y jugar
+action.update	Atualizar e jogar		Update and play	Actualizar y jugar
+action.play	Jogar		Play	Jugar
+link.have_game	Já tenho o jogo instalado		I already have the game installed	Ya tengo el juego instalado
+link.have_zip	Já baixei o zip do jogo		I already downloaded the game zip	Ya descargué el zip del juego
+link.play_without_update	Jogar sem atualizar		Play without updating	Jugar sin actualizar
+link.other_folder	Usar outra pasta do jogo		Use another game folder	Usar otra carpeta del juego
+link.log	Abrir registro		Open log	Abrir registro
+link.advanced	Modo avançado		Advanced mode	Modo avanzado
+install.downloading	Baixando o jogo		Downloading the game	Descargando el juego
+install.verifying	Conferindo o download		Checking the download	Comprobando la descarga
+install.extracting	Instalando o jogo		Installing the game	Instalando el juego
+install.stopping	Parando...		Stopping...	Deteniendo...
+install.download_hint	Pode usar o computador normalmente. Se fechar o launcher, o download continua daqui na próxima vez.		You can keep using your computer. If you close the launcher, the download continues from here next time.	Puedes usar el computador normalmente. Si cierras el launcher, la descarga continúa desde aquí la próxima vez.
+install.files_hint	Falta pouco. Isto pode levar alguns minutos em discos mais lentos.		Almost there. This can take a few minutes on slower drives.	Falta poco. Puede tardar unos minutos en discos más lentos.
+progress.size	{0} de {1}		{0} of {1}	{0} de {1}
+progress.speed	{0}/s		{0}/s	{0}/s
+progress.minutes	faltam uns {0} min		about {0} min left	faltan unos {0} min
+progress.hours	faltam umas {0} h {1} min		about {0} h {1} min left	faltan unas {0} h {1} min
+progress.under_a_minute	falta menos de 1 min		less than 1 min left	falta menos de 1 min
+progress.steps	{0} de {1} itens		{0} of {1} items	{0} de {1} elementos
+preparing.title	Preparando os mods		Setting up the mods	Preparando los mods
+preparing.message	Instalando o que o jogo precisa para abrir com o PBSLoader.		Installing what the game needs to run with PBSLoader.	Instalando lo que el juego necesita para abrir con PBSLoader.
+prepare.title	Falta pouco para jogar		Almost ready to play	Falta poco para jugar
+prepare.update_title	Tem atualização		Update available	Hay una actualización
+prepare.message	O launcher vai instalar: {0}.		The launcher will install: {0}.	El launcher va a instalar: {0}.
+prepare.message_unknown	O launcher vai conferir e instalar o que falta.		The launcher will check and install what is missing.	El launcher va a comprobar e instalar lo que falta.
+prepare.unavailable	Não consegui obter agora: {0}. Confira a internet.		Could not get these right now: {0}. Check your internet connection.	No pude obtener ahora: {0}. Revisa la conexión a internet.
+ready.title	Tudo pronto		All set	Todo listo
+ready.message	O jogo e os mods do PBSLoader estão em dia.		The game and the PBSLoader mods are up to date.	El juego y los mods de PBSLoader están al día.
+ready.first_launch	Na primeira vez, o jogo leva alguns minutos para abrir.		The first launch takes a few minutes.	La primera vez, el juego tarda unos minutos en abrir.
+game.unknown_version	Esta versão do jogo não é a que os mods conhecem. Alguns podem não funcionar.		The mods do not know this version of the game. Some may not work.	Los mods no conocen esta versión del juego. Algunos pueden no funcionar.
+error.install.InvalidFolder	Não dá para instalar nesta pasta. Escolha uma pasta deste computador, com um caminho mais curto.		The game can't be installed in this folder. Pick a folder on this computer with a shorter path.	No se puede instalar en esta carpeta. Elige una carpeta de este computador con una ruta más corta.
+error.install.FolderNotEmpty	Esta pasta já tem arquivos. Escolha uma pasta vazia.		This folder already has files in it. Pick an empty folder.	Esta carpeta ya tiene archivos. Elige una carpeta vacía.
+error.install.NoWritePermission	O Windows não deixa gravar nesta pasta. Escolha outra, fora de Arquivos de Programas.		Windows won't allow writing to this folder. Pick another one, outside Program Files.	Windows no permite escribir en esta carpeta. Elige otra, fuera de Archivos de programa.
+error.install.NotEnoughSpace	Falta espaço no disco. Libere espaço ou escolha outro disco; o que já baixou fica guardado.		The drive is out of space. Free some up or pick another drive; what was downloaded is kept.	Falta espacio en el disco. Libera espacio o elige otro disco; lo descargado se conserva.
+error.install.UnsupportedDisk	Este disco não aceita arquivos maiores que 4 GB (FAT32). Escolha outro disco.		This drive can't store files larger than 4 GB (FAT32). Pick another drive.	Este disco no acepta archivos de más de 4 GB (FAT32). Elige otro disco.
+error.install.FileUnavailable	Outro programa, talvez o antivírus, está usando um arquivo da instalação. Tente de novo em instantes.		Another program, maybe your antivirus, is using one of the files. Try again in a moment.	Otro programa, quizá el antivirus, está usando un archivo de la instalación. Intenta de nuevo en un momento.
+error.install.AlreadyRunning	Já existe uma instalação em andamento nesta pasta.		An install is already running in this folder.	Ya hay una instalación en curso en esta carpeta.
+error.install.SourceBlocked	O Google Drive bloqueou o download por excesso de acessos. O que já baixou fica guardado: tente mais tarde ou use um zip do jogo que você já tenha.		Google Drive blocked the download because of too many requests. What was downloaded is kept: try again later, or use a game zip you already have.	Google Drive bloqueó la descarga por exceso de accesos. Lo descargado se conserva: intenta más tarde o usa un zip del juego que ya tengas.
+error.install.SourceChanged	O arquivo no servidor não é o que o launcher espera. Avise no grupo de suporte.		The file on the server is not the one the launcher expects. Please report it in the support group.	El archivo del servidor no es el que el launcher espera. Avisa en el grupo de soporte.
+error.install.NetworkFailure	A internet caiu várias vezes. O que já baixou fica guardado: tente de novo quando ela voltar.		The connection dropped several times. What was downloaded is kept: try again when it is back.	La conexión se cayó varias veces. Lo descargado se conserva: intenta de nuevo cuando vuelva.
+error.install.CorruptPackage	Este zip não é o da versão do jogo que o PBSLoader usa, ou veio com defeito.		This zip is not the game version PBSLoader uses, or it is damaged.	Este zip no es el de la versión del juego que usa PBSLoader, o está dañado.
+error.not_game_folder	O jogo não está completo nessa pasta. Aponte o Proton Bus Simulator.exe da pasta do jogo.		The game in that folder is not complete. Point to Proton Bus Simulator.exe in the game folder.	El juego no está completo en esa carpeta. Indica el Proton Bus Simulator.exe de la carpeta del juego.
+error.game_running	O jogo está aberto. Feche o jogo e tente de novo.		The game is running. Close it and try again.	El juego está abierto. Ciérralo e intenta de nuevo.
+error.mods_unavailable	Não consegui baixar todos os mods obrigatórios. Confira a internet e tente de novo.		Could not download every required mod. Check your internet connection and try again.	No pude descargar todos los mods obligatorios. Revisa la conexión a internet e intenta de nuevo.
+error.no_permission	O Windows não deixou gravar nesta pasta. Se o jogo está em Arquivos de Programas, abra o launcher como administrador.		Windows did not allow writing to this folder. If the game is in Program Files, run the launcher as administrator.	Windows no permitió escribir en esta carpeta. Si el juego está en Archivos de programa, abre el launcher como administrador.
+error.network	Não consegui baixar da internet. Confira a conexão e tente de novo.		Could not download from the internet. Check your connection and try again.	No pude descargar de internet. Revisa la conexión e intenta de nuevo.
+error.unexpected	Algo deu errado: {0}		Something went wrong: {0}	Algo salió mal: {0}
+kicker.install	Instalação		Install	Instalación
+kicker.launcher	Launcher		Launcher	Launcher
+preparing.closing	O launcher fecha assim que terminar este passo. O jogo não será aberto.		The launcher will close when this step is done. The game will not start.	El launcher se cierra al terminar este paso. El juego no se abrirá.
+link.choose_mods	Escolher mods		Choose mods	Elegir mods
+link.update_everything	Atualizar tudo		Update everything	Actualizar todo
+link.roll_back	Voltar à versão anterior		Go back to the previous version	Volver a la versión anterior
+link.create_shortcut	Criar atalho na área de trabalho		Create a desktop shortcut	Crear acceso directo en el escritorio
+ready.shortcut	O atalho PBSLoader, na área de trabalho, atualiza os mods e abre o jogo.		The PBSLoader desktop shortcut updates the mods and opens the game.	El acceso directo PBSLoader, en el escritorio, actualiza los mods y abre el juego.
+ready.held	Estes ficaram como estão: {0}. Atualizar tudo troca pela versão mais nova e guarda em {1} os arquivos trocados à mão.		These were left as they are: {0}. Update everything installs the newest version and keeps your hand-changed files in {1}.	Estos quedaron como están: {0}. Actualizar todo instala la versión más nueva y guarda en {1} los archivos cambiados a mano.
+mods.title	Escolher mods		Choose mods	Elegir mods
+mods.message	Marque o que deve abrir com o jogo. Desmarcar não apaga nada. Mapas e ônibus não aparecem aqui.		Tick what should load with the game. Unticking deletes nothing. Maps and buses are not listed here.	Marca lo que debe abrirse con el juego. Desmarcar no borra nada. Los mapas y autobuses no aparecen aquí.
+mods.empty	Você ainda não tem mods opcionais instalados.		You have no optional mods installed yet.	Todavía no tienes mods opcionales instalados.
+mods.save	Salvar		Save	Guardar
+mods.close	Fechar		Close	Cerrar
+mods.enable_all	Marcar todos		Tick all	Marcar todos
+mods.disable_all	Desmarcar todos		Untick all	Desmarcar todos
+error.update_failed	A atualização não terminou, e os mods ficaram como estavam: {0}		The update did not finish and the mods were left as they were: {0}	La actualización no terminó y los mods quedaron como estaban: {0}
+error.shortcut	Não consegui criar o atalho: {0}		Could not create the shortcut: {0}	No se pudo crear el acceso directo: {0}

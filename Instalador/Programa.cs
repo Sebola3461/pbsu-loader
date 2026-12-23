@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -17,6 +18,7 @@ namespace PbsuLoader
         [STAThread]
         static void Main(string[] args)
         {
+            args = Protocolo.OnlyLink(args);
             AutoAtualizacao.LimparVersaoAntiga(args);
             if (Array.IndexOf(args, "--silencioso") >= 0)
             {
@@ -30,10 +32,10 @@ namespace PbsuLoader
             var idDoSite = args.Select(Protocolo.IdDoArgumento).FirstOrDefault(i => i != null);
             // Uma janela só: abrir de novo (inclusive pelo link do site) encaminha o id e sai — duas instâncias
             // brigariam pelo limite de consultas do GitHub e pelos arquivos do jogo.
-            Janela janela = null;
-            if (!InstanciaUnica.Entrar(idDoSite, mensagem => janela?.ReceberDoSite(mensagem))) return;
-            janela = new Janela(args);
-            Application.Run(janela);
+            LauncherContext launcher = null;
+            if (!InstanciaUnica.Entrar(idDoSite ?? LauncherContext.PlayMessage(args), mensagem => launcher?.Receive(mensagem))) return;
+            launcher = new LauncherContext(args);
+            Application.Run(launcher);
         }
     }
 
@@ -43,11 +45,14 @@ namespace PbsuLoader
     /// </summary>
     static class AutoAtualizacao
     {
-        static string Atual => Programa.Executavel;
+        internal const string UpdatedArgument = "--atualizado";
+
+        // Guardado ao abrir: depois da troca, o arquivo deste processo já se chama .old.
+        static readonly string Atual = Programa.Executavel;
 
         public static void LimparVersaoAntiga(string[] args)
         {
-            if (Array.IndexOf(args, "--atualizado") < 0) return;
+            if (Array.IndexOf(args, UpdatedArgument) < 0) return;
             string velho = Atual + ".old";
             for (int i = 0; i < 20 && File.Exists(velho); i++)
             {
@@ -58,20 +63,42 @@ namespace PbsuLoader
 
         public static string Baixar(Lancamento novo) => Rede.Baixar(novo.Url, novo.Sha256);
 
+        /// <summary>O launcher publicado que é mais novo que <paramref name="current"/>, ou null.</summary>
+        public static Lancamento FindNewer(Catalogo catalog, bool includePreReleases, string current)
+        {
+            var latest = catalog.Instalador == null ? null : Rede.UltimoLancamento(catalog.Instalador, includePreReleases);
+            var version = Versoes.Ler(latest?.Versao);
+            return version != null && version > Versoes.Ler(current) ? latest : null;
+        }
+
         public static void Trocar(string tmp, string pastaDoJogo)
         {
-            string atual = Atual, velho = atual + ".old";
+            Replace(Atual, tmp);
+            Restart(new[] { pastaDoJogo });
+            Application.Exit();
+        }
+
+        public static void Restart(IEnumerable<string> args)
+            => Process.Start(new ProcessStartInfo(Atual, CommandLine(new[] { UpdatedArgument }.Concat(args))) { UseShellExecute = false })?.Dispose();
+
+        // Sem a barra final: "C:\Jogo\" escaparia a aspa de fechamento na linha de comando.
+        internal static string CommandLine(IEnumerable<string> args)
+            => string.Join(" ", args.Where(a => a.Length > 0).Select(a => "\"" + a.TrimEnd('\\') + "\""));
+
+        internal static void Replace(string atual, string tmp)
+        {
+            string velho = atual + ".old", novo = atual + ".novo";
+            // O download pode estar em outro disco. Copiado antes para a mesma pasta, a troca são só dois nomes.
+            File.Copy(tmp, novo, true);
+            File.Delete(tmp);
             if (File.Exists(velho)) File.Delete(velho);
             File.Move(atual, velho);
-            try { File.Move(tmp, atual); }
+            try { File.Move(novo, atual); }
             catch
             {
                 File.Move(velho, atual);
                 throw;
             }
-            // Sem a barra final: "C:\Jogo\" escaparia a aspa de fechamento na linha de comando.
-            Process.Start(new ProcessStartInfo(atual, "--atualizado \"" + pastaDoJogo.TrimEnd('\\') + "\"") { UseShellExecute = false });
-            Application.Exit();
         }
     }
 }

@@ -13,9 +13,9 @@ namespace PBSLoaderCommonMultiplayer.Tests.Interface
         static readonly CatalogMod Ui = new("PBSLoaderCommonInterface", Repo, "pbsloadercommoninterface-v", "PBSLoaderCommonInterface.dll");
         static readonly CatalogMod Mp = new("PBSLoaderCommonMultiplayer", Repo, "pbsloadercommonmultiplayer-v", "PBSLoaderCommonMultiplayer.zip");
 
-        static string Release(string tag, string asset, bool draft = false, bool pre = false, string? url = null) =>
+        static string Release(string tag, string asset, bool draft = false, bool pre = false) =>
             $"{{\"tag_name\":\"{tag}\",\"draft\":{(draft ? "true" : "false")},\"prerelease\":{(pre ? "true" : "false")}," +
-            $"\"html_url\":\"{url ?? $"https://github.com/{Repo}/releases/tag/{tag}"}\",\"assets\":[{{\"name\":\"{asset}\"}}]}}";
+            $"\"assets\":[{{\"name\":\"{asset}\"}}]}}";
 
         static string Releases(params string[] items) => "[" + string.Join(",", items) + "]";
 
@@ -93,28 +93,7 @@ namespace PBSLoaderCommonMultiplayer.Tests.Interface
                 "{\"draft\":false}",
                 "{\"tag_name\":\"pbsloadercommoninterface-v5.0.0\"}",
                 "{\"tag_name\":\"pbsloadercommoninterface-v6.0.0\",\"assets\":{}}");
-            LatestRelease? latest = ModUpdateCheck.NewestRelease(json, Ui);
-            Assert.NotNull(latest);
-            Assert.Equal(new Version(0, 12, 4, 0), latest!.Version);
-            Assert.Equal($"https://github.com/{Repo}/releases/tag/pbsloadercommoninterface-v0.12.4", latest.Url);
-        }
-
-        [Theory]
-        [InlineData("https://evil.example/releases/x")]
-        [InlineData("http://github.com/Sebola3461/pbsu-loader/releases/tag/x")]
-        [InlineData("https://github.com/Sebola3461/pbsu-loader/releasesX")]
-        public void NewestReleaseNeverPointsOutsideTheRepository(string url)
-        {
-            LatestRelease? latest = ModUpdateCheck.NewestRelease(
-                Releases(Release("pbsloadercommoninterface-v1.0.0", "PBSLoaderCommonInterface.dll", url: url)), Ui);
-            Assert.Equal($"https://github.com/{Repo}/releases", latest!.Url);
-        }
-
-        [Fact]
-        public void NewestReleaseWithoutPageUsesTheReleasesList()
-        {
-            string json = "[{\"tag_name\":\"pbsloadercommoninterface-v1.0.0\",\"assets\":[{\"name\":\"PBSLoaderCommonInterface.dll\"}]}]";
-            Assert.Equal($"https://github.com/{Repo}/releases", ModUpdateCheck.NewestRelease(json, Ui)!.Url);
+            Assert.Equal(new Version(0, 12, 4, 0), ModUpdateCheck.NewestRelease(json, Ui));
         }
 
         [Theory]
@@ -134,15 +113,15 @@ namespace PBSLoaderCommonMultiplayer.Tests.Interface
                 ["PBSLoaderCommonUtils"] = "sem versão",
                 ["OutroMod"] = "1.0.0",
             };
-            var latest = new Dictionary<string, LatestRelease?>
+            var latest = new Dictionary<string, Version>
             {
-                ["PBSLoaderCommonInterface"] = new(new Version(0, 12, 3, 0), "u1"),
-                ["PBSLoaderCommonMultiplayer"] = new(new Version(0, 9, 0, 0), "u2"),
-                ["PBSLoaderCommonExtra"] = new(new Version(9, 0, 0, 0), "u3"),
-                ["PBSLoaderCommonUtils"] = new(new Version(9, 0, 0, 0), "u4"),
+                ["PBSLoaderCommonInterface"] = new(0, 12, 3, 0),
+                ["PBSLoaderCommonMultiplayer"] = new(0, 9, 0, 0),
+                ["PBSLoaderCommonExtra"] = new(9, 0, 0, 0),
+                ["PBSLoaderCommonUtils"] = new(9, 0, 0, 0),
             };
             IReadOnlyList<ModUpdate> updates = ModUpdateCheck.Compare(new[] { Ui, Mp, extra, utils }, installed, m => latest[m.Id]);
-            Assert.Equal(new[] { new ModUpdate("PBSLoaderCommonInterface", new Version(0, 12, 2, 0), new Version(0, 12, 3, 0), "u1") }, updates);
+            Assert.Equal(new[] { new ModUpdate("PBSLoaderCommonInterface", new Version(0, 12, 2, 0), new Version(0, 12, 3, 0)) }, updates);
         }
 
         [Fact]
@@ -156,14 +135,14 @@ namespace PBSLoaderCommonMultiplayer.Tests.Interface
         public void CompareTreatsShortAndLongVersionsAsEqual()
         {
             var installed = new Dictionary<string, string> { ["PBSLoaderCommonInterface"] = "0.12" };
-            Assert.Empty(ModUpdateCheck.Compare(new[] { Ui }, installed, _ => new LatestRelease(ModUpdateCheck.ParseVersion("0.12.0"), "u")));
+            Assert.Empty(ModUpdateCheck.Compare(new[] { Ui }, installed, _ => ModUpdateCheck.ParseVersion("0.12.0")));
         }
 
         [Fact]
         public void SignatureIsOrderIndependentAndChangesWithTheVersion()
         {
-            var a = new ModUpdate("B", new Version(1, 0, 0, 0), new Version(1, 1, 0, 0), "u");
-            var b = new ModUpdate("A", new Version(1, 0, 0, 0), new Version(2, 0, 0, 0), "u");
+            var a = new ModUpdate("B", new Version(1, 0, 0, 0), new Version(1, 1, 0, 0));
+            var b = new ModUpdate("A", new Version(1, 0, 0, 0), new Version(2, 0, 0, 0));
             Assert.Equal("A=2.0.0;B=1.1.0", ModUpdateCheck.Signature(new[] { a, b }));
             Assert.Equal(ModUpdateCheck.Signature(new[] { a, b }), ModUpdateCheck.Signature(new[] { b, a }));
             Assert.NotEqual(ModUpdateCheck.Signature(new[] { a, b }),
@@ -175,8 +154,8 @@ namespace PBSLoaderCommonMultiplayer.Tests.Interface
         {
             var updates = new[]
             {
-                new ModUpdate("A", new Version(1, 0, 0, 0), new Version(1, 1, 0, 0), "u"),
-                new ModUpdate("B", new Version(0, 9, 0, 0), new Version(0, 9, 1, 0), "u"),
+                new ModUpdate("A", new Version(1, 0, 0, 0), new Version(1, 1, 0, 0)),
+                new ModUpdate("B", new Version(0, 9, 0, 0), new Version(0, 9, 1, 0)),
             };
             Assert.Equal("• A: 1.0.0 → 1.1.0\n• B: 0.9.0 → 0.9.1", ModUpdateCheck.Describe(updates));
             Assert.Equal(2, ModUpdateCheck.Describe(updates).Split('\n').Count());

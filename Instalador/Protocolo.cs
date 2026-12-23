@@ -31,6 +31,15 @@ namespace PbsuLoader
             }
         }
 
+        static bool IsLink(string arg) => arg.StartsWith(Esquema + ":", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Com um link entre os argumentos, só ele vale: uma aspa dentro do link faria o Windows passar o resto como
+        /// opções nossas, e um site poderia mandar abrir o jogo de outra pasta.
+        /// </summary>
+        internal static string[] OnlyLink(string[] args)
+            => args.Any(IsLink) ? args.Where(a => IsLink(a) || a == AutoAtualizacao.UpdatedArgument).ToArray() : args;
+
         /// <summary>
         /// Extrai o id de "pbsloader://mod/&lt;id&gt;" (aceita "mod/" opcional e barra final). Devolve null quando
         /// o argumento não é do protocolo ou o id não é um id válido de catálogo.

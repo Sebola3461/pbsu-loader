@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>PbsuLoader</AssemblyName>
     <RootNamespace>PbsuLoader</RootNamespace>
-    <Version>0.3.1</Version>
+    <Version>0.4.0</Version>
     <Product>PBSLoader</Product>
     <Description>Instalador do MelonLoader e dos mods do Proton Bus Simulator</Description>
     <LangVersion>latest</LangVersion>
@@ -23,6 +23,9 @@
     <!-- Cópia do catálogo para quando não houver rede. -->
     <EmbeddedResource Include="..\catalogo.json" LogicalName="PbsuLoader.catalogo.json" />
     <InternalsVisibleTo Include="Instalador.Tests" />
+    <EmbeddedResource Include="strings.tsv" LogicalName="PbsuLoader.strings.tsv" />
+    <Compile Include="..\PBSLoaderCommonInterface\Localization\TranslationTable.cs" Link="Localization\TranslationTable.cs" />
+    <Compile Include="..\PBSLoaderCommonInterface\Localization\UiLanguage.cs" Link="Localization\UiLanguage.cs" />
   </ItemGroup>
 
 </Project>

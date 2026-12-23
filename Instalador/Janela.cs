@@ -110,6 +110,15 @@ namespace PbsuLoader
         readonly Button _aplicar = Tema.CriarBotao("Aplicar", Tema.Primario, Tema.PrimarioHover, negrito: true);
         readonly Button _jogar = Tema.CriarBotao("▶ Jogar", Tema.Sucesso, Tema.SucessoHover, negrito: true);
 
+        readonly Button _simpleMode = Tema.CriarBotao("Modo simples", Tema.BotaoSecundario, Tema.BotaoSecundarioHover, Tema.TextoSecundario);
+
+        /// <summary>O jogador pediu para voltar à tela inicial.</summary>
+        public event Action SimpleModeRequested;
+        /// <summary>Pasta do jogo em uso, ou null.</summary>
+        public string GameFolder => _jogo;
+        /// <summary>Nenhum trabalho em andamento: a janela pode ser trocada.</summary>
+        public bool IsIdle => !_ocupado;
+
         const string PlaceholderBusca = "Buscar mods...";
 
         public Janela(string[] args)
@@ -260,9 +269,10 @@ namespace PbsuLoader
             gridRodape.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
             var rodapeEsq = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
+            _simpleMode.Margin = new Padding(0, 2, 6, 0);
             _toggleLog.Margin = new Padding(0, 2, 6, 0);
             _removerTudo.Margin = new Padding(0, 2, 6, 0);
-            rodapeEsq.Controls.AddRange(new Control[] { _toggleLog, _removerTudo, _progresso, _statusRodape });
+            rodapeEsq.Controls.AddRange(new Control[] { _simpleMode, _toggleLog, _removerTudo, _progresso, _statusRodape });
 
             var rodapeDir = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
             _jogar.Padding = new Padding(16, 5, 16, 5);
@@ -412,6 +422,7 @@ namespace PbsuLoader
                 AtualizarBanners();
             };
 
+            _simpleMode.Click += (s, e) => SimpleModeRequested?.Invoke();
             _toggleLog.Click += (s, e) => AlternarLog(!_logAberto);
 
             _busca.GotFocus += (s, e) =>
@@ -487,12 +498,7 @@ namespace PbsuLoader
                 Rede.EsquecerReleases();
                 if (_jogo == null) _jogo = Jogo.Procurar(_cat, _args);
                 Avaliar();
-                try
-                {
-                    var l = _cat.Instalador != null ? Rede.UltimoLancamento(_cat.Instalador, _aceitarPre) : null;
-                    var vl = Versoes.Ler(l?.Versao);
-                    _novoInstalador = vl != null && vl > Versoes.Ler(Programa.Versao) ? l : null;
-                }
+                try { _novoInstalador = AutoAtualizacao.FindNewer(_cat, _aceitarPre, Programa.Versao); }
                 catch { _novoInstalador = null; }
             });
         }
@@ -505,6 +511,7 @@ namespace PbsuLoader
             if (!Jogo.Valida(_jogo, _cat)) return;
             Config.Gravar("jogo", _jogo);
             _versaoJogo = Jogo.Versao(_jogo, _cat, out _);
+            if (!Jogo.Aberto(_cat, _jogo)) UpdateBackup.UndoInterrupted(_jogo, Log);
             _versaoMelon = Jogo.VersaoMelon(_jogo);
             _reg = Registro.Abrir(_jogo);
             _reg.AvisarIgnorados(Log);
@@ -1090,7 +1097,7 @@ namespace PbsuLoader
         {
             bool valido = _cat != null && Jogo.Valida(_jogo, _cat);
             foreach (var c in new Control[] { _aplicar, _abrirMods, _jogar, _removerTudo, _lista, _btnAtualizarTudo }) c.Enabled = !_ocupado && valido;
-            foreach (var c in new Control[] { _escolher, _btnEscolherBanner, _verificar, _beta, _dev, _editarPastasDev, _btnAtualizarInstalador, _btnDispensarInstalador }) c.Enabled = !_ocupado;
+            foreach (var c in new Control[] { _simpleMode, _escolher, _btnEscolherBanner, _verificar, _beta, _dev, _editarPastasDev, _btnAtualizarInstalador, _btnDispensarInstalador }) c.Enabled = !_ocupado;
         }
 
         void Log(string linha)

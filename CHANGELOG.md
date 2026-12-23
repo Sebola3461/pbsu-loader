@@ -2,6 +2,45 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonUtils 2.7.0 / PBSLoaderCommonInterface 0.17.0 (2026-12-23)
+
+Nada muda sozinho no jogo: as duas dão a base do modo foto do BetterGraphics 3.4.0.
+
+**PBSLoaderCommonUtils 2.7.0**
+
+- **`Sessao.EmSala`:** diz se o jogador está numa sala multiplayer, mesmo com a presença do Discord desligada. Mod que congela o tempo deve conferir antes.
+- **`Teclado.TeclaSegurada`:** lê uma tecla apertada mesmo com `BloquearTeclasDiretas` ligado, para o mod que tomou o teclado do jogo continuar lendo as teclas dele.
+- **`Atalhos.Digitando`** passa a ser pública: diz se o jogador está escrevendo num campo de texto.
+
+**PBSLoaderCommonInterface 0.17.0**
+
+- **`TripButtons.Add`:** um mod pode pôr um botão de ícone na tela da partida, abaixo da seta do menu lateral. Nome, tecla e ação vêm do atalho do mod. Com algum botão na tela, os retrovisores virtuais e os painéis ficam um pouco mais baixos.
+
+## Instalador 0.4.0 (2026-12-23)
+
+**Instalador 0.4.0**
+
+- **Instala o jogo também:** o jogador escolhe a pasta, e o launcher baixa o Proton Bus Simulator, confere o arquivo e põe o MelonLoader e os mods obrigatórios. O download continua de onde parou se a internet cair, e quem já tem o jogo ou o zip dele pode usá-los.
+- **Tela inicial nova:** um botão só, com o visual da interface do jogo. A lista completa de mods foi para o **Modo avançado**, onde os opcionais são instalados e atualizados.
+- **Atalho na área de trabalho:** atualiza o launcher e os mods obrigatórios e abre o jogo. Sem internet, abre com o que já está instalado. Quem já usava o PBSLoader clica uma vez em **Criar atalho na área de trabalho**.
+- **Escolher mods:** liga e desliga os mods opcionais sem apagar nada. Os obrigatórios não aparecem na lista.
+- **Voltar à versão anterior:** desfaz a última atualização, e a versão recusada não entra de novo sozinha. Se uma atualização falhar ou for interrompida, os mods voltam ao que eram.
+- **Mods trocados à mão ficam como estão** até o jogador clicar em **Atualizar tudo**.
+- **.NET do MelonLoader incluído na instalação:** a primeira abertura do jogo não precisa mais do instalador da Microsoft.
+- **Link do site:** as opções de linha de comando que vierem junto de um link `pbsloader://` são ignoradas.
+
+## PBSLoaderCommonMultiplayer 0.14.1 / PBSLoaderCommonInterface 0.16.2 (2026-12-23)
+
+**PBSLoaderCommonMultiplayer 0.14.1**
+
+- **Letreiro personalizado do host na sala privada:** quem começava a viagem com o ônibus desligado mandava aos outros jogadores um ônibus sem a peça do letreiro. Agora ela vai sempre. Quem leva o ônibus para a sala precisa estar nesta versão, e cada ônibus é preparado de novo uma vez.
+- **Preparo do ônibus para a sala mais rápido:** num ônibus de 50 MB, a compressão cai de cerca de 3,5 minutos para 3 segundos.
+
+**PBSLoaderCommonInterface 0.16.2**
+
+- **Aviso de mods desatualizados:** recomenda atualizar para jogar e manda abrir o launcher, no lugar do botão que abria o GitHub.
+- `Telas.Aviso` aceita ação nula: a janela fica só com o botão de fechar.
+
 ## PBSLoaderCommonMultiplayer 0.14.0 / mp-servidor 0.10.0 (2026-12-21)
 
 Atualize o servidor e o mod juntos para ter tudo. Os dois funcionam com a versão anterior do outro: o mod 0.14.0 entra no mp-servidor 0.9.x, e quem está no mod 0.13.0 entra no mp-servidor 0.10.0.

@@ -40,6 +40,12 @@ namespace PbsuLoader
 
         public static bool Bool(object v, string campo, bool padrao = false) => Campo(v, campo) is bool b ? b : padrao;
 
+        /// <summary>Número inteiro do campo, ou 0 se ele faltar ou não couber sem perda num double.</summary>
+        public static long LongValue(object v, string campo)
+            => Campo(v, campo) is double n && Math.Abs(n) <= MaxExactInteger && Math.Floor(n) == n ? (long)n : 0;
+
+        const double MaxExactInteger = 9007199254740992;
+
         static object Valor(string t, ref int i)
         {
             Espacos(t, ref i);

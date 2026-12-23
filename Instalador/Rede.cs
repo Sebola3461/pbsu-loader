@@ -23,9 +23,25 @@ namespace PbsuLoader
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         }
 
-        static WebClient Cliente()
+        /// <summary>WebClient com prazo: sem ele, uma rede que não responde seguraria a abertura do jogo por minutos.</summary>
+        sealed class TimedWebClient : WebClient
         {
-            var w = new WebClient { Encoding = Encoding.UTF8 };
+            public TimeSpan Timeout = TimeSpan.FromSeconds(60);
+
+            protected override WebRequest GetWebRequest(Uri address)
+            {
+                var request = base.GetWebRequest(address);
+                request.Timeout = (int)Timeout.TotalMilliseconds;
+                if (request is HttpWebRequest http) http.ReadWriteTimeout = request.Timeout;
+                return request;
+            }
+        }
+
+        internal static TimeSpan TextTimeout = TimeSpan.FromSeconds(15);
+
+        static TimedWebClient Cliente()
+        {
+            var w = new TimedWebClient { Encoding = Encoding.UTF8 };
             w.Headers[HttpRequestHeader.UserAgent] = "pbsu-loader/" + Programa.Versao;
             return w;
         }
@@ -36,6 +52,7 @@ namespace PbsuLoader
             {
                 using (var w = Cliente())
                 {
+                    w.Timeout = TextTimeout;
                     if (url.StartsWith("https://api.github.com/")) w.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
                     return w.DownloadString(url);
                 }
@@ -88,7 +105,11 @@ namespace PbsuLoader
 
         public static string Sha256(string caminho)
         {
-            using (var s = File.OpenRead(caminho))
+            using (var s = File.OpenRead(caminho)) return Sha256(s);
+        }
+
+        public static string Sha256(Stream s)
+        {
             using (var h = SHA256.Create())
                 return BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant();
         }
@@ -96,15 +117,55 @@ namespace PbsuLoader
         // Uma consulta por repositório: o limite da API sem login é de 60 por hora.
         static readonly Dictionary<string, List<object>> _releases = new Dictionary<string, List<object>>(StringComparer.OrdinalIgnoreCase);
 
-        public static void EsquecerReleases() { lock (_releases) _releases.Clear(); }
+        // Sem rede, cada mod do mesmo repositório esperaria o prazo inteiro de novo.
+        static readonly Dictionary<string, Exception> _releaseFailures = new Dictionary<string, Exception>(StringComparer.OrdinalIgnoreCase);
 
-        static List<object> Releases(string repo)
+        public static void EsquecerReleases()
         {
+            lock (_releases) { _releases.Clear(); _releaseFailures.Clear(); }
+        }
+
+        /// <summary>A internet pode ter voltado: a próxima consulta tenta de novo.</summary>
+        public static void ForgetFailures() { lock (_releases) _releaseFailures.Clear(); }
+
+        const int ReleasesPerPage = 50, MaxPages = 10;
+
+        /// <summary>Alguma versão publicada do mod, mesmo antiga, tem este SHA-256? Falso também quando não deu para ver todas.</summary>
+        public static bool WasPublished(Origem origin, string sha256)
+        {
+            try
+            {
+                for (int page = 1; page <= MaxPages; page++)
+                {
+                    var releases = Releases(origin.Repo, page);
+                    if (releases.SelectMany(r => Json.Lista(r, "assets")).Any(a => HasDigest(a, sha256))) return true;
+                    if (releases.Count < ReleasesPerPage) return false;
+                }
+            }
+            catch (WebException) { }
+            return false;
+        }
+
+        static bool HasDigest(object asset, string sha256)
+            => string.Equals(Json.Texto(asset, "digest", ""), "sha256:" + sha256, StringComparison.OrdinalIgnoreCase);
+
+        internal static Func<string, int, string> ReadReleases = (repo, page)
+            => BaixarTexto("https://api.github.com/repos/" + repo + "/releases?per_page=" + ReleasesPerPage + "&page=" + page);
+
+        static List<object> Releases(string repo, int page = 1)
+        {
+            string key = repo + "#" + page;
             lock (_releases)
             {
-                if (_releases.TryGetValue(repo, out var l)) return l;
-                l = Json.Ler(BaixarTexto("https://api.github.com/repos/" + repo + "/releases?per_page=50")) as List<object> ?? new List<object>();
-                _releases[repo] = l;
+                if (_releases.TryGetValue(key, out var l)) return l;
+                if (_releaseFailures.TryGetValue(key, out var failure)) throw new WebException(failure.Message, failure);
+                try { l = Json.Ler(ReadReleases(repo, page)) as List<object> ?? new List<object>(); }
+                catch (Exception e)
+                {
+                    _releaseFailures[key] = e;
+                    throw;
+                }
+                _releases[key] = l;
                 return l;
             }
         }
@@ -137,7 +198,7 @@ namespace PbsuLoader
                     Sha256 = digest.StartsWith("sha256:") ? digest.Substring(7) : null,
                     Pagina = Json.Texto(r, "html_url"),
                     PreLancamento = pre,
-                    Tamanho = asset is Dictionary<string, object> d && d.TryGetValue("size", out var t) && t is double n ? (long)n : 0,
+                    Tamanho = Json.LongValue(asset, "size"),
                 };
                 vMelhor = v;
             }

@@ -401,12 +401,12 @@ namespace PBSLoaderCommonInterface
 
         /// <summary>
         /// Janela modal informativa com ação principal, botão para fechar agora e botão opcional para não mostrar novamente.
-        /// Enter aciona o botão principal e Esc fecha.
+        /// Enter aciona o botão principal e Esc fecha. Sem <paramref name="acao"/>, fica só o botão de fechar, em
+        /// destaque, e Enter também fecha.
         /// </summary>
         public static void Aviso(string titulo, string texto, string rotuloAcao, Action acao,
             string rotuloFechar = "Agora não", string rotuloNaoMostrar = null, Action aoNaoMostrar = null)
         {
-            if (acao == null) throw new ArgumentNullException(nameof(acao));
             FecharConfirmacao();
             Canvas();
             var janela = Kit.Modal(_canvas.transform, 560, out _modal);
@@ -423,8 +423,14 @@ namespace PBSLoaderCommonInterface
             var botoes = Kit.Novo("Botoes", janela);
             Kit.Linha(botoes, 12);
             Kit.Tam(botoes, -1, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, UiText.Native(rotuloFechar) ?? UiText.Get("common.close"), Ico.Fechar, Estilo.Secundario, Cancelar, 44).btn, 190, 44);
-            Kit.Tam(Kit.NovoBotao(botoes, rotuloAcao ?? UiText.Get("common.open"), Ico.Avancar, Estilo.Primario, Aceitar, 44).btn, -1, 44, 1);
+            string closeLabel = UiText.Native(rotuloFechar) ?? UiText.Get("common.close");
+            if (acao == null)
+                Kit.Tam(Kit.NovoBotao(botoes, closeLabel, null, Estilo.Primario, Cancelar, 44, alin: TextAnchor.MiddleCenter).btn, -1, 44, 1);
+            else
+            {
+                Kit.Tam(Kit.NovoBotao(botoes, closeLabel, Ico.Fechar, Estilo.Secundario, Cancelar, 44).btn, 190, 44);
+                Kit.Tam(Kit.NovoBotao(botoes, rotuloAcao ?? UiText.Get("common.open"), Ico.Avancar, Estilo.Primario, Aceitar, 44).btn, -1, 44, 1);
+            }
 
             if (!string.IsNullOrEmpty(rotuloNaoMostrar) && aoNaoMostrar != null)
             {

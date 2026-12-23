@@ -259,5 +259,22 @@ namespace PBSLoaderCommonMultiplayer.Tests.Visual
         [InlineData(null, DisplaySlot.None)]
         public void DisplayPartsAreClassified(string? partName, DisplaySlot expected) =>
             Assert.Equal(expected, ClassicBusParts.DisplayOf(partName));
+
+        [Theory]
+        [InlineData("_display_front_", true)]
+        [InlineData("TDE2_traseiro", true)]
+        [InlineData("_scroll_panel1_", true)]
+        [InlineData("_scroll_panel2_", true)]
+        [InlineData("_scroll_panel3_", true)]
+        [InlineData("_old_display_route_", false)]
+        [InlineData("_old_display_destination_", false)]
+        [InlineData("_plate_route_small_", false)]
+        [InlineData("_plate_side_", false)]
+        [InlineData("_plate_front1_", false)]
+        [InlineData("_multiplex_display_front_", false)]
+        [InlineData("carroceria", false)]
+        [InlineData(null, false)]
+        public void OnlyElectricDisplaysAreSwitchedWithTheBus(string? partName, bool expected) =>
+            Assert.Equal(expected, ClassicBusParts.IsDisplaySwitchedWithBus(partName));
     }
 }

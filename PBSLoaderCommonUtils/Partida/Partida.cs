@@ -39,6 +39,12 @@ namespace PBSLoaderCommonUtils.Partida
             get { try { return MepMobileControls.taPausado; } catch { return false; } }
         }
 
+        /// <summary>
+        /// O jogador está numa sala multiplayer. Vale o que o Multiplayer informa em
+        /// <see cref="Discord.PresencaDiscord.DefinirSala"/>, mesmo com a presença do Discord desligada.
+        /// </summary>
+        public static bool EmSala => Discord.PresencaDiscord.NaSala;
+
         static string Primeiro(params Func<string>[] fontes)
         {
             foreach (var f in fontes)

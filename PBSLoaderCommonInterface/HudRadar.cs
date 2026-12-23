@@ -109,7 +109,7 @@ namespace PBSLoaderCommonInterface
         {
             var rt = Kit.Novo(nome, _canvas.transform);
             Kit.Ancorar(rt, new Vector2(esquerdo ? 0 : 1, 1),
-                new Vector2(esquerdo ? 24 : -24, -84),
+                new Vector2(esquerdo ? 24 : -24, -TripButtons.ContentTop),
                 new Vector2(EspelhoLarg, EspelhoAlt + 22));
             Kit.Fundo(rt, Theme.Solido, Theme.Alfa(Theme.Painel, 0.86f)).raycastTarget = false;
             Kit.Contorno(rt, Theme.LinhaForte);
@@ -230,7 +230,7 @@ namespace PBSLoaderCommonInterface
                 if (_espEsqImg.uvRect != _origEsq.uvRect) _espEsqImg.uvRect = _origEsq.uvRect;
                 float alvoX = 24f + TelaAlt.LarguraEsquerdaOcupada;
                 _xEsq = Mathf.Lerp(_xEsq, alvoX, dt);
-                _espEsqRaiz.anchoredPosition = new Vector2(_xEsq, -84f);
+                _espEsqRaiz.anchoredPosition = new Vector2(_xEsq, -TripButtons.ContentTop);
             }
 
             if (_espDirRaiz.gameObject.activeSelf != usaDir) _espDirRaiz.gameObject.SetActive(usaDir);
@@ -240,7 +240,7 @@ namespace PBSLoaderCommonInterface
                 if (_espDirImg.uvRect != _origDir.uvRect) _espDirImg.uvRect = _origDir.uvRect;
                 float alvoX = -24f - TelaAlt.LarguraOcupada;
                 _xDir = Mathf.Lerp(_xDir, alvoX, dt);
-                _espDirRaiz.anchoredPosition = new Vector2(_xDir, -84f);
+                _espDirRaiz.anchoredPosition = new Vector2(_xDir, -TripButtons.ContentTop);
             }
         }
 

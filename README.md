@@ -14,15 +14,27 @@ Modloader para o Proton Bus Simulator Urbano clássico. O repositório tem quatr
 
 ## Para quem joga
 
-1. Baixe o `PbsuLoader.exe` do [último release](https://github.com/Sebola3461/pbsu-loader/releases) e abra.
-2. Ele procura o jogo sozinho. Se não achar, clique em **Escolher...** e aponte o `Proton Bus Simulator.exe`.
-3. Marque os mods que você quer e clique em **Aplicar**. O instalador põe o MelonLoader, a PBSLoaderCommonUtils, a PBSLoaderCommonInterface e os
-   mods marcados. Se você desmarcar um mod e aplicar, ele é removido.
-4. Clique em **Jogar**. Na primeira abertura, o MelonLoader leva alguns minutos preparando os arquivos.
+1. Baixe o `PbsuLoader.exe` do [release mais novo do launcher](https://github.com/Sebola3461/pbsu-loader/releases) e abra.
+2. Escolha a pasta e clique em **Instalar**. O launcher baixa o Proton Bus Simulator (uns 5 GB), confere o arquivo e põe o
+   MelonLoader e os mods obrigatórios. Se a internet cair, ele continua de onde parou. Quem já tem o jogo clica em
+   **Já tenho o jogo instalado** e aponta a pasta.
+3. Clique em **Jogar**. Na primeira abertura, o MelonLoader leva alguns minutos preparando os arquivos.
 
-Para atualizar, abra o instalador de novo. Ele mostra o que tem versão nova, e **Aplicar** atualiza. Feche o jogo antes:
-com ele aberto, as DLLs estão em uso e não dá para trocá-las.
+O PBSLoader é um projeto de fãs, sem ligação com a MEP.
 
+O launcher deixa na área de trabalho o atalho **PBSLoader**, que atualiza o launcher e os mods obrigatórios e abre o jogo. Quem
+já usava o PBSLoader clica uma vez em **Criar atalho na área de trabalho**. Sem internet, ou se a atualização falhar, o jogo
+abre com o que já está instalado. Se uma versão nova der problema, **Voltar à versão anterior**
+desfaz a última atualização, e ela não entra de novo sozinha. Um mod que você trocou à mão também fica como está, até você
+clicar em **Atualizar tudo**.
+
+**Escolher mods** liga e desliga os mods opcionais que você já tem. Um mod desligado continua na pasta `Mods`, com
+`.disabled` no fim do nome.
+
+### Modo avançado
+
+O link **Modo avançado** abre a lista completa do catálogo. Marque os mods que você quer e clique em **Aplicar**; se você
+desmarcar um mod e aplicar, ele é removido. É aqui também que os mods opcionais são atualizados. Feche o jogo antes: com ele aberto, as DLLs estão em uso e não dá para trocá-las.
 Quem quiser os pré-lançamentos dos mods marca *Incluir versões de teste*.
 
 Também dá para rodar sem janela: `PbsuLoader.exe --silencioso ["pasta do jogo"] [--beta] [--dev]` deixa o MelonLoader na versão

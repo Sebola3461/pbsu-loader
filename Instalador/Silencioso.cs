@@ -28,15 +28,21 @@ namespace PbsuLoader
                 if (Jogo.Aberto(cat, jogo)) { L("O jogo está aberto; nada foi feito."); return 2; }
                 L("Jogo: " + jogo + " (versão " + (Jogo.Versao(jogo, cat, out var sha) ?? "desconhecida, GameAssembly " + sha) + ")");
 
-                if (Jogo.VersaoMelon(jogo) != cat.MelonVersao) Instalacao.InstalarMelon(cat, jogo, L);
-                else L("MelonLoader " + cat.MelonVersao + " ok.");
-
+                UpdateBackup.UndoInterrupted(jogo, L);
                 bool beta = args.Contains("--beta");
                 // --dev: os builds locais das pastas de desenvolvimento valem no lugar dos releases.
                 var builds = args.Contains("--dev") ? Local.Builds(Local.Pastas) : new Dictionary<string, string>();
+                // Os obrigatórios seguem as regras da tela inicial: em bloco, e sem trocar build do jogador nem versão recusada.
+                var required = new RequiredSetup(cat, L) { LocalBuilds = () => builds };
+                try { required.Apply(required.Check(jogo), (done, total) => { }); }
+                catch (Exception ex)
+                {
+                    L("Obrigatórios: erro: " + ex.Message);
+                    codigo = 1;
+                }
                 var reg = Registro.Abrir(jogo);
                 reg.AvisarIgnorados(L);
-                foreach (var m in cat.Mods)
+                foreach (var m in cat.Mods.Where(m => !m.Obrigatorio))
                 {
                     // Um mod com erro não impede os outros de atualizar.
                     try
@@ -44,10 +50,8 @@ namespace PbsuLoader
                         builds.TryGetValue(Path.GetFileNameWithoutExtension(m.Origem.Arquivo), out var local);
                         var e = Instalacao.Avaliar(m, jogo, reg, beta, local);
                         L(m.Id + ": " + e.Situacao + (e.Detalhe.Length > 0 ? " (" + e.Detalhe + ")" : ""));
-                        bool quer = m.Obrigatorio || e.Instalado != null;
-                        if (e.Local != null) { if ((quer || e.Presente) && e.PrecisaCopiar) Instalacao.Instalar(e, jogo, reg, L); }
-                        else if (quer && e.PrecisaBaixar && e.Situacao != Situacao.Diferente) Instalacao.Instalar(e, jogo, reg, L);
-                        else if (m.Obrigatorio && e.Situacao == Situacao.Diferente && e.Remoto != null) Instalacao.Instalar(e, jogo, reg, L);
+                        if (e.Local != null) { if (e.Presente && e.PrecisaCopiar) Instalacao.Instalar(e, jogo, reg, L); }
+                        else if (e.Instalado != null && e.PrecisaBaixar && e.Situacao != Situacao.Diferente) Instalacao.Instalar(e, jogo, reg, L);
                         else if (e.Situacao == Situacao.Erro) codigo = 1;
                     }
                     catch (Exception ex)

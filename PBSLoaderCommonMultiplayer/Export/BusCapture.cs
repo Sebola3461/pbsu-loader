@@ -140,19 +140,25 @@ namespace PBSLoaderCommonMultiplayer.Export
         {
             SkinnedMeshRenderer? skinned = renderer.TryCast<SkinnedMeshRenderer>();
             if (skinned == null && renderer.TryCast<MeshRenderer>() == null) return;
-            if (!renderer.enabled || !renderer.gameObject.activeInHierarchy)
+            if (!renderer.gameObject.activeInHierarchy)
             {
                 _stats.SkippedInactive++;
                 return;
             }
             int section = PuppetRig.SectionOf(renderer.transform, sections);
             Transform sectionRoot = sections[section];
+            string effectiveName = ResolveEffectiveName(renderer.transform, sectionRoot);
+            // O ônibus nasce desligado, com o LED apagado: a peça do letreiro entra no pacote mesmo assim.
+            if (!renderer.enabled && !ClassicBusParts.IsDisplaySwitchedWithBus(effectiveName))
+            {
+                _stats.SkippedInactive++;
+                return;
+            }
             if (HasSkippedAncestor(renderer.transform, sectionRoot, wiperRestFrames))
             {
                 _stats.SkippedOverlays++;
                 return;
             }
-            string effectiveName = ResolveEffectiveName(renderer.transform, sectionRoot);
             if (IsGameOverlay(effectiveName) || ClassicBusParts.ShouldHideOnPuppet(effectiveName, wiperRestFrames))
             {
                 _stats.SkippedOverlays++;

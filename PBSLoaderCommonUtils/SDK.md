@@ -286,6 +286,7 @@ foreach (var s in Trafego.Semaforos)
 |---|---|
 | `Sessao.Onibus`, `OrigemDoOnibus` (Jogo, Mod), `PastaDaPintura`, `ArquivoDaPintura`, `Mapa`, `PontoDePartida` | o que o jogador escolheu |
 | `Sessao.Pausado` | o menu de pausa está aberto |
+| `Sessao.EmSala` | o jogador está numa sala multiplayer; não congele o tempo enquanto valer (2.7.0) |
 | `Vista.Modo` (Motorista, Salao, Externa, Livre, Painel, Editor), `Vista.Interna`, `Vista.Camera` | câmera do jogo |
 | `Vista.IrParaMotorista()` | volta para a câmera do motorista |
 | `Vista.Assumir(dono, precisa)` | seu mod posiciona a câmera neste quadro (veja abaixo) |
@@ -452,6 +453,9 @@ Teclado.SuspenderJogo("MeuMod", Painel.Aberto);  // as teclas não acionam coman
 
 Solto ganha de preso. Quem para de pedir sai sozinho no quadro seguinte. Quando ninguém pede, o cursor volta ao jogo.
 
+`Teclado.TeclaSegurada(tecla)` lê uma tecla mesmo com `Teclado.BloquearTeclasDiretas` ligado (2.7.0). Quem lê teclas assim deve
+parar enquanto `Atalhos.Digitando()` for verdadeiro (2.7.0).
+
 ### Controles do jogo
 
 `ControlesDoJogo` diz o que o jogador está fazendo nos controles do jogo (Rewired), já com o mapeamento dele, em qualquer
@@ -502,6 +506,7 @@ A parte visual fica na outra base do PBSLoader, a **PBSLoaderCommonInterface** (
 - `Paineis.Criar(...)`: um painel por cima do jogo, descrito com `.Valor`, `.Barra`, `.Texto`, `.Chave`, `.Faixa`,
   `.Botao` e `.Preferencia`, desenhado no visual da interface.
 - `Hud.Adicionar(...)`: cartões de valor na tela durante a direção.
+- `TripButtons.Add(...)`: botão de ícone abaixo da seta do menu lateral, ligado a um atalho.
 
 Os detalhes estão no [README da PBSLoaderCommonInterface](../PBSLoaderCommonInterface/README.md#para-outros-mods).
 

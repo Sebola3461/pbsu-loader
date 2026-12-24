@@ -23,7 +23,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         IPEndPoint? GuestEndPoint,
         byte[]? ExpectedPublicKey,
         string? Password,
-        string DisplayName);
+        string DisplayName,
+        string? MapsFolder = null);
 
     /// <summary>
     /// Telas do modo Sala Privada P2P (LAN / Radmin VPN / Hamachi): escolha de mapa + configurações da sala pelo host,
@@ -61,6 +62,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         string _roomName = "";
         string _roomPassword = "";
         int _maxPlayersIndex = 1; // 8 jogadores
+        RoomTrafficLevel _trafficLevel = RoomTrafficLevel.Normal;
         string _portText = ServerAddress.DefaultPort.ToString(CultureInfo.InvariantCulture);
         string? _enterError;
 
@@ -260,6 +262,11 @@ namespace PBSLoaderCommonMultiplayer.Client
                     ? UiText.Format("mp.room.net_vpn_body", _shareAddresses[0].Label)
                     : UiText.Get("mp.room.net_lan_body");
 
+        string TrafficNote() =>
+            RoomTraffic.ConfigOf(_trafficLevel) is { } config
+                ? UiText.Format("mp.room.traffic_note", config.MaxVehicles)
+                : UiText.Get("mp.room.traffic_off_note");
+
         TelaCheia BuildCreateRoom()
         {
             TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "criar-sala", UiText.Get("mp.room.create_title"));
@@ -296,6 +303,11 @@ namespace PBSLoaderCommonMultiplayer.Client
                 .Secao(UiText.Get("mp.room.player_limit"))
                 .Abas(() => _maxPlayersIndex, i => _maxPlayersIndex = Math.Clamp(i, 0, MaxPlayerOptions.Length - 1),
                     () => "4", () => "8", () => "12", () => "16")
+                .Secao(UiText.Get("mp.room.traffic"))
+                .Abas(() => (int)_trafficLevel, i => _trafficLevel = (RoomTrafficLevel)Math.Clamp(i, 0, (int)RoomTrafficLevel.Heavy),
+                    () => UiText.Get("mp.room.traffic_off"), () => UiText.Get("mp.room.traffic_light"),
+                    () => UiText.Get("mp.room.traffic_normal"), () => UiText.Get("mp.room.traffic_heavy"))
+                .Alerta(TrafficNote, NivelAlerta.Info)
                 .Secao(UiText.Get("mp.room.invite"))
                 .Alerta(NetworkAlertBody, NetworkAlertLevel, NetworkAlertTitle)
                 .Valor(UiText.Get("mp.room.your_address"), () => _shareAddresses.Count > 0 ? $"{_shareAddresses[0].AddressText} ({_shareAddresses[0].Label})" : UiText.Get("mp.room.no_ipv4"))
@@ -455,12 +467,14 @@ namespace PBSLoaderCommonMultiplayer.Client
             PrivateRoomTarget target = _isHostFlow
                 ? new PrivateRoomTarget(
                     IsHost: true,
-                    HostConfig: new PrivateRoomConfig(_roomName.Trim(), _selectedMap.Name, MaxPlayerOptions[_maxPlayersIndex], string.IsNullOrEmpty(_roomPassword) ? null : _roomPassword),
+                    HostConfig: new PrivateRoomConfig(_roomName.Trim(), _selectedMap.Name, MaxPlayerOptions[_maxPlayersIndex], string.IsNullOrEmpty(_roomPassword) ? null : _roomPassword,
+                        Traffic: _trafficLevel),
                     HostPort: ParsedPort(),
                     GuestEndPoint: null,
                     ExpectedPublicKey: null,
                     Password: string.IsNullOrEmpty(_roomPassword) ? null : _roomPassword,
-                    DisplayName: _roomName.Trim())
+                    DisplayName: _roomName.Trim(),
+                    MapsFolder: _selectedMap.MapsFolder)
                 : new PrivateRoomTarget(
                     IsHost: false,
                     HostConfig: null,

@@ -29,9 +29,10 @@ namespace PBSLoaderCommonMultiplayer.Client
         readonly Dictionary<int, NetPeer> _peers = new();
         readonly PrivateRoomEngine _engine;
         readonly ServerIdentity _identity;
+        readonly RoomTrafficLoader? _trafficLoader;
         bool _disposed;
 
-        PrivateRoomHost(PrivateRoomConfig config, int port, ServerIdentity identity, long nowMs)
+        PrivateRoomHost(PrivateRoomConfig config, int port, ServerIdentity identity, long nowMs, string? mapsFolder)
         {
             Port = port;
             _identity = identity;
@@ -96,6 +97,7 @@ namespace PBSLoaderCommonMultiplayer.Client
 
             if (!_net.Start(port))
                 throw new InvalidOperationException(UiText.Format("mp.host.port_busy", port));
+            _trafficLoader = RoomTrafficLoader.Start(config, mapsFolder);
         }
 
         internal int Port { get; }
@@ -104,11 +106,11 @@ namespace PBSLoaderCommonMultiplayer.Client
         internal int JoinedCount => _engine.JoinedCount;
         internal IPEndPoint LoopbackEndPoint => new(IPAddress.Loopback, Port);
 
-        internal static PrivateRoomHost Start(PrivateRoomConfig config, int port, string modDataRoot, long nowMs)
+        internal static PrivateRoomHost Start(PrivateRoomConfig config, int port, string modDataRoot, long nowMs, string? mapsFolder)
         {
             string keyPath = Path.Combine(modDataRoot, "host_identidade.key");
             ServerIdentity identity = ServerIdentity.LoadOrCreate(keyPath);
-            var host = new PrivateRoomHost(config, port, identity, nowMs);
+            var host = new PrivateRoomHost(config, port, identity, nowMs, mapsFolder);
             MelonLogger.Msg($"[Multiplayer] sala privada \"{config.RoomName}\" aberta na porta UDP {port} (mapa: {config.MapName})");
             return host;
         }
@@ -117,6 +119,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             if (_disposed) return;
             _net.PollEvents();
+            if (_trafficLoader?.TakeReady() is { } traffic) _engine.StartTraffic(traffic);
             _engine.Tick(nowMs);
         }
 

@@ -81,6 +81,12 @@ namespace PBSLoaderCommonMultiplayer.Client
             _stepClock.Restart();
         }
 
+        protected void GoTo(int step)
+        {
+            Step = step;
+            _stepClock.Restart();
+        }
+
         protected void WaitFor(Func<bool> done, double seconds, string what, Action then, string? capture)
         {
             if (done())

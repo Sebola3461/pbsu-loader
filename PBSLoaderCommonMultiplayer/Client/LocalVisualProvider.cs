@@ -80,6 +80,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             _roster.PlayerVehicleChanged += OnPlayerVehicleChanged;
         }
 
+        internal VisualOffer? LocalOffer => _localSha != null && _localBlob != null ? new VisualOffer(0, _localSha, (uint)_localBlob.Length) : null;
+
         internal string LocalStatusText
         {
             get

@@ -209,6 +209,72 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         public void EachStepHasTheSoundOfItsTool(PartKind kind, string step, RepairSound sound) =>
             Assert.Equal(sound, RepairRecipe.Of(kind).Single(s => s.TextKey == step).Sound);
 
+        static readonly ToolFace Face = new(0.3f, 0.5f, 0.3f, 0.06f, 0.8f);
+
+        [Theory]
+        [InlineData(PartKind.Wheel, "loosen", RepairTool.ImpactWrench)]
+        [InlineData(PartKind.Wheel, "jack", RepairTool.None)]
+        [InlineData(PartKind.Engine, "open", RepairTool.Ratchet)]
+        [InlineData(PartKind.Radiator, "drain", RepairTool.Bucket)]
+        [InlineData(PartKind.Radiator, "fill", RepairTool.Jug)]
+        [InlineData(PartKind.AirSystem, "bleed", RepairTool.PressureGauge)]
+        public void EachStepHasItsTool(PartKind kind, string step, RepairTool tool) =>
+            Assert.Equal(tool, RepairRecipe.Of(kind).Single(s => s.TextKey == step).Tool.Tool);
+
+        [Theory]
+        [InlineData(PartKind.Wheel, RepairTool.PressureGauge)]
+        [InlineData(PartKind.Wipers, RepairTool.Multimeter)]
+        [InlineData(PartKind.Door, RepairTool.Caliper)]
+        public void NeedleStopsAtTheReading(PartKind kind, RepairTool tool)
+        {
+            float End(double value)
+            {
+                ToolUse use = ToolMotion.MeterOf(kind, new PartReading(value, 8));
+                Assert.Equal(tool, use.Tool);
+                return ToolMotion.At(use, 1, Face).NeedleDegrees;
+            }
+            Assert.Equal(-120, End(0), 3);
+            Assert.Equal(24, End(8), 3);
+            Assert.Equal(-48, End(4), 3);
+            Assert.Equal(120, End(80), 3);
+        }
+
+        [Fact]
+        public void GaugeEmptiesWhenTheAirIsLetOut()
+        {
+            ToolUse bleed = RepairRecipe.Of(PartKind.AirSystem)[0].Tool;
+            Assert.Equal(24, ToolMotion.At(bleed, 0, Face).NeedleDegrees, 3);
+            Assert.Equal(-120, ToolMotion.At(bleed, 1, Face).NeedleDegrees, 3);
+        }
+
+        [Fact]
+        public void ToolsMoveWithoutJumping()
+        {
+            foreach (RepairTool tool in Enum.GetValues<RepairTool>().Where(t => t != RepairTool.None))
+            {
+                var use = new ToolUse(tool, 0, 1);
+                Assert.Equal(0, ToolMotion.At(use, 0, Face).Scale);
+                ToolPose before = ToolMotion.At(use, 0, Face);
+                for (float progress = 0; progress <= 1; progress += 0.001f)
+                {
+                    ToolPose now = ToolMotion.At(use, progress, Face);
+                    Assert.True(Vector3.Distance(before.Offset, now.Offset) < 0.03f, $"{tool} pula em {progress}");
+                    Assert.True(Math.Abs(before.TurnDegrees - now.TurnDegrees) < 5 && Math.Abs(before.NeedleDegrees - now.NeedleDegrees) < 5, $"{tool} gira de uma vez em {progress}");
+                    before = now;
+                }
+            }
+            Assert.Equal(default, ToolMotion.At(default, 0.5f, Face));
+        }
+
+        [Fact]
+        public void ImpactWrenchTouchesEveryNutOnce()
+        {
+            var nuts = Enumerable.Range(0, 8).Select(i => ToolMotion.At(new ToolUse(RepairTool.ImpactWrench), (i + 0.6f) / 8, Face).Offset).ToArray();
+            Assert.All(nuts, n => Assert.Equal(0, n.Z, 3));
+            Assert.All(nuts, n => Assert.Equal(0.16f, n.Length(), 3));
+            Assert.Equal(8, nuts.Select(Rounded).Distinct().Count());
+        }
+
         [Fact]
         public void EveryReplacementEndsWithThePieceFittingIn()
         {

@@ -24,6 +24,9 @@ namespace PBSLoaderCommonUtils.Partida
 
         static Transform _de;
         static int _geracao = -1, _nPortas = -1;
+        // Até esta distância da parede, um ponto de caminho é degrau de porta.
+        const float DoorStepMetres = 0.8f;
+
         static Bounds _caixa;
         static readonly List<(Vector3 a, Vector3 b)> _segmentos = new();
         static readonly List<Vector3> _pontosSalao = new();
@@ -105,7 +108,7 @@ namespace PBSLoaderCommonUtils.Partida
                 float z0 = float.MaxValue, z1 = float.MinValue;
                 if (pontosDaPorta.TryGetValue(chave, out var pts))
                     foreach (var q in pts)
-                        if (lado * (q.x - _caixa.center.x) > _caixa.extents.x - 0.8f) { z0 = Mathf.Min(z0, q.z); z1 = Mathf.Max(z1, q.z); }
+                        if (lado * (q.x - _caixa.center.x) > _caixa.extents.x - DoorStepMetres) { z0 = Mathf.Min(z0, q.z); z1 = Mathf.Max(z1, q.z); }
                 if (z0 > z1 && p.Jogo != null) z0 = z1 = raiz.InverseTransformPoint(p.Jogo.transform.position).z;
                 if (z0 > z1) continue;
                 pd.Z0 = z0 - 0.42f; pd.Z1 = z1 + 0.42f;
@@ -240,6 +243,20 @@ namespace PBSLoaderCommonUtils.Partida
                 if (d < melhor) { melhor = d; ponto = p; }
             }
             return melhor < float.MaxValue;
+        }
+
+        /// <summary>Como <see cref="PontoMaisProximo"/>, mas sem os pontos junto à parede, que são degraus de porta.</summary>
+        internal static bool NearestAisle(Vector3 l, out Vector3 point)
+        {
+            Atualizar();
+            point = default;
+            float best = float.MaxValue, width = _caixa.extents.x - DoorStepMetres;
+            foreach (var p in _pontosSalao)
+            {
+                float d = new Vector2(p.x - l.x, p.z - l.z).sqrMagnitude;
+                if (d < best && Mathf.Abs(p.x - _caixa.center.x) <= width) { best = d; point = p; }
+            }
+            return best < float.MaxValue;
         }
 
         /// <summary>A porta aberta cuja faixa contém z, do lado indicado (0 = qualquer).</summary>

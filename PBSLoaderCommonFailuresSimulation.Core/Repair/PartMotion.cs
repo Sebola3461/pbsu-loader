@@ -17,10 +17,10 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
 
     /// <summary>
     /// How a unit leaves the body and comes back: <paramref name="Outward"/> and <paramref name="Sideways"/> are unit vectors in
-    /// bus coordinates, and <paramref name="Drop"/> is how far below its place the ground is. Null when there is no ground to
+    /// bus coordinates, <paramref name="Pull"/> is how far out it comes, and <paramref name="Drop"/> is how far below its place the ground is. Null when there is no ground to
     /// leave it on, and then the old one just fades away.
     /// </summary>
-    public readonly record struct UnitPath(Vector3 Outward, Vector3 Sideways, float? Drop);
+    public readonly record struct UnitPath(Vector3 Outward, Vector3 Sideways, float? Drop, float Pull = 0.55f);
 
     /// <summary>
     /// The jack: <paramref name="Outside"/> is 1 beside the bus and 0 under it, <paramref name="Extended"/> goes from closed to
@@ -41,7 +41,7 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
         const float LeverRestDegrees = 12, LeverStrokeDegrees = 22, LeverStrokes = 5;
         const int JackStep = 1, WheelSwapStep = 2, LowerStep = 3, TightenStep = 4;
         const float WheelPullMetres = 0.75f, WheelRollMetres = 1.5f, LyingHeightMetres = 0.16f;
-        const float UnitInsideMetres = 0.2f, UnitProudMetres = 0.05f, UnitOutMetres = 0.55f, UnitAsideMetres = 0.9f;
+        const float UnitInsideMetres = 0.2f, UnitProudMetres = 0.05f, UnitAsideMetres = 0.9f;
         const float WiperLiftDegrees = 14, WiperPullMetres = 0.7f, WiperDropMetres = 1.1f;
 
         /// <summary>
@@ -86,13 +86,13 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
             float swap = stage - replace;
             float aside = Ease(swap, 0.3f, 0.55f);
             float pulled = (UnitInsideMetres + UnitProudMetres) * Ease(stage, 0, Math.Max(replace, 0.1f)) - UnitInsideMetres
-                + (UnitOutMetres - UnitProudMetres) * Ease(swap, 0.1f, 0.3f);
+                + (path.Pull - UnitProudMetres) * Ease(swap, 0.1f, 0.3f);
             PiecePose old = Unit(path, pulled, -aside, aside, path.Drop.HasValue ? 1 : 1 - Ease(swap, 0.4f, 0.55f));
             if (swap < 0.45f) return new SwapScene(old, PiecePose.Hidden);
 
             float away = 1 - Ease(swap, 0.55f, 0.75f);
             float closed = steps > replace + 1 ? Ease(stage, replace + 1, steps) : Ease(swap, 0.9f, 1);
-            float outside = UnitProudMetres + (UnitOutMetres - UnitProudMetres) * (1 - Ease(swap, 0.75f, 0.9f)) - (UnitInsideMetres + UnitProudMetres) * closed;
+            float outside = UnitProudMetres + (path.Pull - UnitProudMetres) * (1 - Ease(swap, 0.75f, 0.9f)) - (UnitInsideMetres + UnitProudMetres) * closed;
             return new SwapScene(old, Unit(path, outside, away, away, Ease(swap, 0.45f, 0.5f)));
         }
 
@@ -132,7 +132,7 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
             return new SwapScene(old, new PiecePose(new Vector3(0, 0, WiperPullMetres * away), lowering, Ease(swap, 0.45f, 0.55f)));
         }
 
-        static float Ease(float value, float from, float to)
+        internal static float Ease(float value, float from, float to)
         {
             float t = Math.Clamp((value - from) / (to - from), 0, 1);
             return t * t * (3 - 2 * t);

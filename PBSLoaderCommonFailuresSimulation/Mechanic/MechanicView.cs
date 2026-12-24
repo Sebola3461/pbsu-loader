@@ -23,6 +23,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         readonly MechanicBench _bench = new();
         readonly PartAnimator _animator = new();
         readonly RepairSounds _sounds = new();
+        readonly ToolView _tools = new();
         IServicedBus? _bus;
         PartMarkers? _markers;
         bool _walking;
@@ -47,6 +48,8 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         internal VehiclePart? Aimed { get; private set; }
 
         internal int AnimationsRunning => _animator.RunningCount;
+
+        internal RepairTool ToolShowing => _tools.Showing;
 
         internal bool SoundPlaying => _sounds.IsPlaying;
 
@@ -73,6 +76,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         {
             _animator.Clear();
             _sounds.Stop();
+            _tools.Clear();
             _markers?.Destroy();
             _markers = null;
             _bus = null;
@@ -118,6 +122,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             if (outcome == BenchOutcome.Replaced) _animator.Finish(Aimed!.Value);
             _animator.Frame(bus, _bench, Time.deltaTime);
             _sounds.Frame(bus.Root, aimed, _bench.Progress > 0 ? step : null, outcome is BenchOutcome.StepDone or BenchOutcome.Replaced ? step : null, Time.deltaTime);
+            _tools.Frame(bus, Aimed, _bench.Progress > 0 ? ToolFor(bus, Aimed!.Value, step) : null, (float)_bench.Progress, outcome == BenchOutcome.Measured, Time.deltaTime);
             if (aimed is not PartSpot spot) return;
             if (outcome == BenchOutcome.Replaced)
             {
@@ -127,6 +132,8 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             }
             AndarAPe.Offer(Prompt(bus, spot, allowed));
         }
+
+        static ToolUse ToolFor(IServicedBus bus, VehiclePart part, RepairStep? step) => step?.Tool ?? ToolMotion.MeterOf(part.Kind, bus.Read(part));
 
         bool CanWorkOn(IServicedBus bus, VehiclePart part) => !_bench.IsMeasured(part) || !RepairRecipe.NeedsSecuredBus(part.Kind) || bus.Secured;
 

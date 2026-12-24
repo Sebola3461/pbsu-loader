@@ -16,6 +16,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         const float StoppedKmh = 1f;
         const float JackBehindWheelMetres = 0.8f, JackInsideFraction = 0.85f, JackIntoChassisMetres = 0.06f;
         const float DoorCylinderBelowTopMetres = 0.3f;
+        const float DialAboveMetres = 0.3f, DialOutMetres = 0.06f, DialTowardsMechanicMetres = 0.28f, DialBelowCeilingMetres = 0.25f, CeilingPullMetres = 0.3f, BoltsWithinMetres = 0.25f, WiperBaseMetres = 0.05f;
 
         readonly FailureSession _session;
 
@@ -53,12 +54,36 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         {
             if (PartModels.Of(part.Kind) is not PartModel model) return null;
             Box box = Spots.First(s => s.Part == part).Box;
-            Vector3 center = box.Center.ToUnity();
-            if (part.Kind == PartKind.Door) center.y += box.Size.Y / 2f - DoorCylinderBelowTopMetres;
-            var outward = PartLayout.OutwardOf(box, AndarAPe.BodyBounds.center.ToNumerics());
+            Vector3 center = WorkCenter(part, box);
+            var outward = OutwardOf(box);
             var sideways = outward.Z != 0f ? System.Numerics.Vector3.UnitX : System.Numerics.Vector3.UnitZ;
             var path = new UnitPath(outward, sideways, outward.Y != 0f ? null : DropFrom(center, model));
+            // Do teto, a peça baixada até o fim passaria por baixo do olhar do mecânico.
+            if (outward.Y < 0f) path = path with { Pull = CeilingPullMetres };
             return new PartPieces(System.Array.Empty<MeshRenderer>(), System.Array.Empty<MeshRenderer>(), center, 1f, Unit: new PartUnit(model, path, FacingOf(path, center)));
+        }
+
+        static Vector3 WorkCenter(VehiclePart part, Box box) =>
+            box.Center.ToUnity() + (part.Kind == PartKind.Door ? Vector3.up * (box.Size.Y / 2f - DoorCylinderBelowTopMetres) : Vector3.zero);
+
+        static System.Numerics.Vector3 OutwardOf(Box box) => PartLayout.OutwardOf(box, AndarAPe.BodyBounds.center.ToNumerics());
+
+        public ToolPlace ToolPlaceOf(VehiclePart part)
+        {
+            Box box = Spots.First(s => s.Part == part).Box;
+            Vector3 outward = OutwardOf(box).ToUnity(), size = box.Size.ToUnity(), center = WorkCenter(part, box);
+            float halfDepth = Mathf.Abs(Vector3.Dot(size, outward)) / 2f, ground = center.y - GroundHeight();
+            float width = Mathf.Abs(outward.x) > 0.5f ? size.z : size.x, height = Mathf.Abs(outward.y) > 0.5f ? size.z : size.y;
+            var face = new ToolFace(width / 2f, height / 2f, DialAboveMetres, outward.y != 0f ? DialTowardsMechanicMetres : DialOutMetres, ground);
+            return part.Kind switch
+            {
+                // As porcas ficam no fundo do aro, e o mostrador na frente do pneu.
+                PartKind.Wheel => new ToolPlace(center, outward, face with { DialOut = halfDepth + DialOutMetres }),
+                PartKind.Door => new ToolPlace(center + outward * halfDepth, outward, face with { HalfWidth = BoltsWithinMetres, HalfHeight = BoltsWithinMetres / 2f, DialHeight = -DialAboveMetres }),
+                PartKind.Wipers when WiperPieces() is PartPieces wipers => new ToolPlace(wipers.Pivot, outward, face with { HalfHeight = WiperBaseMetres, DialHeight = wipers.Side * DialAboveMetres }),
+                PartKind.AirConditioner => new ToolPlace(center + outward * halfDepth, outward, face with { DialHeight = -DialBelowCeilingMetres, DialOut = DialOutMetres }),
+                _ => new ToolPlace(center + outward * halfDepth, outward, face),
+            };
         }
 
         // Motor e câmbio debaixo do piso ficam ao comprido, com a capa seca do câmbio virada para o motor.

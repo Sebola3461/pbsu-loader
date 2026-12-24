@@ -327,6 +327,7 @@ if (AndarAPe.InteractHeld) progresso += Time.deltaTime / 5f;
 ```
 
 `AndarAPe.BodyBounds` e `AndarAPe.DoorBounds(porta)` dão a carroceria e o vão de cada porta em coordenadas de `Veiculo.Raiz`.
+`AndarAPe.NearestAisle(ponto)` dá o ponto do corredor mais perto, na altura do piso, ou null se não dá para andar por dentro.
 
 ## Mídia: texturas, sons e modelos
 

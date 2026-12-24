@@ -28,7 +28,7 @@ namespace PBSLoaderCommonFailuresSimulation
     {
         const string Flag = "--pbsloadercommonfailuressimulation-autoteste";
         const string Owner = PBSLoaderCommonFailuresSimulationMod.ModName + ".Teste";
-        const float DriveSeconds = 6f, StopSeconds = 4f, DriveThrottle = 0.5f, ClutchSeconds = 1f, WorkTimeMultiplier = 0.2f, EyeHeight = 1.55f;
+        const float DriveSeconds = 6f, StopSeconds = 4f, DriveThrottle = 0.5f, ClutchSeconds = 1f, WorkTimeMultiplier = 0.2f, EyeHeight = 1.55f, WorkingMetres = 1.3f;
 
         readonly FailureSession _session;
         readonly MechanicView _mechanic;
@@ -56,13 +56,26 @@ namespace PBSLoaderCommonFailuresSimulation
             ("cambio", GearFault), ("calor", Overheat), ("motor", DeadEngine), ("desligar", TurnedOff), ("mecanico", MechanicWork), ("animacao", SwapAnimations),
         };
 
+        /// <summary>Peças citadas no argumento (<c>animacao,Engine</c>); vazio filma todas.</summary>
+        HashSet<PartKind> _filmed = new();
+
+        // Quem escreve em outra janela quando o jogo abre acaba mandando teclas para ele, e elas mexem no ônibus.
+        int _keysReceived;
+
+        void CountKeys()
+        {
+            if (Input.anyKeyDown) _keysReceived++;
+        }
+
         FailureEngine Engine => _session.Engine!;
 
         static bool LightIsOn => DrivingPanel.Engine?.Invoke() is { CheckVehicle: true };
 
         IEnumerator Run(string[] chosen)
         {
+            _filmed = chosen.Where(c => Enum.TryParse(c, true, out PartKind _)).Select(c => Enum.Parse<PartKind>(c, true)).ToHashSet();
             Directory.CreateDirectory(_folder);
+            Sdk.Quadro += CountKeys;
             while (Sdk.Fase != Fase.Dirigindo || _session.Engine == null) yield return null;
             yield return new WaitForSeconds(3f);
             Note($"{Veiculo.Nome}: {Veiculo.Rodas.Todas.Count} rodas, portas [{string.Join(", ", Veiculo.Portas.Todas)}], AC {Veiculo.Cabine.TemArCondicionado}, ar {Ar.Simulando}");
@@ -291,7 +304,7 @@ namespace PBSLoaderCommonFailuresSimulation
             _mechanic.HoldingKey = () => _holding;
             foreach (VehiclePart part in new VehiclePart[] { new(PartKind.Wheel, 0), new(PartKind.Wheel, Veiculo.Rodas.Todas.Count - 1), new(PartKind.Wipers, 0), new(PartKind.Door, 0), new(PartKind.Radiator, 0),
                 new(PartKind.Engine, 0), new(PartKind.Gearbox, 0), new(PartKind.AirSystem, 0), new(PartKind.AirConditioner, 0) })
-                if (_mechanic.Bus!.Spots.Any(s => s.Part == part)) yield return FilmSwap(part);
+                if (_mechanic.Bus!.Spots.Any(s => s.Part == part) && (_filmed.Count == 0 || _filmed.Contains(part.Kind))) yield return FilmSwap(part);
             _mechanic.HoldingKey = () => AndarAPe.InteractHeld;
             AndarAPe.Subir(true);
         }
@@ -305,8 +318,16 @@ namespace PBSLoaderCommonFailuresSimulation
             yield return LookFor(spot, 0.3f);
             _mechanic.TimeMultiplier = WorkTimeMultiplier;
             _holding = true;
-            yield return LookFor(spot, (float)MechanicBench.MeasureSeconds * WorkTimeMultiplier + 0.2f);
+            float measuring = (float)MechanicBench.MeasureSeconds * WorkTimeMultiplier;
+            RepairTool meter = ToolMotion.MeterOf(part.Kind, _session.Read(part)).Tool;
+            yield return LookFor(spot, measuring * 0.7f);
+            Check(_mechanic.ToolShowing == meter, $"{part.Kind} {part.Index}: mede com {meter}");
+            Check((Camera.main.cullingMask & ~LayerMask.GetMask("UI")) != 0, $"{part.Kind} {part.Index}: a câmera continua desenhando o mundo");
+            yield return LookFor(spot, measuring * 0.3f + 0.2f);
             _holding = false;
+            yield return LookFor(spot, 0.1f);
+            Check(_mechanic.ToolShowing == meter, $"{part.Kind} {part.Index}: o ponteiro fica para ler");
+            ScreenCapture.CaptureScreenshot(Path.Combine(_folder, $"troca-{part.Kind}{part.Index}-medida.png"));
             yield return LookFor(spot, 0.1f);
             _mechanic.TimeMultiplier = 0.4;
             IReadOnlyList<RepairStep> steps = RepairRecipe.Of(part.Kind);
@@ -332,27 +353,31 @@ namespace PBSLoaderCommonFailuresSimulation
             string name = $"{spot.Part.Kind}{spot.Part.Index}-{index}";
             float seconds = (float)(step.Seconds * _mechanic.TimeMultiplier), past = 0f;
             _holding = true;
-            foreach (float moment in step.TextKey == "replace" ? new[] { 0.3f, 0.55f, 0.85f } : new[] { 0.9f })
+            foreach (float moment in step.TextKey == "replace" ? new[] { 0.3f, 0.55f, 0.85f } : new[] { 0.7f })
             {
                 yield return LookFor(spot, seconds * (moment - past));
                 past = moment;
                 ScreenCapture.CaptureScreenshot(Path.Combine(_folder, $"troca-{name}-{moment * 100:0}.png"));
                 yield return null;
             }
+            // Antes disso a tampa do radiador ainda pode estar tocando.
+            yield return LookFor(spot, seconds * (0.9f - past));
+            past = 0.9f;
+            Check(_mechanic.ToolShowing == step.Tool.Tool, $"{name}: ferramenta {step.Tool.Tool}");
             Check(_mechanic.SoundPlaying == (step.Sound != RepairSound.None), $"{name}: som {step.Sound}");
             if (pieces != null) Check(_mechanic.AnimationsRunning == 1 && pieces.All.All(r => r.forceRenderingOff), $"{name}: a cópia anima e a original fica escondida");
             yield return LookFor(spot, seconds * (1f - past) + 0.15f);
             _holding = false;
-            yield return LookFor(spot, 0.2f);
-            Check(!_mechanic.SoundPlaying, $"{name}: o som para ao soltar");
+            yield return LookFor(spot, 0.3f);
+            Check(!_mechanic.SoundPlaying && _mechanic.ToolShowing == RepairTool.None, $"{name}: o som para e a ferramenta sai ao soltar");
         }
 
         // Mira de novo a cada quadro: um toque no mouse durante o teste desviaria a câmera da peça.
-        IEnumerator LookFor(PartSpot spot, float seconds)
+        IEnumerator LookFor(PartSpot spot, float seconds, float metres = 2f)
         {
             for (float end = Time.time + seconds; Time.time < end;)
             {
-                Look(spot, metres: 2f);
+                Look(spot, metres);
                 yield return null;
             }
         }
@@ -385,31 +410,31 @@ namespace PBSLoaderCommonFailuresSimulation
             Check(Veiculo.Motor.Ligado, "motor pega depois da troca");
             Look(SpotOf(wheel));
             yield return new WaitForSeconds(0.3f);
-            yield return Hold(MechanicBench.MeasureSeconds);
+            yield return Hold(SpotOf(wheel), MechanicBench.MeasureSeconds);
             int historyBefore = _session.History.Count;
-            foreach (RepairStep step in RepairRecipe.Of(PartKind.Wheel)) yield return Hold(step.Seconds);
+            foreach (RepairStep step in RepairRecipe.Of(PartKind.Wheel)) yield return Hold(SpotOf(wheel), step.Seconds);
             yield return Screenshot("mecanico-recusado");
             Check(_session.History.Count == historyBefore, "com o motor ligado a roda não é trocada");
         }
 
         IEnumerator WorkOn(VehiclePart part, bool screenshots)
         {
-            Look(SpotOf(part));
-            yield return new WaitForSeconds(0.4f);
+            PartSpot spot = SpotOf(part);
+            yield return LookFor(spot, 0.4f, WorkingMetres);
             Check(_mechanic.Aimed == part, $"{part.Kind} {part.Index}: olhando de perto, a peça é a escolhida ({_mechanic.Aimed?.Kind} {_mechanic.Aimed?.Index})");
-            yield return Hold(MechanicBench.MeasureSeconds);
+            yield return Hold(spot, MechanicBench.MeasureSeconds);
             PartReading reading = _session.Read(part);
             Note($"    {part.Kind} {part.Index}: {FailureTexts.Measure(part.Kind, reading)}");
             if (screenshots) yield return Screenshot("mecanico-" + part.Kind);
-            foreach (RepairStep step in RepairRecipe.Of(part.Kind)) yield return Hold(step.Seconds);
+            foreach (RepairStep step in RepairRecipe.Of(part.Kind)) yield return Hold(spot, step.Seconds);
         }
 
-        IEnumerator Hold(double seconds)
+        IEnumerator Hold(PartSpot spot, double seconds)
         {
             _holding = true;
-            yield return new WaitForSeconds((float)seconds * WorkTimeMultiplier + 0.2f);
+            yield return LookFor(spot, (float)seconds * WorkTimeMultiplier + 0.2f, WorkingMetres);
             _holding = false;
-            yield return new WaitForSeconds(0.1f);
+            yield return LookFor(spot, 0.1f, WorkingMetres);
         }
 
         PartSpot SpotOf(VehiclePart part) => _mechanic.Bus!.Spots.First(s => s.Part == part);
@@ -418,7 +443,7 @@ namespace PBSLoaderCommonFailuresSimulation
         /// Põe o jogador do lado de fora, de frente para a peça. O andar a pé não tem comando público de posição, então o
         /// teste escreve nos campos internos dele.
         /// </summary>
-        void Look(PartSpot spot, float metres = 1.3f, float sideways = 0f)
+        void Look(PartSpot spot, float metres = WorkingMetres, float sideways = 0f)
         {
             Transform root = _mechanic.Bus!.Root;
             Bounds body = AndarAPe.BodyBounds;
@@ -525,7 +550,7 @@ namespace PBSLoaderCommonFailuresSimulation
         {
             if (!passed) _failed++;
             Note((passed ? "ok     " : "FALHOU ") + what);
-            if (!passed) Note($"    elétrica {Veiculo.EletricaLigada}, motor {Veiculo.Motor.Ligado} ({Veiculo.Motor.Rpm:0} rpm), limpador {Veiculo.Cabine.Limpadores}, fase {Sdk.Fase}, jogo em foco {Application.isFocused}");
+            if (!passed) Note($"    elétrica {Veiculo.EletricaLigada}, motor {Veiculo.Motor.Ligado} ({Veiculo.Motor.Rpm:0} rpm), limpador {Veiculo.Cabine.Limpadores}, fase {Sdk.Fase}, jogo em foco {Application.isFocused}, teclas recebidas {_keysReceived}");
         }
 
         void Note(string line)

@@ -13,6 +13,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         bool Secured { get; }
         /// <summary>The pieces of the model that make up the part, or null when it has none of its own.</summary>
         PartPieces? PiecesOf(VehiclePart part);
+        ToolPlace ToolPlaceOf(VehiclePart part);
         /// <summary>Raises the corner of a wheel with the jack, from 0 (on the ground) to 1.</summary>
         void Raise(VehiclePart wheel, float amount);
         PartReading Read(VehiclePart part);

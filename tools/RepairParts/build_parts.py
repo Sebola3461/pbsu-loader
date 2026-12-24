@@ -1,8 +1,10 @@
-"""Gera os modelos .3ds das peças do mecânico e a textura que eles dividem.
+"""Gera os modelos .3ds das peças e das ferramentas do mecânico e a textura que eles dividem.
 
 Uso: python build_parts.py <pasta de saída> [pasta para .obj de conferência]
 
 Eixos do arquivo: x para o lado, y para fora do ônibus, z para cima, em metros, com a origem no centro da peça.
+Nas ferramentas a origem é o ponto que trabalha: o centro do mostrador, a ponta do soquete, o bico do galão. Quem olha para
+a face de fora vê x crescer para a esquerda.
 O leitor .3ds do jogo ignora a cor do material e recalcula as normais: a cor vem da textura, e as quinas vivas são
 vértices repetidos.
 """
@@ -15,8 +17,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 TEXTURE = "pbsl_parts.png"
-TILES = ("iron", "aluminium", "steel", "rubber", "fins", "tank", "grille", "plastic", "brass", "red", "bolts", "label")
+TILES = ("iron", "aluminium", "steel", "rubber", "fins", "tank", "grille", "plastic", "brass", "red", "bolts", "label",
+         "dial", "yellow", "orange", "jug")
 COLUMNS, TILE = 4, 256
+# Iguais a ToolMotion: varredura do ponteiro e lugar da marca de normal.
+NEEDLE_SWEEP, NORMAL_ON_DIAL = 240, 0.6
+DIAL_FRONT = 0.03
 
 
 class Part:
@@ -61,6 +67,14 @@ class Part:
             disc = [center] + [center + p * r for p in ring]
             flat = [(0.5, 0.5)] + [(0.5 + math.cos(t) / 2, 0.5 + math.sin(t) / 2) for t in np.linspace(0, 2 * math.pi, sides + 1)]
             self._add(disc, flat, [(0, i, i + 1)[::1] if order > 0 else (0, i + 1, i) for i in range(1, sides + 1)], cap or tile)
+
+    def dial(self, radius):
+        """Mostrador redondo de ponteiro, virado para fora, com a escala de pé para quem olha."""
+        self.tube((0, 0, 0), (0, DIAL_FRONT, 0), radius + 0.008, "steel", sides=32)
+        turns = [2 * math.pi * i / 32 for i in range(33)]
+        points = [(0, DIAL_FRONT + 0.001, 0)] + [(radius * math.sin(t), DIAL_FRONT + 0.001, radius * math.cos(t)) for t in turns]
+        uvs = [(0.5, 0.5)] + [(0.5 - math.sin(t) / 2, 0.5 + math.cos(t) / 2) for t in turns]
+        self._add(points, uvs, [(0, i, i + 1) for i in range(1, 33)], "dial")
 
     def hose(self, points, radius, tile="rubber"):
         for a, b in zip(points, points[1:]):
@@ -160,7 +174,105 @@ def air_conditioner():
     return p
 
 
+def pressure_gauge():
+    p = Part()
+    p.dial(0.09)
+    p.tube((0, 0.012, -0.09), (0, 0.012, -0.13), 0.014, "brass", sides=12)
+    p.hose([(0, 0.012, -0.13), (0.012, 0.012, -0.18), (0.004, 0, -0.24), (0, -0.05, -0.29)], 0.009)
+    return p
+
+
+def multimeter():
+    p = Part()
+    p.box((0, -0.005, -0.07), (0.23, 0.05, 0.38), "yellow")
+    p.box((0, -0.004, -0.07), (0.205, 0.054, 0.355), "plastic")
+    p.dial(0.09)
+    p.tube((0, 0.02, -0.17), (0, 0.035, -0.17), 0.034, "rubber")
+    p.box((0, 0.038, -0.158), (0.008, 0.006, 0.026), "yellow")
+    for x, color in ((-0.07, "red"), (0.07, "rubber")):
+        p.tube((x, 0.02, -0.23), (x, 0.035, -0.23), 0.01, "brass", sides=12)
+        p.hose([(x, 0.03, -0.23), (x, 0.05, -0.27), (x * 0.7, 0.03, -0.34), (x * 0.5, -0.04, -0.4)], 0.005, color)
+    return p
+
+
+def caliper():
+    p = Part()
+    p.dial(0.09)
+    p.box((-0.03, 0, -0.085), (0.5, 0.012, 0.03), "steel")
+    p.box((0.2, 0, -0.14), (0.028, 0.014, 0.13), "steel")
+    p.box((0.075, 0, -0.14), (0.028, 0.014, 0.13), "steel")
+    p.box((0.03, 0.004, -0.085), (0.13, 0.022, 0.05), "aluminium")
+    p.tube((0, 0.004, -0.108), (0, 0.004, -0.125), 0.012, "steel", sides=12)
+    return p
+
+
+def needle():
+    p = Part()
+    p.box((0, DIAL_FRONT + 0.005, 0.025), (0.007, 0.003, 0.09), "red")
+    p.tube((0, DIAL_FRONT, 0), (0, DIAL_FRONT + 0.009, 0), 0.01, "rubber", sides=16)
+    return p
+
+
+def impact_wrench():
+    p = Part()
+    p.tube((0, -0.02, 0), (0, 0.045, 0), 0.022, "steel", sides=16)
+    p.tube((0, 0.045, 0), (0, 0.075, 0), 0.014, "steel", sides=12)
+    p.tube((0, 0.07, 0), (0, 0.11, 0), 0.03, "iron", end_radius=0.046)
+    p.tube((0, 0.11, 0), (0, 0.24, 0), 0.046, "orange", cap="bolts", sides=24)
+    p.box((0, 0.185, -0.105), (0.036, 0.05, 0.15), "rubber")
+    p.box((0, 0.152, -0.06), (0.016, 0.02, 0.03), "red")
+    p.box((0, 0.185, -0.19), (0.05, 0.062, 0.022), "iron")
+    p.tube((0, 0.185, -0.2), (0, 0.185, -0.23), 0.012, "brass", sides=12)
+    p.hose([(0, 0.185, -0.23), (0.01, 0.2, -0.32), (0.05, 0.2, -0.42), (0.13, 0.16, -0.5)], 0.01)
+    return p
+
+
+def ratchet():
+    p = Part()
+    p.tube((0, -0.01, 0), (0, 0.04, 0), 0.018, "steel", sides=16)
+    p.tube((0, 0.036, 0), (0, 0.066, 0), 0.032, "steel", sides=24)
+    p.tube((0, 0.051, -0.028), (0, 0.051, -0.17), 0.01, "steel", sides=12)
+    p.tube((0, 0.051, -0.15), (0, 0.051, -0.29), 0.016, "red", sides=16)
+    p.tube((0, 0.051, -0.29), (0, 0.051, -0.3), 0.017, "rubber", sides=16)
+    return p
+
+
+def jug():
+    p = Part()
+    p.box((0.2, 0, -0.13), (0.2, 0.13, 0.26), "jug")
+    p.box((0.2, 0, 0.008), (0.15, 0.09, 0.016), "jug")
+    p.tube((0.13, 0, 0), (0.06, 0, 0.012), 0.024, "jug", sides=16)
+    p.tube((0.06, 0, 0.012), (0, 0, 0), 0.018, "rubber", end_radius=0.013, sides=16)
+    for x in (0.16, 0.26):
+        p.box((x, 0, 0.035), (0.022, 0.026, 0.05), "jug")
+    p.box((0.21, 0, 0.066), (0.122, 0.026, 0.02), "jug")
+    return p
+
+
+def bucket():
+    p = Part()
+    p.tube((0, 0, 0), (0, 0, 0.24), 0.11, "yellow", end_radius=0.15, cap="tank", sides=28)
+    p.tube((0, 0, 0.225), (0, 0, 0.243), 0.156, "iron", cap="tank", sides=28)
+    handle = [(0.155 * math.cos(t), 0.155 * math.sin(t) * 0.8, 0.235 - 0.02 * math.sin(t)) for t in np.linspace(0, math.pi, 9)]
+    p.hose(handle, 0.005, "steel")
+    return p
+
+
+TOOLS = {"pressure_gauge": pressure_gauge, "multimeter": multimeter, "caliper": caliper, "needle": needle, "impact_wrench": impact_wrench, "ratchet": ratchet,
+         "jug": jug, "bucket": bucket}
 PARTS = {"radiator": radiator, "engine": engine, "gearbox": gearbox, "air_tank": air_tank, "door_cylinder": door_cylinder, "air_conditioner": air_conditioner}
+
+
+def draw_dial(draw):
+    middle, dark = TILE / 2, (28, 29, 32)
+
+    def tick(fraction, inner, width, color=dark):
+        turn = math.radians((fraction - 0.5) * NEEDLE_SWEEP)
+        draw.line([(middle + r * math.sin(turn), middle - r * math.cos(turn)) for r in (inner, 116)], fill=color, width=width)
+
+    for i in range(41):
+        tick(i / 40, 90 if i % 4 == 0 else 103, 6 if i % 4 == 0 else 3)
+    tick(NORMAL_ON_DIAL, 76, 13, (24, 128, 62))
 
 
 def texture():
@@ -168,7 +280,8 @@ def texture():
     sheet = Image.new("RGB", (COLUMNS * TILE, rows * TILE))
     random = np.random.default_rng(7)
     colors = {"iron": (72, 74, 78), "aluminium": (168, 172, 176), "steel": (128, 132, 138), "rubber": (30, 30, 32), "fins": (120, 124, 128), "tank": (38, 60, 96),
-              "grille": (58, 60, 63), "plastic": (196, 197, 192), "brass": (176, 138, 66), "red": (150, 34, 28), "bolts": (150, 154, 158), "label": (150, 34, 28)}
+              "grille": (58, 60, 63), "plastic": (196, 197, 192), "brass": (176, 138, 66), "red": (150, 34, 28), "bolts": (150, 154, 158), "label": (150, 34, 28),
+              "dial": (238, 238, 232), "yellow": (222, 170, 28), "orange": (206, 92, 24), "jug": (56, 104, 168)}
     for index, name in enumerate(TILES):
         noise = Image.fromarray((random.normal(0, 1, (TILE, TILE)) * 12 + 128).clip(0, 255).astype("uint8")).filter(ImageFilter.GaussianBlur(1.2))
         grain = (np.asarray(noise, float) - 128)[..., None]
@@ -194,6 +307,10 @@ def texture():
             draw.rectangle((40, 84, TILE - 40, 172), outline=(214, 208, 196), width=5)
             for y in (108, 128, 148):
                 draw.line((62, y, TILE - 62, y), fill=(214, 208, 196), width=6)
+        elif name == "dial":
+            draw_dial(draw)
+            sheet.paste(tile, (index % COLUMNS * TILE, index // COLUMNS * TILE))
+            continue
         edge = Image.new("L", (TILE, TILE), 150)
         ImageDraw.Draw(edge).rectangle((9, 9, TILE - 10, TILE - 10), fill=255)
         shade = np.asarray(edge.filter(ImageFilter.GaussianBlur(7)), float)[..., None] / 255
@@ -232,7 +349,7 @@ def main():
     output = sys.argv[1]
     os.makedirs(output, exist_ok=True)
     texture().save(os.path.join(output, TEXTURE), optimize=True)
-    for name, build in PARTS.items():
+    for name, build in {**PARTS, **TOOLS}.items():
         part = build()
         with open(os.path.join(output, name + ".3ds"), "wb") as file:
             file.write(to_3ds(name, part))

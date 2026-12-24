@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using PBSLoaderCommonInterface.Localization;
 
-[assembly: MelonInfo(typeof(PBSLoaderCommonInterface.PBSLoaderCommonInterfaceMod), "PBSLoaderCommonInterface", "0.18.0", "nzrn")]
+[assembly: MelonInfo(typeof(PBSLoaderCommonInterface.PBSLoaderCommonInterfaceMod), "PBSLoaderCommonInterface", "0.19.0", "nzrn")]
 [assembly: MelonGame(null, "Proton Bus Simulator")]
 
 namespace PBSLoaderCommonInterface
@@ -77,6 +77,7 @@ namespace PBSLoaderCommonInterface
                 if (TelaAlt.TeclaCarroceria.Combinacao.Vazia) TelaAlt.TeclaCarroceria.Definir(TelaAlt.TeclaCarroceria.Padrao);
                 carroceriaNoAlt.Value = true;
             }
+            MapScreen.MapScreen.RegisterShortcut();
             BloqueioScrollCamera.Instalar();
             Theme.CriarPreferencias(cat);
             Som.CriarPreferencias(cat);
@@ -168,6 +169,12 @@ namespace PBSLoaderCommonInterface
                 Som.Iniciar();
                 Som.Atualizar();
                 Som.Musica(_ativo.Value && EmMenu());
+            }
+            using (Desempenho.Medir("mapa"))
+            {
+                Sdk.Seguro(MapScreen.MapSession.Update, "Mapa da viagem");
+                Sdk.Seguro(MapScreen.MapScreen.Update, "Mapa de tela inteira");
+                MapScreen.MapSelfTest.Update();
             }
             using (Desempenho.Medir("painel mods")) TelaMods.Atualizar();
             using (Desempenho.Medir("paineis")) Paineis.Atualizar();

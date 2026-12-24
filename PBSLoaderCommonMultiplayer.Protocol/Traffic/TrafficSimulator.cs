@@ -4,23 +4,27 @@ using System.Linq;
 using System.Numerics;
 using PBSLoaderCommonMultiplayer.Protocol.Messages;
 
-namespace PBSLoaderCommonMultiplayer.Server.Traffic
+namespace PBSLoaderCommonMultiplayer.Protocol.Traffic
 {
-    /// <summary>Configuração do tráfego AI simulado pelo servidor.</summary>
-    internal sealed record TrafficConfig(bool Enabled, int MaxVehicles, float RadiusMetres, int MaxPerPlayer)
+    /// <summary>Configuração do tráfego AI simulado para a sessão.</summary>
+    public sealed record TrafficConfig(bool Enabled, int MaxVehicles, float RadiusMetres, int MaxPerPlayer)
     {
         public static readonly TrafficConfig Default = new(Enabled: true, MaxVehicles: 40, RadiusMetres: 220f, MaxPerPlayer: 24);
     }
 
-    /// <summary>Posição de um jogador ativo usada pelo simulador para spawn, frenagem e envio por raio (AOI).</summary>
-    internal readonly record struct PlayerFocus(Vector3 Position, Vector3 Forward);
+    /// <summary>
+    /// Jogador ativo visto pelo simulador: <see cref="Position"/> serve ao spawn e ao raio de envio, e
+    /// <see cref="Boxes"/> é a área do ônibus em que o tráfego não pode bater. Sem ela, vale um ônibus de 12 m centrado
+    /// na posição.
+    /// </summary>
+    public readonly record struct PlayerFocus(Vector3 Position, Vector3 Forward, IReadOnlyList<FootprintBox>? Boxes = null);
 
     /// <summary>
     /// Simulador autoritativo de tráfego AI em trilhos 1D (sem Unity e sem motor de física). Mantém veículos apenas no
-    /// entorno dos jogadores, respeita distância segura para outros carros/jogadores e para nos semáforos vermelhos pelo
-    /// mesmo <see cref="Protocol.Sync.TrafficLightClock"/> dos clientes.
+    /// entorno dos jogadores, não bate em ônibus de jogador (<see cref="VehicleAvoidance"/>), respeita distância segura para
+    /// outros carros e para nos semáforos vermelhos pelo mesmo <see cref="Protocol.Sync.TrafficLightClock"/> dos clientes.
     /// </summary>
-    internal sealed class TrafficSimulator
+    public sealed class TrafficSimulator
     {
         const float CruiseSpeedMs = 12.2f; // ~44 km/h
         const float BusCruiseSpeedMs = 10.4f; // ~37 km/h
@@ -31,12 +35,10 @@ namespace PBSLoaderCommonMultiplayer.Server.Traffic
         const float DespawnMargin = 75f;
         const float StopLightMinAheadMetres = 1.5f;
         const float StopLightDetectMetres = 12.0f;
-        const float PlayerDetectMetres = 20f;
         const float PeerDetectMetres = 16f;
-        const float PlayerLateralCorridorMetres = 2.6f;
         const float PeerLateralCorridorMetres = 2.1f;
-        const float NonSignalDeadlockSeconds = 15f;
-        const float AbsoluteDeadlockSeconds = 120f;
+        const float DeadlockLimitSeconds = 15f;
+        const float JustifiedWaitLimitSeconds = 120f;
         const byte DistinctCarModels = 32;
         const byte DistinctBusModels = 12;
 
@@ -47,8 +49,8 @@ namespace PBSLoaderCommonMultiplayer.Server.Traffic
             public float Distance;
             public float SpeedMs;
             public float DeadlockSeconds;
-            public float RedLightWaitSeconds;
-            public bool WaitingForLight;
+            public float JustifiedWaitSeconds;
+            public bool WaitJustified;
             public byte Model;
             public bool IsBus;
             public Vector3 Position;
@@ -61,6 +63,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Traffic
         readonly TrafficConfig _config;
         readonly Random _rng;
         readonly List<Agent> _agents = new();
+        readonly List<FootprintBox> _playerBoxes = new();
         ushort _nextId = 1;
         double _spawnCooldown;
 
@@ -89,76 +92,16 @@ namespace PBSLoaderCommonMultiplayer.Server.Traffic
                 return;
             }
 
+            CollectPlayerBoxes(players);
             float despawnSq = (_config.RadiusMetres + DespawnMargin) * (_config.RadiusMetres + DespawnMargin);
 
             // 1. Atualiza cinemática 1D de cada veículo ativo e remove os que saíram do raio ou terminaram a faixa.
             for (int i = _agents.Count - 1; i >= 0; i--)
             {
                 Agent a = _agents[i];
-                if (!a.Lane.Loop && a.Distance >= a.Lane.TotalLength - 1f)
-                {
+                bool finishedLane = !a.Lane.Loop && a.Distance >= a.Lane.TotalLength - 1f;
+                if (finishedLane || MinDistSqToPlayers(a.Position, players) > despawnSq || !Advance(a, dt, serverTimeSeconds))
                     _agents.RemoveAt(i);
-                    continue;
-                }
-                if (MinDistSqToPlayers(a.Position, players) > despawnSq)
-                {
-                    _agents.RemoveAt(i);
-                    continue;
-                }
-
-                (_, _, Vector3 fwd, float speedMult, TrafficFlags blinkers) = a.Lane.Sample(a.Distance);
-                float baseCruise = a.IsBus ? BusCruiseSpeedMs : CruiseSpeedMs;
-                float desired = baseCruise * speedMult;
-
-                bool blocked = IsBlockedAhead(a, fwd, serverTimeSeconds, players, out float matchSpeed, out bool waitingForLight);
-                a.WaitingForLight = waitingForLight;
-                if (blocked) desired = Math.Min(desired, matchSpeed);
-
-                bool braking = desired < a.SpeedMs - 0.6f || (blocked && a.SpeedMs < 1.5f);
-                if (desired > a.SpeedMs)
-                    a.SpeedMs = Math.Min(desired, a.SpeedMs + AccelMs2 * dt);
-                else
-                    a.SpeedMs = Math.Max(desired, a.SpeedMs - BrakeMs2 * dt);
-
-                if (blocked && a.SpeedMs < 0.4f)
-                {
-                    if (waitingForLight)
-                    {
-                        a.DeadlockSeconds = 0f;
-                        a.RedLightWaitSeconds += dt;
-                        if (a.RedLightWaitSeconds >= AbsoluteDeadlockSeconds)
-                        {
-                            _agents.RemoveAt(i);
-                            continue;
-                        }
-                    }
-                    else
-                    {
-                        a.DeadlockSeconds += dt;
-                        if (a.DeadlockSeconds >= NonSignalDeadlockSeconds)
-                        {
-                            _agents.RemoveAt(i);
-                            continue;
-                        }
-                    }
-                }
-                else
-                {
-                    a.DeadlockSeconds = 0f;
-                    a.RedLightWaitSeconds = 0f;
-                    if (!blocked) a.WaitingForLight = false;
-                }
-
-                a.Distance += a.SpeedMs * dt;
-                if (a.Lane.Loop && a.Lane.TotalLength > 0.1f) a.Distance %= a.Lane.TotalLength;
-
-                (Vector3 pos, float yaw, Vector3 nextFwd, _, TrafficFlags nextBlink) = a.Lane.Sample(a.Distance);
-                a.Position = pos;
-                a.YawDegrees = yaw;
-                a.Forward = nextFwd;
-                a.Flags = (a.IsBus ? TrafficFlags.IsBus : TrafficFlags.None)
-                    | (braking ? TrafficFlags.Braking : TrafficFlags.None)
-                    | nextBlink;
             }
 
             // 2. Spawna novos veículos gradualmente em faixas próximas aos jogadores até o limite configurado.
@@ -170,6 +113,80 @@ namespace PBSLoaderCommonMultiplayer.Server.Traffic
                 for (int attempt = 0; attempt < attempts && _agents.Count < _config.MaxVehicles; attempt++)
                     TrySpawnNear(players);
             }
+        }
+
+        void CollectPlayerBoxes(IReadOnlyList<PlayerFocus> players)
+        {
+            _playerBoxes.Clear();
+            foreach (PlayerFocus player in players)
+            {
+                if (player.Boxes != null) _playerBoxes.AddRange(player.Boxes);
+                else _playerBoxes.Add(new FootprintBox(player.Position, player.Forward, VehicleAvoidance.BusHalfLength, VehicleAvoidance.BusHalfWidth, Vector3.Zero));
+            }
+        }
+
+        /// <summary>Anda um passo; falso quando o veículo ficou preso tempo demais e deve sair.</summary>
+        bool Advance(Agent a, float dt, double serverTimeSeconds)
+        {
+            (_, _, Vector3 fwd, float speedMult, _) = a.Lane.Sample(a.Distance);
+            float desired = (a.IsBus ? BusCruiseSpeedMs : CruiseSpeedMs) * speedMult;
+
+            bool redLight = IsRedLightAhead(a, serverTimeSeconds);
+            ObstacleAhead? player = FindPlayerAhead(a, fwd);
+            bool peerBlocks = IsPeerAhead(a, fwd, out float peerSpeed, out bool peerWaitJustified);
+            float limit = peerBlocks ? peerSpeed : float.MaxValue;
+            if (redLight) limit = 0f;
+            if (player is { } obstacle) limit = Math.Min(limit, VehicleAvoidance.AllowedSpeedMs(obstacle));
+
+            bool blocked = limit < desired;
+            a.WaitJustified = redLight || player != null || peerWaitJustified;
+            desired = Math.Min(desired, limit);
+
+            bool braking = desired < a.SpeedMs - 0.6f || (blocked && a.SpeedMs < 1.5f);
+            a.SpeedMs = desired > a.SpeedMs
+                ? Math.Min(desired, a.SpeedMs + AccelMs2 * dt)
+                : Math.Max(desired, a.SpeedMs - BrakeMs2 * dt);
+            if (!KeepsWaiting(a, blocked, dt)) return false;
+
+            Move(a, player, dt, braking);
+            return true;
+        }
+
+        /// <summary>Conta o tempo parado; falso quando passou do limite, mais longo atrás de semáforo ou de ônibus de jogador.</summary>
+        static bool KeepsWaiting(Agent a, bool blocked, float dt)
+        {
+            if (!blocked || a.SpeedMs >= 0.4f)
+            {
+                a.DeadlockSeconds = 0f;
+                a.JustifiedWaitSeconds = 0f;
+                return true;
+            }
+            if (a.WaitJustified)
+            {
+                a.DeadlockSeconds = 0f;
+                a.JustifiedWaitSeconds += dt;
+                return a.JustifiedWaitSeconds < JustifiedWaitLimitSeconds;
+            }
+            a.DeadlockSeconds += dt;
+            return a.DeadlockSeconds < DeadlockLimitSeconds;
+        }
+
+        static void Move(Agent a, ObstacleAhead? player, float dt, bool braking)
+        {
+            float advance = a.SpeedMs * dt;
+            // Ônibus que entra em cima da hora não dá espaço nem para a freada máxima: o carro para onde está.
+            if (player is { } obstacle && advance > obstacle.GapMetres + obstacle.SpeedAlongMs * dt)
+            {
+                advance = 0f;
+                a.SpeedMs = 0f;
+            }
+            a.Distance += advance;
+            if (a.Lane.Loop && a.Lane.TotalLength > 0.1f) a.Distance %= a.Lane.TotalLength;
+
+            (a.Position, a.YawDegrees, a.Forward, _, TrafficFlags blinkers) = a.Lane.Sample(a.Distance);
+            a.Flags = (a.IsBus ? TrafficFlags.IsBus : TrafficFlags.None)
+                | (braking ? TrafficFlags.Braking : TrafficFlags.None)
+                | blinkers;
         }
 
         /// <summary>Seleciona os veículos mais próximos dentro do raio de interesse do jogador.</summary>
@@ -199,64 +216,53 @@ namespace PBSLoaderCommonMultiplayer.Server.Traffic
             return new TrafficBatch(serverTimeMs, states);
         }
 
-        bool IsBlockedAhead(Agent self, Vector3 fwd, double serverTimeSeconds, IReadOnlyList<PlayerFocus> players,
-            out float matchSpeed, out bool blockedByLight)
+        // Só os semáforos vinculados à própria faixa: a via transversal do cruzamento não segura este veículo.
+        static bool IsRedLightAhead(Agent self, double serverTimeSeconds)
         {
-            matchSpeed = float.MaxValue;
-            blockedByLight = false;
-            bool blocked = false;
-            float selfLen = self.IsBus ? 13f : 5.5f;
-
-            // 1. Semáforos vinculados à própria faixa do veículo (evita reagir à via transversal no cruzamento).
-            IReadOnlyList<LaneStop> stops = self.Lane.Stops;
-            for (int s = 0; s < stops.Count; s++)
+            float detect = StopLightDetectMetres + (self.IsBus ? 13f : 5.5f) * 0.35f;
+            foreach (LaneStop stop in self.Lane.Stops)
             {
-                LaneStop stop = stops[s];
                 float ahead = stop.DistanceOnLane - self.Distance;
                 if (self.Lane.Loop && ahead < -self.Lane.TotalLength * 0.5f) ahead += self.Lane.TotalLength;
-                if (ahead < StopLightMinAheadMetres || ahead > StopLightDetectMetres + selfLen * 0.35f) continue;
-                if (!stop.Signal.IsStoppedAt(serverTimeSeconds)) continue;
-                blocked = true;
-                blockedByLight = true;
-                matchSpeed = 0f;
-                return true;
+                if (ahead < StopLightMinAheadMetres || ahead > detect) continue;
+                if (stop.Signal.IsStoppedAt(serverTimeSeconds)) return true;
             }
+            return false;
+        }
 
-            // 2. Jogadores à frente na mesma faixa
-            foreach (PlayerFocus p in players)
-            {
-                Vector3 d = p.Position - self.Position;
-                if (MathF.Abs(d.Y) > 4.5f) continue;
-                float along = d.X * fwd.X + d.Z * fwd.Z;
-                if (along <= 1f || along > PlayerDetectMetres + selfLen * 0.5f) continue;
-                float lateral = MathF.Abs(d.X * -fwd.Z + d.Z * fwd.X);
-                if (lateral > PlayerLateralCorridorMetres) continue;
-                blocked = true;
-                matchSpeed = 0f;
-                return true;
-            }
+        ObstacleAhead? FindPlayerAhead(Agent self, Vector3 fwd)
+        {
+            var probe = new TrafficProbe(self.Position, fwd, self.SpeedMs,
+                self.IsBus ? VehicleAvoidance.BusHalfLength : VehicleAvoidance.CarHalfLength,
+                self.IsBus ? VehicleAvoidance.BusHalfWidth : VehicleAvoidance.CarHalfWidth);
+            return VehicleAvoidance.FindAhead(_playerBoxes, probe, ahead => self.Lane.Sample(self.Distance + ahead).Position);
+        }
 
-            // 3. Outros veículos AI à frente no mesmo sentido e corredor
+        bool IsPeerAhead(Agent self, Vector3 fwd, out float matchSpeed, out bool waitJustified)
+        {
+            matchSpeed = float.MaxValue;
+            waitJustified = false;
+            bool blocked = false;
             foreach (Agent other in _agents)
             {
-                if (other == self) continue;
-                Vector3 d = other.Position - self.Position;
-                if (MathF.Abs(d.Y) > 4.5f) continue;
-                float detect = PeerDetectMetres + (other.IsBus ? 6f : 0f) + (self.IsBus ? 4f : 0f);
-                float along = d.X * fwd.X + d.Z * fwd.Z;
-                if (along <= 0.5f || along > detect) continue;
-                float lateral = MathF.Abs(d.X * -fwd.Z + d.Z * fwd.X);
-                if (lateral > PeerLateralCorridorMetres) continue;
-                float headingDot = fwd.X * other.Forward.X + fwd.Z * other.Forward.Z;
-                if (headingDot < 0.65f) continue;
+                if (other == self || !IsInPeerCorridor(self, other, fwd, out float along)) continue;
                 blocked = true;
                 float stopGap = 9.5f + (other.IsBus ? 4f : 0f) + (self.IsBus ? 3.5f : 0f);
-                float nextSpeed = along <= stopGap ? 0f : other.SpeedMs * 0.85f;
-                if (nextSpeed < matchSpeed) matchSpeed = nextSpeed;
-                if (other.WaitingForLight && along <= stopGap + 4f) blockedByLight = true;
+                matchSpeed = Math.Min(matchSpeed, along <= stopGap ? 0f : other.SpeedMs * 0.85f);
+                if (other.WaitJustified && along <= stopGap + 4f) waitJustified = true;
             }
-
             return blocked;
+        }
+
+        static bool IsInPeerCorridor(Agent self, Agent other, Vector3 fwd, out float along)
+        {
+            Vector3 d = other.Position - self.Position;
+            along = d.X * fwd.X + d.Z * fwd.Z;
+            if (MathF.Abs(d.Y) > VehicleFootprint.MaxHeightGapMetres) return false;
+            float detect = PeerDetectMetres + (other.IsBus ? 6f : 0f) + (self.IsBus ? 4f : 0f);
+            if (along <= 0.5f || along > detect) return false;
+            float lateral = MathF.Abs(d.X * -fwd.Z + d.Z * fwd.X);
+            return lateral <= PeerLateralCorridorMetres && fwd.X * other.Forward.X + fwd.Z * other.Forward.Z >= 0.65f;
         }
 
         void TrySpawnNear(IReadOnlyList<PlayerFocus> players)

@@ -8,7 +8,7 @@ using PBSLoaderCommonMultiplayer.Protocol.Messages;
 using PBSLoaderCommonMultiplayer.Protocol.Sync;
 using PBSLoaderCommonMultiplayer.Protocol.Wire;
 using PBSLoaderCommonMultiplayer.Server.Config;
-using PBSLoaderCommonMultiplayer.Server.Traffic;
+using PBSLoaderCommonMultiplayer.Protocol.Traffic;
 using PBSLoaderCommonMultiplayer.Tests.Content;
 using PBSLoaderCommonMultiplayer.Tests.Server;
 using Xunit;
@@ -183,10 +183,10 @@ namespace PBSLoaderCommonMultiplayer.Tests.Traffic
                 new LanePoint(new Vector3(0, 0, 120), 120, 1f, TrafficFlags.None),
                 new LanePoint(new Vector3(0, 0, 240), 240, 1f, TrafficFlags.None),
             }, loop: true, allowsBuses: false);
-            harness.Session.Traffic = new TrafficSimulator(
+            harness.Session.Traffic = new TrafficPump(new TrafficSimulator(
                 new MapTrafficGraph(new[] { lane }, Array.Empty<TrafficStopSignal>()),
                 new TrafficConfig(true, 4, 220f, 4),
-                seed: 1);
+                seed: 1));
 
             int peer = harness.Join("Ana", vehicle: new VehicleChoice("B.ini", "s.txt", 1));
             Assert.NotEmpty(harness.Transport.To(peer, MessageType.ServerClock));
@@ -261,13 +261,13 @@ namespace PBSLoaderCommonMultiplayer.Tests.Traffic
         }
 
         [Fact]
-        public void TrafficSimulatorDespawnsNonSignalDeadlockButKeepsQueueWaitingForRedLight()
+        public void TrafficSimulatorReleasesTheLaneBehindAParkedBusButKeepsQueueWaitingForRedLight()
         {
             var points = new List<LanePoint>();
             for (int i = 0; i <= 20; i++)
                 points.Add(new LanePoint(new Vector3(0f, 0f, i * 15f), i * 15f, 1f, TrafficFlags.None));
 
-            // 1. Sem semáforo: jogador estacionado na faixa bloqueia o carro AI; após >15 s ele despawna para evitar travamento eterno.
+            // 1. Ônibus de jogador parado na faixa: o carro espera como num semáforo e só sai após 120 s, para a via não travar de vez.
             var openLane = new TrafficLane("livre", points, loop: true, allowsBuses: false);
             var deadlockSim = new TrafficSimulator(
                 new MapTrafficGraph(new[] { openLane }, Array.Empty<TrafficStopSignal>()),
@@ -276,23 +276,26 @@ namespace PBSLoaderCommonMultiplayer.Tests.Traffic
             var parkedPlayer = new[] { new PlayerFocus(new Vector3(0f, 0f, 180f), Vector3.UnitZ) };
             ushort? blockedId = null;
             bool despawned = false;
-            for (int step = 0; step < 400; step++)
+            int blockedAtStep = 0, despawnedAtStep = 0;
+            for (int step = 0; step < 1800; step++)
             {
                 deadlockSim.Step(0.1, step * 0.1, parkedPlayer);
                 TrafficBatch b = deadlockSim.BatchFor(parkedPlayer[0].Position, (uint)(step * 100));
                 if (b.Vehicles.Count > 0)
                 {
-                    if (blockedId == null && b.Vehicles[0].SpeedKmh < 1f) blockedId = b.Vehicles[0].Id;
-                    else if (blockedId != null && b.Vehicles[0].Id != blockedId.Value) { despawned = true; break; }
+                    if (blockedId == null && b.Vehicles[0].SpeedKmh < 1f) { blockedId = b.Vehicles[0].Id; blockedAtStep = step; }
+                    else if (blockedId != null && b.Vehicles[0].Id != blockedId.Value) { despawned = true; despawnedAtStep = step; break; }
                 }
                 else if (blockedId != null)
                 {
                     despawned = true;
+                    despawnedAtStep = step;
                     break;
                 }
             }
             Assert.NotNull(blockedId);
             Assert.True(despawned, "veículo preso atrás de obstáculo sem semáforo deve ser removido após o timeout");
+            Assert.InRange((despawnedAtStep - blockedAtStep) * 0.1, 110.0, 125.0);
 
             // 2. Com semáforo vermelho por 30 s a 20 Hz (dt=0,05 s): veículos que esperam >15 s no vermelho NÃO podem
             //    desaparecer no primeiro tick do verde (quando SpeedMs ainda é 0,16 m/s) e devem voltar a acelerar com o mesmo ID.

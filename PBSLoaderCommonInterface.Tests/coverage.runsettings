@@ -7,7 +7,7 @@
           <Format>cobertura</Format>
           <!-- As partes puras da Interface são compiladas dentro do assembly de testes (arquivos linkados). -->
           <IncludeTestAssembly>true</IncludeTestAssembly>
-          <Include>[*]PBSLoaderCommonInterface.Localization.*</Include>
+          <Include>[*]PBSLoaderCommonInterface.Localization.*,[*]PBSLoaderCommonInterface.MapView.*,[*]PBSLoaderCommonInterface.Garagem.Modelo3DS</Include>
         </Configuration>
       </DataCollector>
     </DataCollectors>

@@ -17,7 +17,7 @@ using PBSLoaderCommonUtils.Partida;
 using PBSLoaderCommonUtils.Veiculos;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(PBSLoaderCommonExtra.PBSLoaderCommonExtraMod), "PBSLoaderCommonExtra", "0.1.5", "nzrn")]
+[assembly: MelonInfo(typeof(PBSLoaderCommonExtra.PBSLoaderCommonExtraMod), "PBSLoaderCommonExtra", "0.1.6", "nzrn")]
 [assembly: MelonGame(null, "Proton Bus Simulator")]
 [assembly: MelonAdditionalDependencies("PBSLoaderCommonUtils", "PBSLoaderCommonInterface")]
 
@@ -43,7 +43,6 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
     ExtraSuspension? _suspension;
     ExtraSystemsState? _systemsState;
     Interaction.ExtraInteraction? _interaction;
-    Interaction.SmoothGearLever? _gearLever;
     Screens.ExtraScreens? _screens;
 #if FMOD
     Audio.ExtraAudio? _audio;
@@ -61,7 +60,6 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         _suspension = new ExtraSuspension(ModName, LoggerInstance, _powertrain);
         _systemsState = new ExtraSystemsState(_busState, _powertrain);
         _interaction = new Interaction.ExtraInteraction(LoggerInstance, _busState, shaders);
-        _gearLever = new Interaction.SmoothGearLever(ModName, LoggerInstance);
         _powertrain.StartLock = _interaction.StartLockReason;
         _screens = new Screens.ExtraScreens(LoggerInstance, _busState);
         _interaction.ButtonEvent += _screens.OnButtonEvent;
@@ -78,8 +76,6 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         Sdk.Quadro += _systemsState.Tick;
         Sdk.VeiculoTrocou += _interaction.OnVehicleChanged;
         Sdk.Quadro += _interaction.Tick;
-        Sdk.VeiculoTrocou += _gearLever.OnVehicleChanged;
-        Sdk.QuadroTardio += _gearLever.Tick;
         Sdk.VeiculoTrocou += _screens.OnVehicleChanged;
         Sdk.Quadro += _screens.Tick;
 #if FMOD
@@ -180,7 +176,6 @@ public sealed class PBSLoaderCommonExtraMod : MelonMod
         }
 
         _interaction?.OnVehicleChanged();
-        _gearLever?.OnVehicleChanged();
         _screens?.Reload();
         _powertrain?.OnVehicleChanged();
         _suspension?.OnVehicleChanged();

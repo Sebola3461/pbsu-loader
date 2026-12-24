@@ -1,6 +1,9 @@
 using MelonLoader;
+using PBSLoaderCommonInterface.MapView;
 using PBSLoaderCommonUtils;
 using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using PBSLoaderCommonInterface.Localization;
 
@@ -27,7 +30,8 @@ namespace PBSLoaderCommonInterface
         static GameObject _canvas;
         static RectTransform _radarRaiz, _espEsqRaiz, _espDirRaiz;
         static RawImage _radarImg, _espEsqImg, _espDirImg;
-        static Text _radarInfo;
+        static Text _mapHint;
+        static Image _radarBackground;
         static RawImage _origGps, _origEsq, _origDir;
         static CanvasGroup _cgGps, _cgEsq, _cgDir;
         static float _proxBusca;
@@ -65,11 +69,12 @@ namespace PBSLoaderCommonInterface
             sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             sc.referenceResolution = new Vector2(1920, 1080);
             sc.matchWidthOrHeight = 0.5f;
+            _canvas.AddComponent<GraphicRaycaster>();
 
             // --- Radar / GPS (canto inferior esquerdo) ---
             _radarRaiz = Kit.Novo("RadarCard", _canvas.transform);
             Kit.Ancorar(_radarRaiz, new Vector2(0, 0), new Vector2(24, 24), new Vector2(RadarLado, RadarLado + RadarTopo));
-            Kit.Fundo(_radarRaiz, Theme.Solido, Theme.Alfa(Theme.Painel, 0.88f)).raycastTarget = false;
+            _radarBackground = Kit.Fundo(_radarRaiz, Theme.Solido, Theme.Alfa(Theme.Painel, 0.88f));
             Kit.Contorno(_radarRaiz, Theme.LinhaForte);
             var col = Kit.Coluna(_radarRaiz, 0);
             Kit.Pad(col, 2, 2, 2, 2);
@@ -83,15 +88,16 @@ namespace PBSLoaderCommonInterface
             var tit = Kit.Texto(cab, "RADAR", 11, Theme.Texto, true);
             tit.horizontalOverflow = HorizontalWrapMode.Overflow;
             Kit.Tam(tit, -1, 18, 1);
-            _radarInfo = Kit.Texto(cab, "GPS", 10, Theme.TextoMudo, true, TextAnchor.MiddleRight);
-            _radarInfo.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Kit.Tam(_radarInfo, 70, 18);
+            _mapHint = Kit.Texto(cab, "", 11, Theme.TextoDim, true, TextAnchor.MiddleRight);
+            _mapHint.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Kit.Tam(_mapHint, 150, 18);
 
             var visor = Kit.Novo("Visor", _radarRaiz);
             Kit.Tam(visor, -1, -1, 1, 1);
             visor.gameObject.AddComponent<RectMask2D>();
             _radarImg = Kit.Encher(Kit.Novo("Img", visor)).gameObject.AddComponent<RawImage>();
             _radarImg.raycastTarget = false;
+            MakeRadarOpenMap();
 
             // --- Espelhos virtuais (esquerdo e direito no alto) ---
             (_espEsqRaiz, _espEsqImg) = CriarEspelho("EspelhoEsq", true);
@@ -103,6 +109,38 @@ namespace PBSLoaderCommonInterface
             _xRadar = 24f;
             _xEsq = 24f;
             _xDir = -24f;
+        }
+
+        static void MakeRadarOpenMap()
+        {
+            var button = _radarRaiz.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick.AddListener((UnityAction)(System.Action)OpenMap);
+        }
+
+        static void OpenMap()
+        {
+            if (Atalhos.Digitando()) return;
+            // Selecionado, o minimapa abriria o mapa de novo com Espaço ou Enter, que são teclas de direção.
+            EventSystem.current?.SetSelectedGameObject(null);
+            MapScreen.MapScreen.Open();
+        }
+
+        static void UpdateMapHint()
+        {
+            MapImageState state = MapScreen.MapSession.State;
+            if (_radarBackground.raycastTarget != (state != MapImageState.Unavailable)) _radarBackground.raycastTarget = !_radarBackground.raycastTarget;
+            string text = MapHintText(state);
+            if (_mapHint.text != text) _mapHint.text = text;
+        }
+
+        static string MapHintText(MapImageState state)
+        {
+            if (state == MapImageState.Unavailable) return "";
+            if (state == MapImageState.Drawing) return UiText.Get("map.drawing");
+            string key = MapScreen.MapScreen.ShortcutLabel;
+            return key.Length > 0 ? UiText.Format("map.expand_key", key) : UiText.Get("map.expand_click");
         }
 
         static (RectTransform rt, RawImage img) CriarEspelho(string nome, bool esquerdo)
@@ -218,9 +256,7 @@ namespace PBSLoaderCommonInterface
                 float alvoX = 24f + TelaAlt.LarguraEsquerdaOcupada;
                 _xRadar = Mathf.Lerp(_xRadar, alvoX, dt);
                 _radarRaiz.anchoredPosition = new Vector2(_xRadar, margem);
-                int vel = Mathf.RoundToInt(Mathf.Abs(Veiculo.VelocidadeKmh));
-                string txt = $"{vel} km/h";
-                if (_radarInfo.text != txt) _radarInfo.text = txt;
+                UpdateMapHint();
             }
 
             if (_espEsqRaiz.gameObject.activeSelf != usaEsq) _espEsqRaiz.gameObject.SetActive(usaEsq);

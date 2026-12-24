@@ -25,6 +25,10 @@
     <Compile Include="..\PBSLoaderCommonInterface\Localization\LanguagePreference.cs" Link="Localization\LanguagePreference.cs" />
     <Compile Include="..\PBSLoaderCommonInterface\Localization\ProducedTextIndex.cs" Link="Localization\ProducedTextIndex.cs" />
     <Compile Include="..\PBSLoaderCommonInterface\TripButtonLayout.cs" Link="TripButtonLayout.cs" />
+    <Compile Include="..\PBSLoaderCommonInterface\Garagem\Modelo3DS.cs" Link="Garagem\Modelo3DS.cs" />
+    <Compile Include="..\PBSLoaderCommonInterface\Garagem\Imagem.cs" Link="Garagem\Imagem.cs" />
+    <Compile Include="..\PBSLoaderCommonInterface\MapView\*.cs" LinkBase="MapView" />
+    <Compile Include="..\PBSLoaderCommonMultiplayer.Protocol\Visual\Bc1Encoder.cs" Link="MapView\Bc1Encoder.cs" />
     <None Include="..\PBSLoaderCommonInterface\Localization\strings.tsv" Link="strings.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

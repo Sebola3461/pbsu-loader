@@ -670,6 +670,15 @@ shortcuts.body_panel	Painel da carroceria		Body panel	Panel de la carrocería
 shortcuts.body_panel_hint	Abre e fecha o painel da direita com luzes, portas, ar-condicionado e outros controles do ônibus		Opens and closes the right panel with lights, doors, air conditioning and other bus controls	Abre y cierra el panel derecho con luces, puertas, aire acondicionado y otros controles del autobús
 shortcuts.driving_panel	Mostrar ou esconder o painel de condução		Show or hide the driving panel	Mostrar u ocultar el panel de conducción
 shortcuts.driving_panel_hint	Velocidade, rotação e luzes no canto inferior direito		Speed, RPM and lights in the bottom right corner	Velocidad, revoluciones y luces en la esquina inferior derecha
+shortcuts.full_map	Mapa de tela inteira		Full-screen map	Mapa a pantalla completa
+shortcuts.full_map_hint	Abre e fecha o mapa da viagem, com a posição do ônibus		Opens and closes the trip map, with the position of the bus	Abre y cierra el mapa del viaje, con la posición del autobús
+map.expand_key	{0}: abrir mapa		{0}: open map	{0}: abrir mapa
+map.expand_click	Clique para abrir o mapa		Click to open the map	Haz clic para abrir el mapa
+map.drawing	Desenhando o mapa…		Drawing the map…	Dibujando el mapa…
+map.unavailable	Este mapa ainda não tem vista de cima. Ela só existe para mapas instalados como mod.		This map has no top view yet. It only exists for maps installed as mods.	Este mapa aún no tiene vista aérea. Solo existe para mapas instalados como mod.
+map.my_bus	Meu ônibus		My bus	Mi autobús
+map.whole_map	Mapa todo		Whole map	Mapa completo
+map.footer	Arraste ou use as setas para mover  ·  Roda do mouse ou + e - para o zoom  ·  C centraliza no ônibus  ·  {0} fecha		Drag or use the arrow keys to move  ·  Mouse wheel or + and - to zoom  ·  C centers on the bus  ·  {0} closes	Arrastra o usa las flechas para mover  ·  Rueda del ratón o + y - para el zoom  ·  C centra en el autobús  ·  {0} cierra
 core.free_camera	Câmera livre 360°		360° free camera	Cámara libre 360°
 core.walk	Andar a pé		Walk on foot	Caminar a pie
 core.walk_toggle	Descer ou subir no ônibus		Get off or on the bus	Bajar o subir al autobús
@@ -789,6 +798,14 @@ mp.room.name_required	Digite um nome para a sala.		Type a name for the room.	Esc
 mp.room.password_optional	Senha (opcional)		Password (optional)	Contraseña (opcional)
 mp.room.password_hint	vazio = sala aberta		empty = open room	vacío = sala abierta
 mp.room.player_limit	Limite de jogadores		Player limit	Límite de jugadores
+mp.room.traffic	Tráfego sincronizado		Synced traffic	Tráfico sincronizado
+mp.room.traffic_off	Desligado		Off	Desactivado
+mp.room.traffic_light	Leve		Light	Ligero
+mp.room.traffic_normal	Normal		Normal	Normal
+mp.room.traffic_heavy	Intenso		Heavy	Intenso
+mp.room.traffic_note	Todos na sala veem os mesmos carros, até {0} ao todo, e eles param para os ônibus. Seu PC simula o tráfego.		Everyone in the room sees the same cars, up to {0} in total, and they stop for the buses. Your PC simulates the traffic.	Todos en la sala ven los mismos coches, hasta {0} en total, y se detienen ante los autobuses. Tu PC simula el tráfico.
+mp.room.traffic_off_note	Cada jogador vê o tráfego do próprio jogo.		Each player sees the traffic of their own game.	Cada jugador ve el tráfico de su propio juego.
+mp.room.traffic_unavailable	Este mapa não tem faixas de tráfego legíveis. Cada jogador continua com o tráfego do próprio jogo.		This map has no readable traffic lanes. Each player keeps the traffic of their own game.	Este mapa no tiene carriles de tráfico legibles. Cada jugador sigue con el tráfico de su propio juego.
 mp.room.invite	Convite para amigos		Invite friends	Invitar a amigos
 mp.room.your_address	Seu endereço		Your address	Tu dirección
 mp.room.no_ipv4	Nenhum IPv4 detectado		No IPv4 detected	No se detectó IPv4

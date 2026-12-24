@@ -7,18 +7,18 @@ using System.Numerics;
 using PBSLoaderCommonMultiplayer.Protocol.Content;
 using PBSLoaderCommonMultiplayer.Protocol.Messages;
 using PBSLoaderCommonMultiplayer.Protocol.Sync;
-using PBSLoaderCommonMultiplayer.Server.Visual;
+using PBSLoaderCommonMultiplayer.Protocol.Visual;
 
-namespace PBSLoaderCommonMultiplayer.Server.Traffic
+namespace PBSLoaderCommonMultiplayer.Protocol.Traffic
 {
     /// <summary>Ponto de uma faixa de tráfego com distância acumulada, multiplicador de velocidade e setas.</summary>
-    internal readonly record struct LanePoint(Vector3 Position, float Distance, float SpeedMultiplier, TrafficFlags Blinkers);
+    public readonly record struct LanePoint(Vector3 Position, float Distance, float SpeedMultiplier, TrafficFlags Blinkers);
 
     /// <summary>Ponto de parada de semáforo projetado diretamente sobre uma <see cref="TrafficLane"/>.</summary>
-    internal readonly record struct LaneStop(float DistanceOnLane, TrafficStopSignal Signal, float PerpendicularDistance);
+    public readonly record struct LaneStop(float DistanceOnLane, TrafficStopSignal Signal, float PerpendicularDistance);
 
     /// <summary>Faixa (trilho 1D) de tráfego AI extraída dos arquivos <c>aivehicles</c> + <c>.3ds</c> do mapa.</summary>
-    internal sealed class TrafficLane
+    public sealed class TrafficLane
     {
         readonly List<LaneStop> _stops = new();
 
@@ -102,7 +102,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Traffic
     }
 
     /// <summary>Gatilho 3D de parada de semáforo vinculado a um relógio determinístico (<see cref="TrafficLightClock"/>).</summary>
-    internal sealed class TrafficStopSignal
+    public sealed class TrafficStopSignal
     {
         public TrafficStopSignal(Vector3 position, uint seed, float tickInterval, bool[] stopByTick, int pathIndex = 1)
         {
@@ -128,16 +128,16 @@ namespace PBSLoaderCommonMultiplayer.Server.Traffic
     }
 
     /// <summary>Grafo de tráfego carregado do mapa: faixas 1D e gatilhos de semáforo.</summary>
-    internal sealed record MapTrafficGraph(IReadOnlyList<TrafficLane> Lanes, IReadOnlyList<TrafficStopSignal> Signals)
+    public sealed record MapTrafficGraph(IReadOnlyList<TrafficLane> Lanes, IReadOnlyList<TrafficStopSignal> Signals)
     {
         public static readonly MapTrafficGraph Empty = new(Array.Empty<TrafficLane>(), Array.Empty<TrafficStopSignal>());
     }
 
     /// <summary>
     /// Extrai faixas de tráfego (<c>aivehicles/*.txt</c> + centróides dos <c>.3ds</c>) e gatilhos de semáforo
-    /// (<c>trafficlights/*.txt</c>) de um mapa clássico do Proton Bus para simulação autoritativa no servidor.
+    /// (<c>trafficlights/*.txt</c>) de um mapa clássico do Proton Bus para quem simula o tráfego da sessão (servidor dedicado ou host da sala P2P).
     /// </summary>
-    internal static class MapTrafficLoader
+    public static class MapTrafficLoader
     {
         const float MaxSegmentGapMetres = 260f;
         const float MinSegmentGapMetres = 0.25f;

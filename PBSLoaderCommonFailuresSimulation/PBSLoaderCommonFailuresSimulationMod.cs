@@ -15,7 +15,7 @@ namespace PBSLoaderCommonFailuresSimulation
         const string TestFlag = "--pbsloadercommonfailuressimulation-teste";
         const string InterfaceName = "PBSLoaderCommonInterface";
         const string MinimumUtils = "2.7.1";
-        static readonly Version MinimumInterface = new(0, 18, 0);
+        static readonly Version MinimumInterface = new(0, 19, 0);
 
         FailureSettings? _settings;
         FailureSession? _session;

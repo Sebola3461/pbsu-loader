@@ -50,6 +50,11 @@
     <Using Include="PBSLoaderCommonUtils.Midia" />
   </ItemGroup>
 
+  <!-- O compressor de textura do Multiplayer, compilado aqui: a Interface não depende dele. -->
+  <ItemGroup>
+    <Compile Include="..\PBSLoaderCommonMultiplayer.Protocol\Visual\Bc1Encoder.cs" Link="MapView\Bc1Encoder.cs" />
+  </ItemGroup>
+
   <!-- Sons padrão: vão dentro da DLL e são copiados para UserData/PBSLoaderCommonInterface/sons na primeira vez que
        faltarem (Som.ExtrairPadroes). Quem trocou um som pelo seu não perde a troca. -->
   <ItemGroup>

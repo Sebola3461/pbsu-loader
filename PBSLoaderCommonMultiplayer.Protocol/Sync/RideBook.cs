@@ -42,6 +42,10 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Sync
         readonly Dictionary<ushort, HashSet<ushort>> _ejectedByDriver = new();
 
         public IEnumerable<VehicleLayout> Layouts => _layouts.Values;
+
+        /// <summary>Bancos e colisores do ônibus atual do jogador, ou null se ele ainda não mandou.</summary>
+        public VehicleLayout? LayoutOf(ushort playerId) => _layouts.TryGetValue(playerId, out VehicleLayout? layout) ? layout : null;
+
         public IEnumerable<RideState> Rides => _ridesByPassenger.Values;
         public IEnumerable<RideOptions> RefusingDrivers => _refusingRides.Select(id => new RideOptions(id, AcceptsRides: false));
 

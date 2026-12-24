@@ -541,12 +541,13 @@ namespace PBSLoaderCommonInterface
         static bool _instalado;
         static int _mainThreadId;
         static int _profundidadeCamera;
-        static volatile bool _sobreMenu;
+        static volatile bool _sobreMenu, _mapOpen;
 
         // Chamado uma vez por quadro na thread principal (AtualizarQuadro) para não chamar APIs Unity de dentro do detour nativo.
         internal static void AtualizarCache()
         {
-            _sobreMenu = !Sdk.ModoSeguro && !Vista.Assumida && (TelaAlt.MouseSobreSidebar() || Paineis.MouseSobrePainel());
+            _mapOpen = MapScreen.MapScreen.IsOpen;
+            _sobreMenu = !Sdk.ModoSeguro && !Vista.Assumida && (_mapOpen || TelaAlt.MouseSobreSidebar() || Paineis.MouseSobrePainel());
         }
 
         static bool BloquearEixo(IntPtr nome)
@@ -555,7 +556,9 @@ namespace PBSLoaderCommonInterface
             try
             {
                 string s = IL2CPP.Il2CppStringToManaged(nome);
-                return s != null && s.IndexOf("Scroll", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (s == null) return false;
+                bool turnsCamera = _mapOpen && _profundidadeCamera > 0 && (s is "Mouse X" or "Mouse Y");
+                return turnsCamera || s.IndexOf("Scroll", StringComparison.OrdinalIgnoreCase) >= 0;
             }
             catch { return false; }
         }

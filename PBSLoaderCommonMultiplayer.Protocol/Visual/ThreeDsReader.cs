@@ -3,24 +3,23 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using PBSLoaderCommonMultiplayer.Protocol.Content;
-using PBSLoaderCommonMultiplayer.Protocol.Visual;
 
-namespace PBSLoaderCommonMultiplayer.Server.Visual
+namespace PBSLoaderCommonMultiplayer.Protocol.Visual
 {
     /// <summary>Material lido de um arquivo <c>.3ds</c>: cor difusa, opacidade (0..1) e nome do arquivo de textura.</summary>
-    internal sealed record ThreeDsMaterial(string Name, float[] DiffuseColor, float Opacity, string? TextureFile);
+    public sealed record ThreeDsMaterial(string Name, float[] DiffuseColor, float Opacity, string? TextureFile);
 
     /// <summary>Objeto geométrico nomeado dentro de um <c>.3ds</c>, já convertido para o sistema de coordenadas do Unity.</summary>
-    internal sealed record ThreeDsObject(string Name, MeshData Mesh, IReadOnlyList<string> MaterialNames);
+    public sealed record ThreeDsObject(string Name, MeshData Mesh, IReadOnlyList<string> MaterialNames);
 
     /// <summary>Cena lida de um arquivo <c>.3ds</c> clássico do Proton Bus.</summary>
-    internal sealed record ThreeDsScene(IReadOnlyDictionary<string, ThreeDsMaterial> Materials, IReadOnlyList<ThreeDsObject> Objects);
+    public sealed record ThreeDsScene(IReadOnlyDictionary<string, ThreeDsMaterial> Materials, IReadOnlyList<ThreeDsObject> Objects);
 
     /// <summary>
     /// Leitor puro em C# de arquivos Autodesk <c>.3ds</c> (mesma convenção do <c>_3DSReader</c> do Proton Bus com
     /// <c>Reorientate=true</c>: vértices <c>(x, z, y)</c>, triângulos invertidos <c>(c, b, a)</c> e normais suaves).
     /// </summary>
-    internal static class ThreeDsReader
+    public static class ThreeDsReader
     {
         const ushort ChunkMain = 0x4D4D;
         const ushort ChunkEditor = 0x3D3D;
@@ -56,7 +55,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Visual
 
         /// <summary>
         /// Leitura ultraleve apenas de nome + centro geométrico <c>(x, z, y)</c> de cada objeto do <c>.3ds</c>, pulando
-        /// faces, UVs e materiais. Usada pelo servidor para extrair waypoints de tráfego e gatilhos de semáforo de mapas.
+        /// faces, UVs e materiais. Usada para extrair waypoints de tráfego e gatilhos de semáforo de mapas.
         /// </summary>
         public static List<(string Name, System.Numerics.Vector3 Center)> ReadObjectCentroids(string path)
         {

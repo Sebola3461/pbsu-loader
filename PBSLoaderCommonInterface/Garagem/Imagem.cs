@@ -26,13 +26,13 @@ namespace PBSLoaderCommonInterface.Garagem
         const uint Magico = 0x544D4955; // "UIMT"
         const int Versao = 1;
 
-        internal static ImagemRgba Carregar(string caminho, int maxLado)
+        internal static ImagemRgba Carregar(string caminho, int maxLado, bool useDiskCache = true)
         {
             FileInfo fi;
             try { fi = new FileInfo(caminho); if (!fi.Exists) return null; } catch { return null; }
             string cache = null;
             // Só os tamanhos da prévia vão para o disco (as skins de 2048 do cinema ocupariam ~20 MB cada).
-            if (PastaCache != null && maxLado <= 1024)
+            if (useDiskCache && PastaCache != null && maxLado <= 1024)
             {
                 var chave = $"{fi.FullName.ToLowerInvariant()}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}|{maxLado}|{Versao}";
                 cache = Path.Combine(PastaCache, Hash(chave) + ".tex");

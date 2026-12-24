@@ -13,7 +13,7 @@ namespace PBSLoaderCommonInterface.MapView
         const float FinestMetresPerPixel = 0.5f;
         const float MarginMetres = 20f;
         const float OpaqueEnough = 0.5f;
-        static readonly (byte, byte, byte) Background = (24, 27, 33);
+        internal static readonly (byte R, byte G, byte B) Background = (24, 28, 33);
         // Traçado das linhas, áreas invisíveis e objetos que o jogo sorteia a cada partida.
         static readonly string[] HiddenNames = { "gps", "trigger", "entrypoint", "_rand_" };
 

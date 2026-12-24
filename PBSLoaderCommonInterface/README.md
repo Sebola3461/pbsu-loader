@@ -15,6 +15,7 @@ chapados, destaque em vermelho e títulos em itálico.
 |---|---|
 | Ctrl+Alt+F2 | Alterna entre a interface nova e a original |
 | ` (crase) | Abre o menu lateral na partida |
+| F3 | Abre o mapa de tela inteira (só em mapas de mod); clicar no minimapa também abre |
 | (sem padrão) | Grava a hierarquia da interface em `UserData` (depuração) |
 
 A página **Atalhos** do menu **Mods** junta os atalhos de todos os mods. Clique num atalho e aperte a combinação nova:

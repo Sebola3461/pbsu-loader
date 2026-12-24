@@ -670,6 +670,15 @@ shortcuts.body_panel	Painel da carroceria		Body panel	Panel de la carrocería
 shortcuts.body_panel_hint	Abre e fecha o painel da direita com luzes, portas, ar-condicionado e outros controles do ônibus		Opens and closes the right panel with lights, doors, air conditioning and other bus controls	Abre y cierra el panel derecho con luces, puertas, aire acondicionado y otros controles del autobús
 shortcuts.driving_panel	Mostrar ou esconder o painel de condução		Show or hide the driving panel	Mostrar u ocultar el panel de conducción
 shortcuts.driving_panel_hint	Velocidade, rotação e luzes no canto inferior direito		Speed, RPM and lights in the bottom right corner	Velocidad, revoluciones y luces en la esquina inferior derecha
+shortcuts.full_map	Mapa de tela inteira		Full-screen map	Mapa a pantalla completa
+shortcuts.full_map_hint	Abre e fecha o mapa da viagem, com a posição do ônibus		Opens and closes the trip map, with the position of the bus	Abre y cierra el mapa del viaje, con la posición del autobús
+map.expand_key	{0}: abrir mapa		{0}: open map	{0}: abrir mapa
+map.expand_click	Clique para abrir o mapa		Click to open the map	Haz clic para abrir el mapa
+map.drawing	Desenhando o mapa…		Drawing the map…	Dibujando el mapa…
+map.unavailable	Este mapa ainda não tem vista de cima. Ela só existe para mapas instalados como mod.		This map has no top view yet. It only exists for maps installed as mods.	Este mapa aún no tiene vista aérea. Solo existe para mapas instalados como mod.
+map.my_bus	Meu ônibus		My bus	Mi autobús
+map.whole_map	Mapa todo		Whole map	Mapa completo
+map.footer	Arraste ou use as setas para mover  ·  Roda do mouse ou + e - para o zoom  ·  C centraliza no ônibus  ·  {0} fecha		Drag or use the arrow keys to move  ·  Mouse wheel or + and - to zoom  ·  C centers on the bus  ·  {0} closes	Arrastra o usa las flechas para mover  ·  Rueda del ratón o + y - para el zoom  ·  C centra en el autobús  ·  {0} cierra
 core.free_camera	Câmera livre 360°		360° free camera	Cámara libre 360°
 core.walk	Andar a pé		Walk on foot	Caminar a pie
 core.walk_toggle	Descer ou subir no ônibus		Get off or on the bus	Bajar o subir al autobús

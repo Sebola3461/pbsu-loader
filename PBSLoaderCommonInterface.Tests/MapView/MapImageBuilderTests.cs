@@ -12,7 +12,7 @@ namespace PBSLoaderCommonInterface.Tests.MapView
         static readonly (byte, byte, byte) Gray = (100, 100, 100);
         static readonly (byte, byte, byte) Red = (200, 0, 0);
         static readonly (byte, byte, byte) Blue = (0, 0, 200);
-        static readonly (byte, byte, byte) Background = (24, 27, 33);
+        static readonly (byte, byte, byte) Background = (24, 28, 33);
 
         readonly MapFixture _map = new();
         readonly List<string> _log = new();
@@ -81,6 +81,14 @@ namespace PBSLoaderCommonInterface.Tests.MapView
 
             Assert.InRange(image.Bounds.Width, 100, 400);
             Assert.Equal(Blue, MapFixture.PixelAt(image, image.Bounds.MinX + 5, image.Bounds.MinZ + 5));
+        }
+
+        [Fact]
+        public void LongNarrowMapKeepsTheSameScaleOnBothAxes()
+        {
+            MapImage image = new TopViewRasterizer(new MapBounds(-70, 0, 70, 20040), 20040f / 4096, Background).ToImage();
+
+            Assert.Equal(image.Bounds.Width / image.Width, image.Bounds.Depth / image.Height, 0.0005f);
         }
 
         [Fact]

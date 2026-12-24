@@ -21,10 +21,11 @@ namespace PBSLoaderCommonInterface.MapView
 
         internal TopViewRasterizer(MapBounds bounds, float metresPerPixel, (byte R, byte G, byte B) background)
         {
-            _bounds = bounds;
             _pixelsPerMetre = 1f / metresPerPixel;
             _width = Math.Max(1, (int)MathF.Ceiling(bounds.Width * _pixelsPerMetre));
             _height = Math.Max(1, (int)MathF.Ceiling(bounds.Depth * _pixelsPerMetre));
+            // Pixels inteiros: a escala fica igual nos dois eixos, também num mapa comprido e estreito.
+            _bounds = bounds with { MaxX = bounds.MinX + _width * metresPerPixel, MaxZ = bounds.MinZ + _height * metresPerPixel };
             _top = new float[_width * _height];
             Array.Fill(_top, float.NegativeInfinity);
             _rgb = new byte[_width * _height * MapImage.BytesPerPixel];

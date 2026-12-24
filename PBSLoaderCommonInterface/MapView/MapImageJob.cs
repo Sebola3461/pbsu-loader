@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 
 namespace PBSLoaderCommonInterface.MapView
 {
+    internal enum MapImageState { Drawing, Ready, Unavailable }
+
     /// <summary>
     /// Prepara a imagem de um mapa em segundo plano: do disco quando já existe, ou desenhando e gravando. O registro é
     /// chamado da thread de trabalho.
@@ -15,7 +17,7 @@ namespace PBSLoaderCommonInterface.MapView
         const int TextureWorkers = 2;
 
         readonly CancellationTokenSource _cancellation = new();
-        readonly Task<MapImage> _work;
+        readonly Task<MapTileSet> _work;
 
         internal MapImageJob(string mapsFolder, string mapName, MapImageCache cache, Action<string> log)
         {
@@ -26,12 +28,12 @@ namespace PBSLoaderCommonInterface.MapView
 
         internal string MapName { get; }
 
-        internal bool Finished => _work.IsCompleted;
+        internal MapImageState State => !_work.IsCompleted ? MapImageState.Drawing : Tiles != null ? MapImageState.Ready : MapImageState.Unavailable;
 
-        /// <summary>A imagem pronta; null enquanto trabalha, em mapa sem modelos de mod, ou se falhou.</summary>
-        internal MapImage Image => _work.IsCompletedSuccessfully ? _work.Result : null;
+        /// <summary>O mapa pronto; null enquanto trabalha, em mapa sem modelos de mod, ou se falhou.</summary>
+        internal MapTileSet Tiles => _work.IsCompletedSuccessfully ? _work.Result : null;
 
-        static MapImage Prepare(string mapsFolder, string mapName, MapImageCache cache, Action<string> log, CancellationToken cancellation)
+        static MapTileSet Prepare(string mapsFolder, string mapName, MapImageCache cache, Action<string> log, CancellationToken cancellation)
         {
             Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
             try
@@ -39,17 +41,11 @@ namespace PBSLoaderCommonInterface.MapView
                 var clock = Stopwatch.StartNew();
                 MapSource source = MapSource.Find(mapsFolder, mapName);
                 if (source == null) return null;
-                MapImage image = cache.Read(source);
-                if (image != null)
-                {
-                    log($"mapa \"{source.Name}\" lido do disco em {clock.ElapsedMilliseconds} ms");
-                    return image;
-                }
-                image = MapImageBuilder.Build(source, TextureWorkers, log, cancellation);
+                MapImage image = cache.Read(source) ?? Draw(source, cache, log, cancellation);
                 if (image == null) return null;
-                bool saved = cache.Write(source, image);
-                log($"mapa \"{source.Name}\" desenhado em {clock.Elapsed.TotalSeconds:0.0} s ({image.Width}x{image.Height}){(saved ? "" : ", sem espaço ou permissão para gravar")}");
-                return image;
+                var tiles = MapTileSet.From(image, MapImageBuilder.Background, cancellation);
+                log($"mapa \"{source.Name}\" pronto em {clock.Elapsed.TotalSeconds:0.0} s ({image.Width}x{image.Height})");
+                return tiles;
             }
             catch (OperationCanceledException) { return null; }
             catch (Exception e)
@@ -57,6 +53,14 @@ namespace PBSLoaderCommonInterface.MapView
                 log($"mapa \"{mapName}\" não pôde ser desenhado: {e.Message}");
                 return null;
             }
+        }
+
+        static MapImage Draw(MapSource source, MapImageCache cache, Action<string> log, CancellationToken cancellation)
+        {
+            log($"mapa \"{source.Name}\": desenhando pela primeira vez ou depois de uma mudança nos arquivos");
+            MapImage image = MapImageBuilder.Build(source, TextureWorkers, log, cancellation);
+            if (image != null && !cache.Write(source, image)) log($"mapa \"{source.Name}\": sem espaço ou permissão para gravar a imagem");
+            return image;
         }
 
         public void Dispose() => _cancellation.Cancel();

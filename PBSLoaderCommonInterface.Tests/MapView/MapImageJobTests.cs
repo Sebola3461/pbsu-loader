@@ -21,44 +21,47 @@ namespace PBSLoaderCommonInterface.Tests.MapView
 
         string CacheFile => Directory.GetFiles(Path.Combine(_map.Root, "cache")).Single();
 
-        MapImage Run(string name = "Cidade", MapImageCache cache = null)
+        int TimesDrawn => _log.Count(line => line.Contains("desenhando"));
+
+        MapTileSet Run(string name = "Cidade", MapImageCache cache = null)
         {
             using var job = new MapImageJob(_map.Maps, name, cache ?? _map.Cache, _log.Enqueue);
-            Assert.True(SpinWait.SpinUntil(() => job.Finished, TimeSpan.FromSeconds(20)));
+            Assert.True(SpinWait.SpinUntil(() => job.State != MapImageState.Drawing, TimeSpan.FromSeconds(20)));
             Assert.Equal(name, job.MapName);
-            return job.Image;
+            Assert.Equal(job.Tiles != null ? MapImageState.Ready : MapImageState.Unavailable, job.State);
+            return job.Tiles;
         }
 
         [Fact]
         public void SecondLoadComesFromDiskWithTheSamePixels()
         {
-            MapImage drawn = Run();
-            MapImage read = Run();
+            MapTileSet drawn = Run();
+            MapTileSet read = Run();
 
-            Assert.Equal(drawn.Rgb, read.Rgb);
+            Assert.Equal(Assert.Single(drawn.Tiles).Chain, Assert.Single(read.Tiles).Chain);
             Assert.Equal(drawn.Bounds, read.Bounds);
-            Assert.Contains("desenhado", _log.First());
-            Assert.Contains("lido do disco", _log.Last());
+            Assert.Equal(1, TimesDrawn);
+            Assert.Contains("pronto em", _log.Last());
         }
 
         [Fact]
         public void ChangedMapIsDrawnAgainOverTheOldFile()
         {
-            Run();
+            byte[] before = Run().Tiles[0].Chain;
             SaveMap(180);
             File.SetLastWriteTimeUtc(_map.Model, DateTime.UtcNow.AddMinutes(5));
 
-            Assert.Equal((180, 180, 180), MapFixture.PixelAt(Run(), 50, 50));
+            Assert.NotEqual(before, Run().Tiles[0].Chain);
             Assert.NotNull(CacheFile);
         }
 
         [Fact]
         public void NewTextureInvalidatesTheImage()
         {
-            Run();
+            byte[] before = Run().Tiles[0].Chain;
             _map.Texture("chao.bmp", 4, 4, (_, _) => (10, 20, 30));
 
-            Assert.Equal((10, 20, 30), MapFixture.PixelAt(Run(), 50, 50));
+            Assert.NotEqual(before, Run().Tiles[0].Chain);
         }
 
         [Theory]
@@ -72,7 +75,7 @@ namespace PBSLoaderCommonInterface.Tests.MapView
             File.WriteAllBytes(CacheFile, File.ReadAllBytes(CacheFile)[..keptBytes]);
 
             Assert.NotNull(Run());
-            Assert.Contains("desenhado", _log.Last());
+            Assert.Equal(2, TimesDrawn);
         }
 
         [Theory]
@@ -88,7 +91,7 @@ namespace PBSLoaderCommonInterface.Tests.MapView
             File.WriteAllBytes(CacheFile, bytes);
 
             Assert.NotNull(Run());
-            Assert.Contains("desenhado", _log.Last());
+            Assert.Equal(2, TimesDrawn);
         }
 
         [Fact]
@@ -101,7 +104,7 @@ namespace PBSLoaderCommonInterface.Tests.MapView
 
             Run();
 
-            Assert.Contains("desenhado", _log.Last());
+            Assert.Equal(2, TimesDrawn);
         }
 
         [Fact]
@@ -113,7 +116,7 @@ namespace PBSLoaderCommonInterface.Tests.MapView
             File.WriteAllBytes(CacheFile, bytes);
 
             Assert.NotNull(Run());
-            Assert.Contains("desenhado", _log.Last());
+            Assert.Equal(2, TimesDrawn);
         }
 
         [Fact]
@@ -123,7 +126,7 @@ namespace PBSLoaderCommonInterface.Tests.MapView
             File.WriteAllText(blocked, "");
 
             Assert.NotNull(Run(cache: new MapImageCache(blocked)));
-            Assert.Contains("sem espaço ou permissão", _log.Single());
+            Assert.Single(_log, line => line.Contains("sem espaço ou permissão"));
         }
 
         [Fact]
@@ -139,7 +142,7 @@ namespace PBSLoaderCommonInterface.Tests.MapView
             using FileStream locked = new(_map.Model, FileMode.Open, FileAccess.Read, FileShare.None);
 
             Assert.Null(Run());
-            Assert.Contains("não pôde ser desenhado", _log.Single());
+            Assert.Contains("não pôde ser desenhado", _log.Last());
         }
 
         [Fact]
@@ -158,7 +161,7 @@ namespace PBSLoaderCommonInterface.Tests.MapView
             job.Dispose();
             gate.Set();
 
-            Assert.True(SpinWait.SpinUntil(() => job.Finished, TimeSpan.FromSeconds(20)));
+            Assert.True(SpinWait.SpinUntil(() => job.State != MapImageState.Drawing, TimeSpan.FromSeconds(20)));
         }
     }
 }

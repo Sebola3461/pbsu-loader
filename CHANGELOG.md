@@ -2,6 +2,10 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonExtra 0.1.6 (2026-12-24)
+
+- **Alavanca de marcha suave removida:** a alavanca do câmbio manual volta a trocar de posição como no jogo original, sem a transição que entrou na 0.1.5. A opção `AlavancaMarchaSuave` deixa de existir.
+
 ## PBSLoaderCommonUtils 2.7.0 / PBSLoaderCommonInterface 0.17.0 (2026-12-23)
 
 Nada muda sozinho no jogo: as duas dão a base do modo foto do BetterGraphics 3.4.0.

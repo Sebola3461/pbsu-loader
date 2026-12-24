@@ -2,6 +2,22 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonMultiplayer 0.15.0 / PBSLoaderCommonInterface 0.18.0 (2026-12-24)
+
+Atualize os dois juntos: os jogadores no mapa e os textos do tráfego dependem da Interface nova.
+
+**PBSLoaderCommonInterface 0.18.0**
+
+- **Mapa de tela inteira:** F3 ou um clique no minimapa abre a vista de cima do mapa todo, com as cores do próprio mapa e o seu ônibus. Só funciona em mapas de mod. A imagem é feita na primeira vez que o mapa é carregado e fica guardada; num mapa muito grande isso pode passar de 20 segundos, durante o carregamento.
+- **Minimapa:** a dica com a tecla do mapa fica no lugar da velocidade.
+- **`TripMap`:** um mod pode pôr marcadores no mapa de tela inteira, com nome, cor e direção.
+
+**PBSLoaderCommonMultiplayer 0.15.0**
+
+- **Jogadores no mapa:** quem está na sala ou no servidor aparece com nome, cor e direção, no ônibus ou a pé. Quem está de carona aparece no ônibus em que viaja.
+- **Tráfego igual para todos na sala privada:** quem cria a sala escolhe entre Desligado, Leve (20 carros), Normal (40) e Intenso (80). Em mapa sem faixas de tráfego, cada jogador continua com o tráfego do próprio jogo.
+- **Carros param para os ônibus:** na sala privada, o tráfego freia para o ônibus de qualquer jogador, inclusive articulado ou atravessado na pista. Para jogador a pé ele não para. Nos servidores dedicados isso depende de uma versão futura do mp-servidor.
+
 ## PBSLoaderCommonExtra 0.1.6 (2026-12-24)
 
 - **Alavanca de marcha suave removida:** a alavanca do câmbio manual volta a trocar de posição como no jogo original, sem a transição que entrou na 0.1.5. A opção `AlavancaMarchaSuave` deixa de existir.

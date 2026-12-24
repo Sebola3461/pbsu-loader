@@ -9,9 +9,10 @@ namespace PBSLoaderCommonInterface.MapView
     /// <summary>Monta a vista de cima de um mapa de mod direto dos arquivos, sem depender do que o jogo carregou.</summary>
     internal static class MapImageBuilder
     {
-        const int MaximumSide = 4096;
+        const int MaximumPixels = 4096 * 4096;
+        const int MaximumSide = 8192;
         const float FinestMetresPerPixel = 0.5f;
-        const float MarginMetres = 20f;
+        const float MarginMetres = 50f;
         const float OpaqueEnough = 0.5f;
         internal static readonly (byte R, byte G, byte B) Background = (24, 28, 33);
         // Traçado das linhas, áreas invisíveis e objetos que o jogo sorteia a cada partida.
@@ -25,7 +26,7 @@ namespace PBSLoaderCommonInterface.MapView
             if (extent.Find() is not { } detailed) return null;
 
             MapBounds bounds = detailed.Expand(MarginMetres);
-            float metresPerPixel = MathF.Max(FinestMetresPerPixel, MathF.Max(bounds.Width, bounds.Depth) / MaximumSide);
+            float metresPerPixel = MetresPerPixel(bounds);
             var textures = new MapTextures(source.TexturesFolder);
             textures.Load(models.SelectMany(model => model.Materials.Values.Select(m => (m, model.Coverage.MetresPerTexture(m.nome) / metresPerPixel))), workers, cancellation);
             if (textures.Unreadable.Count > 0) log($"mapa \"{source.Name}\": texturas sem leitor, com a cor do material: {string.Join(", ", textures.Unreadable)}");
@@ -36,18 +37,30 @@ namespace PBSLoaderCommonInterface.MapView
             return rasterizer.ToImage();
         }
 
+        internal static float MetresPerPixel(MapBounds bounds) =>
+            MathF.Max(FinestMetresPerPixel, MathF.Max(MathF.Sqrt(bounds.Width * bounds.Depth / MaximumPixels), MathF.Max(bounds.Width, bounds.Depth) / MaximumSide));
+
+        static bool IsSeeThrough(Material3DS material) => material?.transparencia > OpaqueEnough;
+
         static bool IsHidden(MapSource source, string name) =>
             Array.Exists(HiddenNames, hidden => name.Contains(hidden, StringComparison.OrdinalIgnoreCase)) || source.IsRouteMarker(name);
 
         static (string Path, Dictionary<string, Material3DS> Materials, MaterialCoverage Coverage) Survey(string path, MapSource source, DetailExtent extent, CancellationToken cancellation)
         {
             var coverage = new MaterialCoverage();
+            var extents = new Dictionary<string, DetailExtent>();
             Modelo3DS model = Modelo3DS.ReadSequentially(path, part =>
             {
                 if (IsHidden(source, part.nome)) return;
-                extent.Add(part.pos);
+                foreach ((string name, int[] triangles) in part.partes)
+                {
+                    if (!extents.TryGetValue(name ?? "", out DetailExtent surface)) extents[name ?? ""] = surface = new DetailExtent();
+                    surface.Add(part.pos, triangles);
+                }
                 coverage.Add(part);
             }, cancellation);
+            foreach ((string name, DetailExtent surface) in extents)
+                if (!IsSeeThrough(model.materiais.GetValueOrDefault(name))) extent.Merge(surface);
             return (path, model.materiais, coverage);
         }
 
@@ -57,7 +70,7 @@ namespace PBSLoaderCommonInterface.MapView
             foreach ((string name, int[] triangles) in part.partes)
             {
                 Material3DS material = name == null ? null : materials.GetValueOrDefault(name);
-                if (material?.transparencia > OpaqueEnough) continue;
+                if (IsSeeThrough(material)) continue;
                 rasterizer.Draw(part.pos, part.uv, triangles, textures.PaintOf(material));
             }
         }

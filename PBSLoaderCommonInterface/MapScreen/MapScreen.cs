@@ -1,4 +1,3 @@
-using System;
 using PBSLoaderCommonInterface.Localization;
 using PBSLoaderCommonInterface.MapView;
 using UnityEngine;
@@ -12,15 +11,15 @@ namespace PBSLoaderCommonInterface.MapScreen
     {
         const string InputOwner = "MapaTelaCheia";
         const float HeaderHeight = 72f, WheelZoom = 1.2f, ButtonZoom = 1.6f, KeyPanPerSecond = 900f;
-        const float ArrowSize = 34f, ArrowOutlineSize = 46f;
 
         static Atalho _shortcut;
         static GameObject _canvas;
-        static RectTransform _area, _tilesLayer, _busMarker, _controls;
+        static RectTransform _area, _tilesLayer, _controls;
+        static MapMarkerView _busMarker;
+        static MapMarkersLayer _otherMarkers;
         static Text _message;
         static MapTileSet _shownTiles;
         static MapViewport _viewport;
-        static Texture2D _arrow;
         static int _tilesPlaced, _toggledAtFrame = -1, _openedAtFrame = -1;
         static bool _following, _dragging;
         static Vector2 _lastMouse;
@@ -172,15 +171,14 @@ namespace PBSLoaderCommonInterface.MapScreen
         static void PlaceMap()
         {
             bool hasBus = Veiculo.Existe;
-            if (_busMarker.gameObject.activeSelf != hasBus) _busMarker.gameObject.SetActive(hasBus);
+            _busMarker.Show(hasBus);
             if (hasBus)
             {
                 Vector3 bus = MapSession.ToMap(Veiculo.Raiz.position), forward = Veiculo.Raiz.forward;
                 if (_following) _viewport.CenterOn(bus.x, bus.z);
-                (float x, float y) = _viewport.ToView(bus.x, bus.z);
-                _busMarker.anchoredPosition = new Vector2(x, y);
-                _busMarker.localEulerAngles = new Vector3(0f, 0f, -Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg);
+                _busMarker.Place(_viewport, bus, Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg);
             }
+            _otherMarkers.Update(_viewport);
             (float left, float bottom) = _viewport.ToView(_shownTiles.Bounds.MinX, _shownTiles.Bounds.MinZ);
             _tilesLayer.anchoredPosition = new Vector2(left, bottom);
             _tilesLayer.localScale = Vector3.one * (_viewport.Scale * _shownTiles.MetresPerPixel);
@@ -224,38 +222,13 @@ namespace PBSLoaderCommonInterface.MapScreen
 
             _tilesLayer = Kit.Novo("Quadrados", _area);
             Kit.Ancorar(_tilesLayer, Vector2.one * 0.5f, Vector2.zero, Vector2.zero);
-            _busMarker = Kit.Ancorar(Kit.Novo("MeuOnibus", _area), Vector2.one * 0.5f, Vector2.zero, Vector2.zero);
-            AddArrow(ArrowOutlineSize, Color.white);
-            AddArrow(ArrowSize, Theme.Acento);
-            _busMarker.gameObject.SetActive(false);
+            _otherMarkers = new MapMarkersLayer(Kit.Encher(Kit.Novo("Marcadores", _area)));
+            _busMarker = new MapMarkerView(_area, Theme.Acento, "");
+            _busMarker.Show(false);
 
             _message = Kit.Texto(_area, "", 18, Theme.TextoDim, true, TextAnchor.MiddleCenter);
             Kit.Encher(_message.rectTransform);
             _message.raycastTarget = false;
-        }
-
-        static void AddArrow(float size, Color color)
-        {
-            var image = Kit.Ancorar(Kit.Novo("Seta", _busMarker), Vector2.one * 0.5f, Vector2.zero, Vector2.one * size).gameObject.AddComponent<RawImage>();
-            image.texture = Arrow();
-            image.color = color;
-            image.raycastTarget = false;
-        }
-
-        static unsafe Texture2D Arrow()
-        {
-            const int Side = 128;
-            if (_arrow != null && !_arrow.WasCollected) return _arrow;
-            _arrow = new Texture2D(Side, Side, TextureFormat.RGBA32, false)
-            {
-                name = "PBSLoaderCommonInterface_SetaDoMapa",
-                wrapMode = TextureWrapMode.Clamp,
-                hideFlags = HideFlags.DontUnloadUnusedAsset,
-            };
-            byte[] pixels = MarkerShape.Arrow(Side);
-            fixed (byte* p = pixels) _arrow.LoadRawTextureDataImpl((IntPtr)p, pixels.Length);
-            _arrow.Apply(false, true);
-            return _arrow;
         }
 
         static void BuildControls(RectTransform root)

@@ -92,6 +92,15 @@ namespace PBSLoaderCommonInterface.Tests.MapView
         }
 
         [Fact]
+        public void TransparentStripDoesNotStretchTheFrame()
+        {
+            MapImage plain = Build(MapFixture.Ground(Colors(), "chao"));
+            MapImage withStrip = Build(MapFixture.Ground(Colors().Material("limite", Blue, transparencyPercent: 100), "chao").Floor("barreira", "limite", 100, 0, 2000, 60, 0));
+
+            Assert.Equal(plain.Bounds, withStrip.Bounds);
+        }
+
+        [Fact]
         public void EmptyAreaKeepsTheBackground()
         {
             MapImage image = Build(MapFixture.Ground(Colors(), "chao"));
@@ -222,9 +231,9 @@ namespace PBSLoaderCommonInterface.Tests.MapView
         }
 
         [Fact]
-        public void MapWithoutDetailHasNoImage()
+        public void MapWithOnlyAHorizonHasNoImage()
         {
-            Assert.Null(Build(Colors().Floor("so um", "chao", 0, 0, 10, 10, 0)));
+            Assert.Null(Build(Colors().Floor("horizonte", "chao", -12000, -12000, 12000, 12000, 0)));
         }
 
         [Fact]

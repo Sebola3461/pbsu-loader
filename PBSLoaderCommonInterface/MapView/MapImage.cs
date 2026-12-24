@@ -8,6 +8,9 @@ namespace PBSLoaderCommonInterface.MapView
         internal float Width => MaxX - MinX;
         internal float Depth => MaxZ - MinZ;
 
+        internal MapBounds Union(MapBounds other) =>
+            new(MathF.Min(MinX, other.MinX), MathF.Min(MinZ, other.MinZ), MathF.Max(MaxX, other.MaxX), MathF.Max(MaxZ, other.MaxZ));
+
         internal MapBounds Expand(float metres) => new(MinX - metres, MinZ - metres, MaxX + metres, MaxZ + metres);
     }
 

@@ -22,6 +22,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         readonly TrafficLightSync _trafficLights;
         readonly TrafficPuppetManager _traffic;
         readonly RemoteWalkerManager _walkers;
+        readonly MapPlayers _mapPlayers;
         readonly LocalVisualProvider? _p2pVisuals;
         readonly SignTransfer? _p2pSigns;
         // Só na sala P2P: no servidor dedicado as imagens não circulam e os outros só enxergam o letreiro pelo nome da linha.
@@ -59,6 +60,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _routePublisher = new RoutePublisher(connection);
             var rides = new RideRoster();
             Puppets = new PuppetDirector(Roster, rides, Anchor, content, contentRoot);
+            _mapPlayers = new MapPlayers(Puppets, _walkers, Roster, rides);
             Seats = new SeatLocator(Roster, Puppets, _layoutPublisher, () => _capture.SectionTransforms);
             Rides = new RideController(connection, Roster, rides, Puppets, Anchor, Seats, () => Features);
             if (content == null)
@@ -471,6 +473,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _p2pSigns?.Dispose();
             _customSign?.Dispose();
             MapRandomSync.Clear();
+            _mapPlayers.Dispose();
             Puppets.Dispose();
             Roster.PlayerAdded -= OnPlayerAdded;
             Roster.PlayerRemoved -= OnPlayerRemoved;

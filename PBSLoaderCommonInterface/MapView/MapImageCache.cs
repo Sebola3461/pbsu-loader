@@ -11,7 +11,7 @@ namespace PBSLoaderCommonInterface.MapView
     internal sealed class MapImageCache
     {
         const uint Magic = 0x50414D55; // "UMAP"
-        const int FormatVersion = 1;
+        const int FormatVersion = 2;
         const int MaximumSide = 8192;
 
         readonly string _folder;

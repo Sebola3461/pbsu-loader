@@ -9,7 +9,8 @@ namespace PBSLoaderCommonInterface.MapView
     /// <summary>Desenha de cima só as faces viradas para cima, ficando em cada pixel com a mais alta.</summary>
     internal sealed class TopViewRasterizer
     {
-        const float MinimumUpward = 0.2f;
+        /// <summary>Quanto a face precisa olhar para cima (1 é horizontal) para entrar no desenho.</summary>
+        internal const float MinimumUpward = 0.2f;
         const float SlopeShade = 0.25f;
         const byte OpaqueAlpha = 128;
 

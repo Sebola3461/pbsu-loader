@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MelonLoader;
 using PBSLoaderCommonFailuresSimulation.Core;
+using PBSLoaderCommonFailuresSimulation.Core.Repair;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Simulacao;
 using PBSLoaderCommonUtils.Veiculos;
@@ -12,7 +14,9 @@ namespace PBSLoaderCommonFailuresSimulation
     /// <summary>Active failures end with the bus (D4).</summary>
     internal sealed class FailureSession : IDisposable
     {
+        public const string LocalAuthor = "local";
         const string WearKey = "wearKm";
+        const string HistoryKey = "serviceHistory";
         // As listas de rodas e portas da Utils são reescaneadas a cada 2 s: o perfil espera elas se firmarem.
         const float ProfileDelaySeconds = 3f;
         const float SaveEverySeconds = 30f;
@@ -24,6 +28,8 @@ namespace PBSLoaderCommonFailuresSimulation
         WearLedger? _wear;
         Gaveta? _drawer;
         Rigidbody? _body;
+        List<ServiceRecord> _history = new();
+        ulong _meterSeed;
         int _generation = -1;
         float _readyAt, _saveAt;
 
@@ -37,6 +43,12 @@ namespace PBSLoaderCommonFailuresSimulation
         }
 
         public FailureEngine? Engine => _engine;
+
+        /// <summary>null while no bus is being simulated.</summary>
+        public VehicleProfile? Profile { get; private set; }
+
+        /// <summary>Parts replaced on this bus, oldest first, from every match.</summary>
+        public IReadOnlyList<ServiceRecord> History => _history;
 
         public event Action? FailuresChanged;
 
@@ -57,9 +69,24 @@ namespace PBSLoaderCommonFailuresSimulation
             FailuresChanged?.Invoke();
         }
 
-        public void Force(FailureKind kind)
+        public PartReading Read(VehiclePart part) => PartMeter.Read(part, FailureOf(part), _meterSeed);
+
+        /// <summary>Puts a new part in. On a healthy part nothing changes besides the history.</summary>
+        public void Replace(VehiclePart part, string author)
         {
-            if (_engine?.Force(kind) == null) return;
+            if (_engine == null || _drawer == null) return;
+            ActiveFailure? failure = FailureOf(part);
+            _history.Add(new ServiceRecord(DateTimeOffset.Now, author, part.Kind, part.Index, failure?.Kind));
+            _drawer.Gravar(HistoryKey, _history);
+            MelonLogger.Msg($"[Falhas] {author} trocou {part.Kind} {part.Index} ({(failure != null ? "tinha defeito" : "estava boa")})");
+            if (failure != null) Repair(failure.Kind);
+        }
+
+        ActiveFailure? FailureOf(VehiclePart part) => _engine?.Active.FirstOrDefault(part.IsBrokenBy);
+
+        public void Force(FailureKind kind, int? detail = null)
+        {
+            if (_engine?.Force(kind, detail) == null) return;
             _effects.Apply(_engine.Effects());
             FailuresChanged?.Invoke();
         }
@@ -96,8 +123,11 @@ namespace PBSLoaderCommonFailuresSimulation
             VehicleProfile profile = ReadProfile();
             _drawer = Salvos.DoOnibus(PBSLoaderCommonFailuresSimulationMod.ModName);
             _wear = WearLedger.FromArray(_drawer.Ler<double[]?>(WearKey, null));
+            _history = _drawer.Ler<List<ServiceRecord>?>(HistoryKey, null) ?? new List<ServiceRecord>();
             ulong sessionSeed = _settings.Seed != 0 ? (ulong)(uint)_settings.Seed : NewSeed();
-            _engine = new FailureEngine(SeededRandom.Mix(sessionSeed, 0, profile.VehicleId), _settings.Rules, FailureTuning.Default, profile, _wear, UsageSampler.AmbientCelsius());
+            Profile = profile;
+            _meterSeed = SeededRandom.Mix(sessionSeed, 0, profile.VehicleId);
+            _engine = new FailureEngine(_meterSeed, _settings.Rules, FailureTuning.Default, profile, _wear, UsageSampler.AmbientCelsius());
             _body = Avancado.Vpp != null ? Avancado.Vpp.GetComponent<Rigidbody>() : null;
             _sampler.Reset();
             _saveAt = Time.time + SaveEverySeconds;
@@ -115,6 +145,8 @@ namespace PBSLoaderCommonFailuresSimulation
             _engine = null;
             _wear = null;
             _drawer = null;
+            _history = new List<ServiceRecord>();
+            Profile = null;
             _body = null;
             _sampler.Reset();
             FailuresChanged?.Invoke();

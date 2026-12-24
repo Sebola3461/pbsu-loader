@@ -61,7 +61,17 @@ namespace PBSLoaderCommonUtils.Veiculos
         /// <summary>Segura a chave do VPP (-1 desliga, 1 dá partida).</summary>
         internal static void PulsarChave(int chave, float segundos) { _chave = chave; _chaveAte = Time.time + segundos; }
 
-        static bool ChavePedida(out int chave) { chave = _chave; return Time.time < _chaveAte; }
+        const float StoppedRpm = 10f, MaxKeyOffSeconds = 8f;
+
+        /// <summary>Se a chave volta com o motor ainda girando, ele pega de novo sozinho.</summary>
+        internal static void KeyOffUntilStopped() => PulsarChave(-1, MaxKeyOffSeconds);
+
+        static bool ChavePedida(out int chave)
+        {
+            chave = _chave;
+            if (chave < 0 && Veiculo.Motor.Rpm < StoppedRpm) _chaveAte = 0f;
+            return Time.time < _chaveAte;
+        }
 
         /// <summary>Buzina tocando enquanto for pedida (chame a cada quadro).</summary>
         public static void Buzina(string dono) => _buzina[dono] = Time.frameCount;

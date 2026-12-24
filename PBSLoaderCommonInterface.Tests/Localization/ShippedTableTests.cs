@@ -10,8 +10,8 @@ namespace PBSLoaderCommonInterface.Tests.Localization
     // A tabela que vai dentro da DLL e o código das telas que a usam.
     public class ShippedTableTests
     {
-        static readonly string[] ScreenProjects = { "PBSLoaderCommonInterface", "PBSLoaderCommonMultiplayer" };
-        static readonly Regex KeyUse = new(@"UiText\.(?:Get|Format)\(\s*""([^""]+)""", RegexOptions.Compiled);
+        static readonly string[] ScreenProjects = { "PBSLoaderCommonInterface", "PBSLoaderCommonMultiplayer", "PBSLoaderCommonFailuresSimulation" };
+        static readonly Regex KeyUse = new(@"UiText\.(?:Get|Format)\(\s*""([^""]+)""\s*[,)]", RegexOptions.Compiled);
         static readonly Regex FormatUse = new(@"UiText\.Format\(\s*""([^""]+)""", RegexOptions.Compiled);
         static readonly Regex GetUse = new(@"UiText\.Get\(\s*""([^""]+)""\s*\)", RegexOptions.Compiled);
         static readonly Regex Placeholder = new(@"\{(\d+)(?:[:,][^}]*)?\}", RegexOptions.Compiled);

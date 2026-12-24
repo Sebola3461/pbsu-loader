@@ -252,5 +252,13 @@ namespace PBSLoaderCommonUtils.Partida
 
         /// <summary>Centro do vão da porta (local), um pouco abaixo dos olhos de quem está no salão: onde fica o aviso.</summary>
         internal static Vector3 CentroDaPorta(PortaDentro d) => new(Parede(d.Lado), PisoSalao + 0.9f, d.Zc);
+
+        internal static Bounds? DoorBounds(Porta door)
+        {
+            const float Depth = 0.25f, Height = 1.9f;
+            foreach (var d in Portas)
+                if (d.Porta == door) return new Bounds(CentroDaPorta(d), new Vector3(Depth, Height, d.Z1 - d.Z0));
+            return null;
+        }
     }
 }

@@ -103,7 +103,7 @@ namespace PBSLoaderCommonUtils.Veiculos
             if (ligado && !Veiculo.EletricaLigada) return;
             // No VPP o botão do motor do jogo só toca o som: quem liga e desliga é a chave do VPP (-1 para, 1 é o motor de
             // partida). Parado pela chave, o motor só volta com a partida.
-            Conducao.PulsarChave(ligado ? 1 : -1, ligado ? 1.5f : 0.3f);
+            if (ligado) Conducao.PulsarChave(1, 1.5f); else Conducao.KeyOffUntilStopped();
         }
 
         /// <summary>Campainha de parada solicitada (a luz e o som do painel).</summary>

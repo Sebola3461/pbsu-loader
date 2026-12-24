@@ -16,13 +16,21 @@ namespace PBSLoaderCommonUtils.Partida
         internal static Interior.PortaDentro Alvo => _alvo;
         internal static string Texto => _alvo == null ? "" : (_alvo.Porta.Aberta ? "Fechar " : "Abrir ") + _alvo.Nome;
 
+        static WalkPrompt _offered;
+        static int _offeredFrame = -10;
+
+        // Um quadro de folga: o mod que mostra a mensagem pode rodar antes ou depois da Utils no mesmo quadro.
+        static bool HasOffer => Time.frameCount - _offeredFrame <= 1;
+
+        internal static void Offer(WalkPrompt prompt) => (_offered, _offeredFrame) = (prompt, Time.frameCount);
+
         internal static void Limpar() => _alvo = null;
 
         internal static void Quadro(Transform cam, bool podeAgir)
         {
             _alvo = null;
             var raiz = Veiculo.Raiz;
-            if (cam == null || raiz == null) return;
+            if (cam == null || raiz == null || HasOffer) return;
             float melhor = float.MaxValue;
             foreach (var d in Interior.Portas)
             {
@@ -50,7 +58,7 @@ namespace PBSLoaderCommonUtils.Partida
         // ---------- desenho ----------
 
         static Texture2D _fundo, _tecla, _faixa;
-        static GUIStyle _estTecla, _estTexto;
+        static GUIStyle _estTecla, _estTexto, _detailStyle;
 
         static Texture2D Tex(Color c)
         {
@@ -71,10 +79,16 @@ namespace PBSLoaderCommonUtils.Partida
 
         internal static void Desenhar()
         {
-            if (_alvo == null || !Pedestre.Andando || Event.current == null || Event.current.type != EventType.Repaint) return;
+            if (!Pedestre.Andando || Event.current == null || Event.current.type != EventType.Repaint) return;
+            if (HasOffer) Draw(_offered);
+            else if (_alvo != null) Draw(new WalkPrompt(_ancora, Texto));
+        }
+
+        static void Draw(WalkPrompt prompt)
+        {
             var cam = Camera.main;
             if (cam == null) return;
-            var sp = cam.WorldToScreenPoint(_ancora);
+            var sp = cam.WorldToScreenPoint(prompt.WorldAnchor);
             if (sp.z <= 0.05f) return;
 
             if (_fundo == null)
@@ -84,24 +98,38 @@ namespace PBSLoaderCommonUtils.Partida
                 _faixa = Tex(new Color(0.84f, 0f, 0.18f, 1f)); // vermelho da PBSLoaderCommonInterface
                 _estTecla = Estilo(18, Color.black, FontStyle.Bold);
                 _estTexto = Estilo(18, Color.white, FontStyle.Bold);
+                _detailStyle = Estilo(16, Color.white, FontStyle.Normal);
             }
             float k = Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
             _estTecla.fontSize = Mathf.RoundToInt(18 * k);
             _estTexto.fontSize = Mathf.RoundToInt(18 * k);
+            _detailStyle.fontSize = Mathf.RoundToInt(16 * k);
 
+            bool hasDetail = !string.IsNullOrEmpty(prompt.Detail);
             string tecla = AndarAPe.Interagir.Combinacao.ToString();
-            string texto = Texto.ToUpperInvariant();
+            string texto = prompt.Text.ToUpperInvariant();
             var tamTexto = _estTexto.CalcSize(new GUIContent(texto));
             float h = 40f * k, pad = 12f * k, larTecla = Mathf.Max(h - 12f * k, _estTecla.CalcSize(new GUIContent(tecla)).x + 12f * k);
-            float lar = 4f * k + pad + larTecla + pad + tamTexto.x + pad;
-            float x = sp.x - lar / 2f, y = Screen.height - sp.y - h / 2f;
+            float keyBlock = prompt.ShowKey ? larTecla + pad : 0f;
+            float detailWidth = hasDetail ? _detailStyle.CalcSize(new GUIContent(prompt.Detail)).x : 0f;
+            float detailHeight = hasDetail ? 28f * k : 0f;
+            float lar = 4f * k + pad + Mathf.Max(keyBlock + tamTexto.x, detailWidth) + pad;
+            // Perto demais, a âncora sai da tela; a mensagem fica na borda.
+            float x = Mathf.Clamp(sp.x - lar / 2f, 8f, Mathf.Max(8f, Screen.width - lar - 8f));
+            float y = Mathf.Clamp(Screen.height - sp.y - h / 2f, 8f, Screen.height - h - detailHeight - 8f);
+            float left = x + 4f * k + pad;
 
-            GUI.DrawTexture(new Rect(x, y, lar, h), _fundo);
-            GUI.DrawTexture(new Rect(x, y, 4f * k, h), _faixa);
-            var rTecla = new Rect(x + 4f * k + pad, y + 6f * k, larTecla, h - 12f * k);
-            GUI.DrawTexture(rTecla, _tecla);
-            GUI.Label(rTecla, tecla, _estTecla);
-            GUI.Label(new Rect(rTecla.xMax + pad, y, tamTexto.x, h), texto, _estTexto);
+            GUI.DrawTexture(new Rect(x, y, lar, h + detailHeight), _fundo);
+            GUI.DrawTexture(new Rect(x, y, 4f * k, h + detailHeight), _faixa);
+            if (prompt.ShowKey)
+            {
+                var rTecla = new Rect(left, y + 6f * k, larTecla, h - 12f * k);
+                GUI.DrawTexture(rTecla, _tecla);
+                GUI.Label(rTecla, tecla, _estTecla);
+            }
+            GUI.Label(new Rect(left + keyBlock, y, tamTexto.x, h), texto, _estTexto);
+            if (hasDetail) GUI.Label(new Rect(left, y + h - 4f * k, detailWidth, detailHeight), prompt.Detail, _detailStyle);
+            if (prompt.Progress > 0f) GUI.DrawTexture(new Rect(x, y + h + detailHeight, lar * Mathf.Clamp01(prompt.Progress), 5f * k), _tecla);
         }
     }
 }

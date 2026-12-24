@@ -11,6 +11,7 @@ namespace PBSLoaderCommonInterface
     //   linha 1   velocidade grande, marcha numa caixa e o limitador quando ativo
     //   linha 2   barra de rotação (vermelha perto do corte) e o número
     //   linha 3   luzes de painel: setas (no ritmo do pisca do jogo), farol, freio de mão, porta, parada solicitada, ar
+    //   linha 4   temperatura do motor e luz de manutenção, só quando um mod as informa (DrivingPanel)
     // Luzes apagadas ficam quase invisíveis; a parada solicitada pulsa ao acender. Nada recebe clique.
     internal static class HudPainel
     {
@@ -32,13 +33,14 @@ namespace PBSLoaderCommonInterface
 
         static readonly Color Verde = new(0.24f, 0.86f, 0.52f, 1f);
         static readonly Color Azul = new(0.30f, 0.64f, 1f, 1f);
-        static readonly Color Apagada = new(1f, 1f, 1f, 0.13f);
+        internal static readonly Color Apagada = new(1f, 1f, 1f, 0.13f);
 
         static GameObject _canvas;
         static RectTransform _raiz, _rpmEnche;
         static Image _rpmCor;
         static Text _vel, _marcha, _limite, _rpm;
         static Text _setaE, _setaD, _farol, _mao, _porta, _parada, _ar;
+        static EngineGaugeRow _engineRow;
         static int _velMostrada = -1, _rpmMostrada = -1;
         static string _marchaMostrada, _arMostrado;
         static float _paradaDesde = -10f;
@@ -114,6 +116,7 @@ namespace PBSLoaderCommonInterface
             Kit.Espaco(l3, -1, -1, true);
             _setaD = Luz(l3, Ico.SetaDir, true, 18);
 
+            _engineRow = new EngineGaugeRow(_raiz);
             _canvas.SetActive(false);
         }
 
@@ -143,7 +146,9 @@ namespace PBSLoaderCommonInterface
             _deslocX = Mathf.Lerp(_deslocX, alvoX, 1f - Mathf.Exp(-Anim.Dt / 0.08f));
             if (Mathf.Abs(_deslocX - alvoX) < 0.25f) _deslocX = alvoX;
             _raiz.anchoredPosition = new Vector2(-24f - _deslocX, margem); // desliza para a esquerda do painel da carroceria, se aberto
-            Ocupa = Altura + 8f;
+            float height = Altura + (_engineRow.Update(DrivingPanel.Read()) ? EngineGaugeRow.HeightWithGap : 0f);
+            if (!Mathf.Approximately(_raiz.sizeDelta.y, height)) _raiz.sizeDelta = new Vector2(Largura, height);
+            Ocupa = height + 8f;
 
             int vel = Mathf.RoundToInt(Mathf.Abs(Veiculo.VelocidadeKmh));
             if (vel != _velMostrada) { _velMostrada = vel; _vel.text = vel.ToString(); }

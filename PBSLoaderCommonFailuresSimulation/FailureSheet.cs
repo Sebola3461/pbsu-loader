@@ -1,46 +1,48 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using PBSLoaderCommonFailuresSimulation.Core;
+using PBSLoaderCommonFailuresSimulation.Core.Repair;
 using PBSLoaderCommonInterface;
 using PBSLoaderCommonInterface.Localization;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Interface;
-using UnityEngine;
+using PBSLoaderCommonUtils.Simulacao;
 
 namespace PBSLoaderCommonFailuresSimulation
 {
+    /// <summary>What the driver sees: gauges and one maintenance light, never which part broke.</summary>
     internal sealed class FailureSheet : IDisposable
     {
-        const string TemperatureNotice = "temperature";
-        const double TemperatureCardFromCelsius = 100;
+        const string CheckNotice = "check", TemperatureNotice = "temperature";
+        const float NoticeSeconds = 10f;
+        const int HistoryLines = 5;
 
         readonly FailureSession _session;
         readonly FailureSettings _settings;
-        readonly Widget _temperatureCard;
-        readonly HashSet<FailureKind> _notified = new();
-        bool _hot;
+        bool _hot, _checkVehicle;
 
         public FailureSheet(FailureSession session, FailureSettings settings, bool testButtons)
         {
             _session = session;
             _settings = settings;
             BuildPanel(testButtons);
-            _temperatureCard = Hud.Adicionar(FailureSettings.Category, "temperatura", UiText.Get("failures.sheet.engine_temp"),
-                () => _session.Engine is { } engine ? $"{engine.Thermal.Celsius:0} °C" : "—", 0,
-                () => _session.Engine is { } engine && engine.Thermal.Celsius >= FailureTuning.Default.WarningCelsius ? Color.red : (Color?)null);
-            _temperatureCard.Visivel = false;
-            _session.FailuresChanged += UpdateNotices;
+            DrivingPanel.Engine = Gauge;
             Sdk.Quadro += Frame;
         }
 
+        bool IsHot => _session.Engine is { } engine && engine.Thermal.Celsius >= FailureTuning.Default.WarningCelsius;
+
+        bool MustCheckVehicle => _session.Engine is { Active.Count: > 0 };
+
         public void Dispose()
         {
-            _session.FailuresChanged -= UpdateNotices;
             Sdk.Quadro -= Frame;
-            _temperatureCard.Remover();
+            DrivingPanel.Engine = null;
             Avisos.Limpar(FailureSettings.Category);
         }
+
+        EngineGauge? Gauge() =>
+            _session.Engine is { } engine && _settings.Rules.IsActive ? new EngineGauge((float)engine.Thermal.Celsius, IsHot, MustCheckVehicle) : null;
 
         void BuildPanel(bool testButtons)
         {
@@ -48,11 +50,19 @@ namespace PBSLoaderCommonFailuresSimulation
                 .Se(() => _session.Engine == null)
                 .Alerta(() => UiText.Get("failures.sheet.not_running"), NivelAlerta.Info)
                 .FimSe()
-                .Secao(UiText.Get("failures.sheet.systems"))
-                .Valor(UiText.Get("failures.sheet.engine_temp"), () => _session.Engine is { } engine ? $"{engine.Thermal.Celsius:0} °C" : "—");
-            foreach (FailureKind kind in FailureKinds.All)
-                panel.Valor(FailureTexts.KindName(kind), () => Status(kind), FailureTexts.Symptom(kind));
-            panel.Secao(UiText.Get("failures.pref.frequency"))
+                .Secao(UiText.Get("failures.sheet.dashboard"))
+                .Valor(UiText.Get("failures.sheet.light"), () => UiText.Get(MustCheckVehicle ? "failures.sheet.light_on" : "failures.sheet.light_off"),
+                    UiText.Get("failures.sheet.light_hint"))
+                .Valor(UiText.Get("failures.sheet.engine_temp"), () => _session.Engine is { } engine ? $"{engine.Thermal.Celsius:0} °C" : "—")
+                .Valor(UiText.Get("failures.sheet.air"), () => Ar.Simulando ? $"{Ar.Pressao:0.0} bar" : "—")
+                .Secao(UiText.Get("failures.sheet.service"));
+            foreach (PartKind kind in Enum.GetValues<PartKind>())
+            {
+                FailureKind failure = new VehiclePart(kind, 0).Failure;
+                panel.Valor(FailureTexts.SystemName(kind), () => KmSinceService(failure));
+            }
+            panel.Secao(UiText.Get("failures.sheet.history")).Texto(History)
+                .Secao(UiText.Get("failures.pref.frequency"))
                 .Valor(UiText.Get("failures.sheet.frequency_now"), () => FailureTexts.FrequencyName(_settings.Frequency))
                 .Botoes(
                     (FailureTexts.FrequencyName(FailureFrequency.Rare), () => _settings.Frequency = FailureFrequency.Rare),
@@ -66,45 +76,29 @@ namespace PBSLoaderCommonFailuresSimulation
                     (UiText.Get("failures.sheet.repair"), () => _session.Repair(kind)));
         }
 
-        string Status(FailureKind kind)
+        string KmSinceService(FailureKind kind)
         {
-            FailureEngine? engine = _session.Engine;
-            if (engine == null) return "—";
-            ActiveFailure? failure = engine.Active.FirstOrDefault(f => f.Kind == kind);
-            if (failure != null)
-            {
-                string detail = FailureTexts.Detail(failure);
-                return detail.Length > 0 ? UiText.Format("failures.status.broken_detail", detail) : UiText.Get("failures.status.broken");
-            }
-            if (!engine.Supports(kind)) return UiText.Get("failures.status.absent");
-            if (!engine.Rules.Allows(kind)) return UiText.Get("failures.status.off");
-            return UiText.Format("failures.status.ok", engine.KmSinceService(kind));
+            if (_session.Engine is not { } engine) return "—";
+            return engine.Supports(kind) ? UiText.Format("failures.sheet.km", engine.KmSinceService(kind)) : UiText.Get("failures.status.absent");
+        }
+
+        string History()
+        {
+            if (_session.History.Count == 0) return UiText.Get("failures.sheet.no_history");
+            return string.Join("\n", _session.History.Reverse().Take(HistoryLines).Select(r => $"{r.At.LocalDateTime:g}   {FailureTexts.PartName(new VehiclePart(r.Part, r.Index))}"));
         }
 
         void Frame()
         {
-            FailureEngine? engine = _session.Engine;
-            _temperatureCard.Visivel = engine != null && (engine.Thermal.Celsius >= TemperatureCardFromCelsius || engine.Active.Count > 0);
-            bool hot = engine != null && engine.Thermal.Celsius >= FailureTuning.Default.WarningCelsius;
-            if (hot == _hot) return;
-            _hot = hot;
-            Avisos.Definir(FailureSettings.Category, TemperatureNotice, hot, Gravidade.Aviso, UiText.Get("failures.notice.hot"),
-                UiText.Get("failures.notice.hot_detail"));
+            NotifyOnRise(ref _checkVehicle, MustCheckVehicle, CheckNotice, "failures.notice.check", "failures.notice.check_detail");
+            NotifyOnRise(ref _hot, IsHot, TemperatureNotice, "failures.notice.hot", "failures.notice.hot_detail");
         }
 
-        void UpdateNotices()
+        // Só quando a luz acende: um segundo defeito com a luz já acesa não se anuncia, como num painel de verdade.
+        static void NotifyOnRise(ref bool previous, bool current, string id, string titleKey, string detailKey)
         {
-            FailureEngine? engine = _session.Engine;
-            foreach (FailureKind kind in FailureKinds.All)
-            {
-                ActiveFailure? failure = engine?.Active.FirstOrDefault(f => f.Kind == kind);
-                bool active = failure != null;
-                if (active == _notified.Contains(kind)) continue;
-                if (active) _notified.Add(kind); else _notified.Remove(kind);
-                string detail = failure != null ? FailureTexts.Detail(failure) : "";
-                string text = detail.Length > 0 ? $"{detail}. {FailureTexts.Symptom(kind)}" : FailureTexts.Symptom(kind);
-                Avisos.Definir(FailureSettings.Category, "kind." + kind, active, Gravidade.Falha, FailureTexts.KindName(kind), text);
-            }
+            if (current && !previous) Avisos.Notificar(FailureSettings.Category, id, Gravidade.Aviso, UiText.Get(titleKey), UiText.Get(detailKey), NoticeSeconds);
+            previous = current;
         }
     }
 }

@@ -317,6 +317,17 @@ Um mod que move a câmera por conta própria (andar a pé, câmera de cinema) ch
 cada quadro. Enquanto alguém pedir, o `MouseOrbitCSHARP` do jogo não roda, e o pedido vence no quadro seguinte ao
 último. Não faça patch próprio no `MouseOrbitCSHARP.Update`.
 
+Um mod pode oferecer uma ação a quem está a pé. A mensagem fica presa num ponto do mundo e toma o lugar do "abrir porta"
+enquanto for repetida a cada quadro; quem a mostra lê a tecla:
+
+```csharp
+if (!AndarAPe.Andando) return;
+AndarAPe.Offer(new WalkPrompt(ponto, "Segure para abastecer", "Tanque: 40%", progresso));
+if (AndarAPe.InteractHeld) progresso += Time.deltaTime / 5f;
+```
+
+`AndarAPe.BodyBounds` e `AndarAPe.DoorBounds(porta)` dão a carroceria e o vão de cada porta em coordenadas de `Veiculo.Raiz`.
+
 ## Mídia: texturas, sons e modelos
 
 `Midia.Carregar` usa os mesmos carregadores que o jogo usa nos mods de ônibus e mapa, então os formatos e a cache de

@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\PBSLoaderCommonInterface\Localization\strings.tsv" Link="strings.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\PBSLoaderCommonFailuresSimulation.Core\PBSLoaderCommonFailuresSimulation.Core.csproj" />
   </ItemGroup>
 

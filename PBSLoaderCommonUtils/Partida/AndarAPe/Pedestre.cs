@@ -62,6 +62,8 @@ namespace PBSLoaderCommonUtils.Partida
                  + $"{T(AndarAPe.Pular)} pular, {T(AndarAPe.Agachar)} agachar";
         }
 
+        internal static bool CanAct => Andando && !MepMobileControls.taPausado && !Mouse.Solto;
+
         internal static void Alternar()
         {
             if (Andando) Subir(false);

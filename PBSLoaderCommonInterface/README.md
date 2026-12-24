@@ -141,6 +141,15 @@ w.Visivel = false;   // esconde sem remover; w.Remover() tira de vez
 
 O jogador desliga todos os cartões com `WidgetsNaTela`.
 
+### Temperatura do motor e luz de manutenção: `DrivingPanel`
+
+Um mod que simula o motor pode pôr uma linha a mais no painel do canto inferior direito. Ela existe enquanto a função
+devolver um valor:
+
+```csharp
+DrivingPanel.Engine = () => _simulando ? new EngineGauge(_celsius, Overheating: _celsius > 105, CheckVehicle: _temDefeito) : null;
+```
+
 ### Botão na partida: `TripButtons`
 
 Botão só de ícone, abaixo da seta do menu lateral, para o que o jogador usa muito (0.17.0). Nome, tecla e ação vêm de um

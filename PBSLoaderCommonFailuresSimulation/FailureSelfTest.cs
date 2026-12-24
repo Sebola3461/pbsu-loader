@@ -1,13 +1,18 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using MelonLoader;
 using MelonLoader.Utils;
 using PBSLoaderCommonFailuresSimulation.Core;
+using PBSLoaderCommonFailuresSimulation.Core.Repair;
+using PBSLoaderCommonFailuresSimulation.Mechanic;
+using PBSLoaderCommonInterface;
 using PBSLoaderCommonUtils;
-using PBSLoaderCommonUtils.Interface;
+using PBSLoaderCommonUtils.Partida;
 using PBSLoaderCommonUtils.Simulacao;
 using PBSLoaderCommonUtils.Veiculos;
 using UnityEngine;
@@ -23,33 +28,37 @@ namespace PBSLoaderCommonFailuresSimulation
     {
         const string Flag = "--pbsloadercommonfailuressimulation-autoteste";
         const string Owner = PBSLoaderCommonFailuresSimulationMod.ModName + ".Teste";
-        const float DriveSeconds = 6f, StopSeconds = 4f, DriveThrottle = 0.5f, ClutchSeconds = 1f;
+        const float DriveSeconds = 6f, StopSeconds = 4f, DriveThrottle = 0.5f, ClutchSeconds = 1f, WorkTimeMultiplier = 0.2f, EyeHeight = 1.55f;
 
         readonly FailureSession _session;
+        readonly MechanicView _mechanic;
         readonly string _folder = Path.Combine(MelonEnvironment.UserDataDirectory, PBSLoaderCommonFailuresSimulationMod.ModName);
         readonly StringBuilder _report = new();
         int _failed;
         float _drivenMeters, _topKmh;
         int _topGear;
+        bool _holding, _hasAisle;
 
-        FailureSelfTest(FailureSession session) => _session = session;
+        FailureSelfTest(FailureSession session, MechanicView mechanic) => (_session, _mechanic) = (session, mechanic);
 
-        internal static void StartIfRequested(FailureSession session)
+        internal static void StartIfRequested(FailureSession session, MechanicView mechanic)
         {
             string? argument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(Flag, StringComparison.OrdinalIgnoreCase));
             if (argument == null) return;
             Application.runInBackground = true;
             string[] chosen = argument[Flag.Length..].TrimStart('=').Split(',', StringSplitOptions.RemoveEmptyEntries);
-            MelonCoroutines.Start(new FailureSelfTest(session).Run(chosen));
+            MelonCoroutines.Start(new FailureSelfTest(session, mechanic).Run(chosen));
         }
 
         (string Name, Func<IEnumerator> Run)[] Parts => new (string, Func<IEnumerator>)[]
         {
             ("porta", StuckDoor), ("ac", AirConditioning), ("limpador", Wipers), ("ar", AirLeak), ("pneu", FlatTire),
-            ("cambio", GearFault), ("calor", Overheat), ("motor", DeadEngine), ("desligar", TurnedOff),
+            ("cambio", GearFault), ("calor", Overheat), ("motor", DeadEngine), ("desligar", TurnedOff), ("mecanico", MechanicWork),
         };
 
         FailureEngine Engine => _session.Engine!;
+
+        static bool LightIsOn => DrivingPanel.Engine?.Invoke() is { CheckVehicle: true };
 
         IEnumerator Run(string[] chosen)
         {
@@ -63,12 +72,33 @@ namespace PBSLoaderCommonFailuresSimulation
             Check(Veiculo.Motor.Ligado, "motor ligado no começo");
 
             foreach ((string name, Func<IEnumerator> part) in Parts)
-                if (chosen.Length == 0 || chosen.Contains(name, StringComparer.OrdinalIgnoreCase)) yield return part();
+                if (chosen.Length == 0 || chosen.Contains(name, StringComparer.OrdinalIgnoreCase)) yield return Guarded(name, part());
 
             _report.Append(_failed == 0 ? "RESULTADO: tudo certo" : $"RESULTADO: {_failed} falha(s)").Append('\n');
             Save();
             yield return new WaitForSeconds(1f);
             Application.Quit();
+        }
+
+        /// <summary>Uma exceção numa rotina interna encerraria só ela, e o relatório sairia sem falha nenhuma.</summary>
+        IEnumerator Guarded(string name, IEnumerator part)
+        {
+            var running = new Stack<IEnumerator>();
+            running.Push(part);
+            while (running.Count > 0)
+            {
+                bool moved;
+                try { moved = running.Peek().MoveNext(); }
+                catch (Exception e)
+                {
+                    MelonLogger.Error($"[TesteFalhas] {name}: {e}");
+                    Check(false, $"{name}: {e.GetType().Name}: {e.Message}");
+                    yield break;
+                }
+                if (!moved) running.Pop();
+                else if (running.Peek().Current is IEnumerator inner) running.Push(inner);
+                else yield return running.Peek().Current;
+            }
         }
 
         IEnumerator StuckDoor()
@@ -79,8 +109,7 @@ namespace PBSLoaderCommonFailuresSimulation
             Comandos.Porta(door);
             yield return new WaitForSeconds(3f);
             Check(door.Aberta == before, $"porta {door} travada ignora o comando");
-            ScreenCapture.CaptureScreenshot(Path.Combine(_folder, "aviso.png"));
-            yield return null;
+            yield return Screenshot("aviso");
             _session.Repair(FailureKind.StuckDoor);
             Comandos.Porta(door);
             yield return new WaitForSeconds(3f);
@@ -214,6 +243,143 @@ namespace PBSLoaderCommonFailuresSimulation
             Check(cleared, "desligar as falhas limpa as que estavam ativas");
         }
 
+        IEnumerator MechanicWork()
+        {
+            Comandos.Motor(false);
+            if (!Veiculo.Pedais.FreioDeMaoPuxado) Comandos.FreioDeMao();
+            for (float limit = Time.time + 8f; Time.time < limit && Veiculo.Motor.Rpm > 10f;) yield return null;
+            yield return new WaitForSeconds(1.5f);
+            Check(AndarAPe.Descer(), "desceu do banco");
+            _mechanic.Toggle();
+            yield return new WaitForSeconds(1f);
+            var parts = VehiclePart.Of(_session.Profile!);
+            Check(_mechanic.IsOpen && _mechanic.Bus!.Spots.Count == parts.Count, $"visão do mecânico mostra as {parts.Count} peças");
+            if (!_mechanic.IsOpen) yield break;
+            _hasAisle = AndarAPe.DentroDoOnibus;
+            Check(!Veiculo.Motor.Ligado, "motor desliga pelo comando");
+            Bounds body = AndarAPe.BodyBounds;
+            Note($"    carroceria {body.min} a {body.max}, motor em {SpotOf(new VehiclePart(PartKind.Engine, 0)).Box.Center}");
+            yield return Screenshot("mecanico-dentro");
+            Look(SpotOf(new VehiclePart(PartKind.Engine, 0)), metres: 5f, sideways: 3f);
+            yield return Screenshot("mecanico-geral");
+
+            _mechanic.TimeMultiplier = WorkTimeMultiplier;
+            _mechanic.HoldingKey = () => _holding;
+            yield return ReplaceHealthyWheel();
+            // O motor fica por último: consertado, ele pega, e o ônibus deixa de estar pronto para as outras peças.
+            foreach (FailureKind kind in FailureKinds.All.Where(Engine.Supports).OrderBy(k => k == FailureKind.EngineFailure)) yield return FixAsMechanic(kind);
+            yield return new WaitForSeconds(3f);
+            yield return RefusedWithEngineRunning();
+            _mechanic.HoldingKey = () => AndarAPe.InteractHeld;
+            _mechanic.TimeMultiplier = 1;
+            bool seated = AndarAPe.Subir(true);
+            yield return null;
+            yield return null;
+            Check(seated && !_mechanic.IsOpen, "voltar ao banco fecha a visão do mecânico");
+        }
+
+        IEnumerator ReplaceHealthyWheel()
+        {
+            var healthy = new VehiclePart(PartKind.Wheel, 1);
+            _session.Force(FailureKind.FlatTire, 0);
+            int historyBefore = _session.History.Count;
+            yield return WorkOn(healthy, screenshots: false);
+            Check(_session.History.Count == historyBefore + 1 && Engine.IsActive(FailureKind.FlatTire) && LightIsOn, "trocar uma roda boa não conserta a furada");
+            _session.Repair(FailureKind.FlatTire);
+        }
+
+        IEnumerator FixAsMechanic(FailureKind kind)
+        {
+            _session.Force(kind, 0);
+            VehiclePart part = VehiclePart.Of(_session.Profile!).First(p => Engine.Active.Any(p.IsBrokenBy));
+            int historyBefore = _session.History.Count;
+            yield return WorkOn(part, screenshots: true);
+            Check(!Engine.IsActive(kind) && !LightIsOn, $"{part.Kind}: trocar a peça conserta e apaga a luz");
+            Check(_session.History.Count == historyBefore + 1 && _session.History[^1].Fixed == kind, $"{part.Kind}: troca registrada no histórico");
+            _session.Repair(kind);
+            Check(Vector3.Angle(_mechanic.Bus!.Root.up, Vector3.up) < 10f, $"{part.Kind}: ônibus continua de pé");
+        }
+
+        IEnumerator RefusedWithEngineRunning()
+        {
+            var wheel = new VehiclePart(PartKind.Wheel, 0);
+            Check(Veiculo.Motor.Ligado, "motor pega depois da troca");
+            Look(SpotOf(wheel));
+            yield return new WaitForSeconds(0.3f);
+            yield return Hold(MechanicBench.MeasureSeconds);
+            int historyBefore = _session.History.Count;
+            foreach (RepairStep step in RepairRecipe.Of(PartKind.Wheel)) yield return Hold(step.Seconds);
+            yield return Screenshot("mecanico-recusado");
+            Check(_session.History.Count == historyBefore, "com o motor ligado a roda não é trocada");
+        }
+
+        IEnumerator WorkOn(VehiclePart part, bool screenshots)
+        {
+            Look(SpotOf(part));
+            yield return new WaitForSeconds(0.4f);
+            Check(_mechanic.Aimed == part, $"{part.Kind} {part.Index}: olhando de perto, a peça é a escolhida ({_mechanic.Aimed?.Kind} {_mechanic.Aimed?.Index})");
+            yield return Hold(MechanicBench.MeasureSeconds);
+            PartReading reading = _session.Read(part);
+            Note($"    {part.Kind} {part.Index}: {FailureTexts.Measure(part.Kind, reading)}");
+            if (screenshots) yield return Screenshot("mecanico-" + part.Kind);
+            foreach (RepairStep step in RepairRecipe.Of(part.Kind)) yield return Hold(step.Seconds);
+        }
+
+        IEnumerator Hold(double seconds)
+        {
+            _holding = true;
+            yield return new WaitForSeconds((float)seconds * WorkTimeMultiplier + 0.2f);
+            _holding = false;
+            yield return new WaitForSeconds(0.1f);
+        }
+
+        PartSpot SpotOf(VehiclePart part) => _mechanic.Bus!.Spots.First(s => s.Part == part);
+
+        /// <summary>
+        /// Põe o jogador do lado de fora, de frente para a peça. O andar a pé não tem comando público de posição, então o
+        /// teste escreve nos campos internos dele.
+        /// </summary>
+        void Look(PartSpot spot, float metres = 1.3f, float sideways = 0f)
+        {
+            Transform root = _mechanic.Bus!.Root;
+            Bounds body = AndarAPe.BodyBounds;
+            Vector3 center = spot.Box.Center.ToUnity();
+            Type walker = typeof(AndarAPe).Assembly.GetType("PBSLoaderCommonUtils.Partida.Pedestre")!;
+            FieldInfo Field(string name) => walker.GetField(name, BindingFlags.Static | BindingFlags.NonPublic)!;
+            bool inside = _hasAisle && spot.Part.Kind == PartKind.AirConditioner;
+            var controller = (CharacterController)Field("_cc").GetValue(null)!;
+            controller.enabled = false;
+            Field("_dentro").SetValue(null, inside);
+            if (inside)
+            {
+                Vector3 floor = root.InverseTransformPoint(AndarAPe.PosicaoPe);
+                Field("_local").SetValue(null, new Vector3(center.x, floor.y, center.z - 0.9f));
+                Field("_yawLocal").SetValue(null, 0f);
+                Field("_pitch").SetValue(null, -20f);
+                return;
+            }
+            bool atTheEnds = Mathf.Abs(center.z - body.min.z) < 0.3f || Mathf.Abs(center.z - body.max.z) < 0.3f;
+            Vector3 outward = atTheEnds ? new Vector3(0f, 0f, Mathf.Sign(center.z - body.center.z)) : new Vector3(Mathf.Sign(center.x - body.center.x), 0f, 0f);
+            Vector3 feet = center + outward * metres + Vector3.Cross(Vector3.up, outward) * sideways;
+            feet.y = 0.05f;
+            Vector3 world = root.TransformPoint(feet);
+            Vector3 gaze = root.TransformPoint(center) - (world + Vector3.up * EyeHeight);
+
+            ((GameObject)Field("_corpo").GetValue(null)!).transform.position = world;
+            controller.enabled = true;
+            Field("_vel").SetValue(null, Vector3.zero);
+            Field("_yaw").SetValue(null, Mathf.Atan2(gaze.x, gaze.z) * Mathf.Rad2Deg);
+            Field("_pitch").SetValue(null, -Mathf.Asin(gaze.normalized.y) * Mathf.Rad2Deg);
+        }
+
+        IEnumerator Screenshot(string name)
+        {
+            yield return new WaitForSeconds(0.3f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(_folder, name + ".png"));
+            yield return null;
+            yield return null;
+        }
+
         bool Provoke(FailureKind kind)
         {
             if (!Engine.Supports(kind))
@@ -223,7 +389,7 @@ namespace PBSLoaderCommonFailuresSimulation
             }
             _session.Force(kind);
             Check(Engine.IsActive(kind), $"{kind} provocada");
-            Check(Avisos.Ativos.Any(a => a.Id == "kind." + kind), $"{kind} tem aviso na tela");
+            Check(LightIsOn, $"{kind} acende a luz de manutenção");
             return Engine.IsActive(kind);
         }
 
@@ -278,6 +444,7 @@ namespace PBSLoaderCommonFailuresSimulation
         {
             if (!passed) _failed++;
             Note((passed ? "ok     " : "FALHOU ") + what);
+            if (!passed) Note($"    elétrica {Veiculo.EletricaLigada}, motor {Veiculo.Motor.Ligado} ({Veiculo.Motor.Rpm:0} rpm), limpador {Veiculo.Cabine.Limpadores}, fase {Sdk.Fase}, jogo em foco {Application.isFocused}");
         }
 
         void Note(string line)

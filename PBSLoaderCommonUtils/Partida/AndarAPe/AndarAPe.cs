@@ -39,6 +39,21 @@ namespace PBSLoaderCommonUtils.Partida
         /// <summary>Posição atual dos pés do jogador no mundo (ou <see cref="Vector3.zero"/> quando não está a pé).</summary>
         public static Vector3 PosicaoPe => Pedestre.Andando ? Pedestre.Pe : Vector3.zero;
 
+        /// <summary>A tecla de interagir está apertada, com o jogador a pé e nenhum painel ou pausa por cima.</summary>
+        public static bool InteractHeld => Pedestre.CanAct && Interagir.Segurando;
+
+        /// <summary>
+        /// Mostra uma mensagem de interação para quem está a pé. Chame a cada quadro enquanto ela valer: enquanto existir,
+        /// ela toma o lugar do "abrir porta", e a tecla é de quem a mostrou.
+        /// </summary>
+        public static void Offer(WalkPrompt prompt) => Interacao.Offer(prompt);
+
+        /// <summary>Carroceria do ônibus pelos colisores, em coordenadas de <see cref="Veiculo.Raiz"/>.</summary>
+        public static Bounds BodyBounds => Interior.Caixa;
+
+        /// <summary>Vão de uma porta em coordenadas de <see cref="Veiculo.Raiz"/>, ou null se ela não tem lugar conhecido.</summary>
+        public static Bounds? DoorBounds(Porta door) => Interior.DoorBounds(door);
+
         /// <summary>Alterna entre dirigir e andar a pé (mesma ação do atalho configurado).</summary>
         public static void Alternar()
         {

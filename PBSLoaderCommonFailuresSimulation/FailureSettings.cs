@@ -24,7 +24,7 @@ namespace PBSLoaderCommonFailuresSimulation
             _frequency = category.CreateEntry("Frequency", (int)FailureFrequency.Normal, UiText.Get("failures.pref.frequency"));
             _seed = category.CreateEntry("Seed", 0, UiText.Get("failures.pref.seed"), UiText.Get("failures.pref.seed_hint"));
             foreach (FailureKind kind in FailureKinds.All)
-                _kinds[kind] = category.CreateEntry(kind.ToString(), true, FailureTexts.KindName(kind), UiText.Get("failures.pref.kind_hint"));
+                _kinds[kind] = category.CreateEntry(kind.ToString(), true, FailureTexts.KindName(kind), $"{FailureTexts.Symptom(kind)} {UiText.Get("failures.pref.kind_hint")}");
             category.SaveToFile(false);
         }
 

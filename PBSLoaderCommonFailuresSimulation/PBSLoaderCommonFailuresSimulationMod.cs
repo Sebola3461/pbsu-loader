@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using MelonLoader;
+using PBSLoaderCommonFailuresSimulation.Mechanic;
 using PBSLoaderCommonUtils;
 
 [assembly: MelonInfo(typeof(PBSLoaderCommonFailuresSimulation.PBSLoaderCommonFailuresSimulationMod), "PBSLoaderCommonFailuresSimulation", "0.1.0", "nzrn")]
@@ -20,6 +21,7 @@ namespace PBSLoaderCommonFailuresSimulation
         FailureSettings? _settings;
         FailureSession? _session;
         FailureSheet? _sheet;
+        MechanicView? _mechanic;
 
         public override void OnInitializeMelon()
         {
@@ -34,13 +36,16 @@ namespace PBSLoaderCommonFailuresSimulation
             _settings.RegisterInMenu();
             bool testButtons = Environment.GetCommandLineArgs().Contains(TestFlag, StringComparer.OrdinalIgnoreCase);
             _sheet = new FailureSheet(_session, _settings, testButtons);
-            FailureSelfTest.StartIfRequested(_session);
+            _mechanic = new MechanicView(_session);
+            FailureSelfTest.StartIfRequested(_session, _mechanic);
         }
 
         public override void OnDeinitializeMelon()
         {
+            _mechanic?.Dispose();
             _sheet?.Dispose();
             _session?.Dispose();
+            _mechanic = null;
             _sheet = null;
             _session = null;
         }

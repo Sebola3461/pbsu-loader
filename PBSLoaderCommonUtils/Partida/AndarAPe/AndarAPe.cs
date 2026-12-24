@@ -30,8 +30,26 @@ namespace PBSLoaderCommonUtils.Partida
         /// <summary>O jogador está andando a pé neste momento.</summary>
         public static bool Andando => Pedestre.Andando;
 
-        /// <summary>O jogador está andando dentro do salão do ônibus.</summary>
-        public static bool DentroDoOnibus => Pedestre.Andando && Pedestre.Dentro;
+        /// <summary>O jogador está andando dentro do salão do próprio ônibus.</summary>
+        public static bool DentroDoOnibus => Pedestre.Andando && Pedestre.NoProprioOnibus;
+
+        /// <summary>O ônibus de outro jogador em que se está andando, ou null.</summary>
+        public static WalkableBus GuestBus => Pedestre.Andando ? Pedestre.GuestBus : null;
+
+        /// <summary>Posição dos pés em coordenadas do ônibus em que se está; só vale dentro de um.</summary>
+        public static Vector3 LocalFeet => Pedestre.Local;
+
+        /// <summary>Para onde se olha em relação à frente do ônibus, em graus; só vale dentro de um.</summary>
+        public static float LocalYawDegrees => Pedestre.LocalYaw;
+
+        /// <summary>Por onde dá para andar no ônibus do jogador, ou null sem ônibus. Muda de instância quando o ônibus muda.</summary>
+        public static InteriorMap OwnInterior => Interior.Map;
+
+        /// <summary>Deixa entrar a pé no ônibus de outro jogador, pelas portas abertas dele.</summary>
+        public static void AddGuestBus(WalkableBus bus) => Pedestre.AddGuestBus(bus);
+
+        /// <summary>Fecha o ônibus de outro jogador. Quem está dentro fica no chão, no mesmo lugar.</summary>
+        public static void RemoveGuestBus(WalkableBus bus) => Pedestre.RemoveGuestBus(bus);
 
         /// <summary>O jogador está agachado enquanto anda a pé.</summary>
         public static bool Agachado => Pedestre.Andando && Pedestre.Agachado;
@@ -56,10 +74,13 @@ namespace PBSLoaderCommonUtils.Partida
         /// em coordenadas de <see cref="Veiculo.Raiz"/>. Null no ônibus em que não dá para andar por dentro.
         /// </summary>
         public static Vector3? NearestAisle(Vector3 local) =>
-            Interior.TemCaminhos && Interior.NearestAisle(local, out Vector3 point) ? point : null;
+            Interior.Map is { HasPaths: true } map && map.NearestAisle(local.ToNumerics()) is { } point ? point.ToUnity() : null;
 
         /// <summary>Vão de uma porta em coordenadas de <see cref="Veiculo.Raiz"/>, ou null se ela não tem lugar conhecido.</summary>
         public static Bounds? DoorBounds(Porta door) => Interior.DoorBounds(door);
+
+        /// <summary>Direção no mundo em que se anda sem teclado, para os autotestes. Null devolve o controle ao jogador.</summary>
+        public static Vector3? ScriptedHeading { get; set; }
 
         /// <summary>Alterna entre dirigir e andar a pé (mesma ação do atalho configurado).</summary>
         public static void Alternar()

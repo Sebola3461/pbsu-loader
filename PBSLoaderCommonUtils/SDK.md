@@ -329,6 +329,10 @@ if (AndarAPe.InteractHeld) progresso += Time.deltaTime / 5f;
 `AndarAPe.BodyBounds` e `AndarAPe.DoorBounds(porta)` dão a carroceria e o vão de cada porta em coordenadas de `Veiculo.Raiz`.
 `AndarAPe.NearestAisle(ponto)` dá o ponto do corredor mais perto, na altura do piso, ou null se não dá para andar por dentro.
 
+`AndarAPe.AddGuestBus(bus)` abre outro ônibus da cena para quem está a pé, pelas portas abertas dele. O `WalkableBus` junta a
+raiz do ônibus, um `InteriorMap` (carroceria, caminhos dos passageiros e portas) e a função que diz se a porta está aberta.
+`AndarAPe.GuestBus` diz em qual deles o jogador está. Tire com `RemoveGuestBus` antes de destruir o objeto.
+
 ## Mídia: texturas, sons e modelos
 
 `Midia.Carregar` usa os mesmos carregadores que o jogo usa nos mods de ônibus e mapa, então os formatos e a cache de

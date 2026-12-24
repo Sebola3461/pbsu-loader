@@ -7,7 +7,7 @@
           <Format>cobertura</Format>
           <!-- As partes puras da Utils são compiladas dentro do assembly de testes (arquivos linkados). -->
           <IncludeTestAssembly>true</IncludeTestAssembly>
-          <Include>[*]PBSLoaderCommonUtils.Runtime.*</Include>
+          <Include>[*]PBSLoaderCommonUtils.Runtime.*,[*]PBSLoaderCommonUtils.Partida.Interior*</Include>
         </Configuration>
       </DataCollector>
     </DataCollectors>

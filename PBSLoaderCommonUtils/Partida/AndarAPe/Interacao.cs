@@ -11,10 +11,10 @@ namespace PBSLoaderCommonUtils.Partida
         const float Alcance = 2.4f;        // dos olhos ao centro do vão
         const float AnguloMaximo = 50f;    // entre o olhar e a porta
 
-        static Interior.PortaDentro _alvo;
+        static InteriorDoorway _alvo;
         static Vector3 _ancora;            // mundo
-        internal static Interior.PortaDentro Alvo => _alvo;
-        internal static string Texto => _alvo == null ? "" : (_alvo.Porta.Aberta ? "Fechar " : "Abrir ") + _alvo.Nome;
+        internal static InteriorDoorway Alvo => _alvo;
+        internal static string Texto => _alvo == null ? "" : (Interior.PortaDe(_alvo).Aberta ? "Fechar " : "Abrir ") + _alvo.Name;
 
         static WalkPrompt _offered;
         static int _offeredFrame = -10;
@@ -50,8 +50,8 @@ namespace PBSLoaderCommonUtils.Partida
             bool apertou = podeAgir && !comb.Vazia && Input.GetKeyDown(comb.Tecla) && AndarAPe.Interagir.Segurando;
             if (apertou)
             {
-                MelonLogger.Msg($"[AndarAPe] {Texto} ({_alvo.Porta})");
-                Comandos.Porta(_alvo.Porta);
+                MelonLogger.Msg($"[AndarAPe] {Texto} ({Interior.PortaDe(_alvo)})");
+                Comandos.Porta(Interior.PortaDe(_alvo));
             }
         }
 

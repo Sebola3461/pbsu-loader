@@ -22,6 +22,7 @@
   <ItemGroup>
     <Compile Include="..\PBSLoaderCommonUtils\Runtime\DeferredHandleRelease.cs" Link="Runtime\DeferredHandleRelease.cs" />
     <Compile Include="..\PBSLoaderCommonUtils\Partida\CabecaOmsi.cs" Link="Partida\CabecaOmsi.cs" />
+    <Compile Include="..\PBSLoaderCommonUtils\Partida\AndarAPe\InteriorMap.cs" Link="Partida\InteriorMap.cs" />
     <Compile Include="..\PBSLoaderCommonUtils\Discord\IpcFrame.cs" Link="Discord\IpcFrame.cs" />
     <Compile Include="..\PBSLoaderCommonUtils\Discord\SalaDiscord.cs" Link="Discord\SalaDiscord.cs" />
     <Compile Include="..\PBSLoaderCommonUtils\Discord\PresenceBuilder.cs" Link="Discord\PresenceBuilder.cs" />

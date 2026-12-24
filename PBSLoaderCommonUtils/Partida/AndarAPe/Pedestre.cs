@@ -32,8 +32,10 @@ namespace PBSLoaderCommonUtils.Partida
         static Vector3 _vel;
         static bool _pularAntes, _agachado, _pausadoAntes;
         static Vector3 _ultimoChao;
-        // Dentro do ônibus (coordenadas de Veiculo.Raiz).
-        static bool _dentro;
+        // O ônibus em que se está, do jogador ou de outro; _local e _yawLocal são coordenadas dele.
+        static WalkableBus _bus;
+        static bool _dentro => _bus != null;
+        static readonly List<WalkableBus> _guestBuses = new();
         static Vector3 _local, _velLocal, _localMotorista, _localBancoAlcancavel;
         static bool _temBancoAlcancavel;
         static float _yawLocal, _altura, _vy;
@@ -41,18 +43,14 @@ namespace PBSLoaderCommonUtils.Partida
         static float _proximaDica;
 
         internal static CharacterController Corpo => _cc;
-        internal static bool Dentro => _dentro;
+        internal static bool NoProprioOnibus => _dentro && _bus.Root == Veiculo.Raiz;
+        internal static WalkableBus GuestBus => _dentro && !NoProprioOnibus ? _bus : null;
+        internal static float LocalYaw => _yawLocal;
         internal static bool Agachado => _agachado;
         internal static Vector3 Local => _local;
         internal static Vector3 LocalMotorista => _localMotorista;
-        internal static Vector3 Pe => _dentro && Veiculo.Raiz != null ? Veiculo.Raiz.TransformPoint(_local) : _corpo != null ? _corpo.transform.position : Vector3.zero;
+        internal static Vector3 Pe => _dentro && _bus.Exists ? _bus.ToWorld(_local) : _corpo != null ? _corpo.transform.position : Vector3.zero;
         internal static string UltimoMotivo = "";
-
-        static float YawOnibus()
-        {
-            var f = Vector3.ProjectOnPlane(Veiculo.Raiz.forward, Vector3.up);
-            return f.sqrMagnitude < 1e-4f ? 0f : Quaternion.LookRotation(f).eulerAngles.y;
-        }
 
         static string Controles()
         {
@@ -66,7 +64,8 @@ namespace PBSLoaderCommonUtils.Partida
 
         internal static void Alternar()
         {
-            if (Andando) Subir(false);
+            if (GuestBus != null) SairDoOutroOnibus();
+            else if (Andando) Subir(false);
             else Descer();
         }
 
@@ -90,7 +89,12 @@ namespace PBSLoaderCommonUtils.Partida
             Vector3 olhosDentro = raiz.TransformPoint(_localMotorista);
             // Do banco do motorista para o ponto de caminho dos passageiros mais próximo, no salão. Ônibus sem
             // caminhos (o jogador não conseguiria andar dentro): direto para fora, ao lado da porta.
-            bool dentro = Interior.TemCaminhos && Interior.PontoMaisProximo(_localMotorista, out _local);
+            bool dentro = false;
+            if (Interior.Map is { HasPaths: true } map && map.NearestSaloonPoint(_localMotorista.ToNumerics()) is { } ponto)
+            {
+                _local = ponto.ToUnity();
+                dentro = true;
+            }
             _temBancoAlcancavel = dentro;
             _localBancoAlcancavel = dentro ? _local : _localMotorista;
             Vector3 pe = default, olhar = default;
@@ -122,7 +126,7 @@ namespace PBSLoaderCommonUtils.Partida
             }
 
             CriarCorpo(pe);
-            _dentro = dentro;
+            _bus = dentro ? Interior.Local : null;
             _cc.enabled = !dentro;
             _velLocal = Vector3.zero; _altura = 0f; _vy = 0f;
             if (dentro)
@@ -252,7 +256,7 @@ namespace PBSLoaderCommonUtils.Partida
         {
             distancia = float.MaxValue;
             if (_cc == null || Veiculo.Raiz == null) return false;
-            if (_dentro) { distancia = 0f; return true; }
+            if (NoProprioOnibus) { distancia = 0f; return true; }
             var pe = _corpo.transform.position;
             if (DentroDaCarroceria(pe + Vector3.up * 1f)) { distancia = 0f; return true; }
             foreach (var p in Veiculo.Portas.Todas)
@@ -277,7 +281,7 @@ namespace PBSLoaderCommonUtils.Partida
 
         internal static bool PertoDoBanco()
         {
-            if (!_dentro) return false;
+            if (!NoProprioOnibus) return false;
             var d = _local - _localMotorista;
             if (new Vector2(d.x, d.z).magnitude <= 1.8f) return true;
             if (_temBancoAlcancavel)
@@ -307,7 +311,7 @@ namespace PBSLoaderCommonUtils.Partida
         static void Terminar(bool devolverCamera)
         {
             Andando = false;
-            _dentro = false;
+            _bus = null;
             Interacao.Limpar();
             Avisos.Definir(Dono, "entrar", false, Gravidade.Info, "");
             if (_corpo != null && !_corpo.WasCollected) UnityEngine.Object.Destroy(_corpo);
@@ -345,8 +349,12 @@ namespace PBSLoaderCommonUtils.Partida
 
             // Quem mantém estes sinalizadores é o Update do MouseOrbitCSHARP, desligado a pé. O som e outros
             // scripts do jogo os leem para saber se a câmera está dentro do ônibus.
-            MouseOrbitCSHARP.tahNaCameraInterna = _dentro;
+            MouseOrbitCSHARP.tahNaCameraInterna = NoProprioOnibus;
             MouseOrbitCSHARP.tahNaCameraLivre = true;
+
+            if (_dentro && !_bus.Exists) FicarNoChao();
+            // As portas do ônibus são relidas de tempos em tempos.
+            else if (NoProprioOnibus) _bus = Interior.Local;
 
             bool pausado = MepMobileControls.taPausado;
             if (!pausado)
@@ -409,7 +417,7 @@ namespace PBSLoaderCommonUtils.Partida
             bool correr = !_agachado && !painel && AndarAPe.Correr.Segurando;
             float vMax = _agachado ? AndarAPe.VelocidadeAgachado.Value : correr ? AndarAPe.VelocidadeCorrer.Value : AndarAPe.VelocidadeAndar.Value;
             var giro = Quaternion.Euler(0f, _yaw, 0f);
-            var alvo = giro * new Vector3(ent.x, 0f, ent.y) * vMax;
+            var alvo = AndarAPe.ScriptedHeading is { } roteiro ? roteiro.normalized * vMax : giro * new Vector3(ent.x, 0f, ent.y) * vMax;
 
             bool chao = _cc.isGrounded;
             var horiz = new Vector3(_vel.x, 0f, _vel.z);
@@ -436,7 +444,7 @@ namespace PBSLoaderCommonUtils.Partida
                 _vel = Vector3.zero;
             }
 
-            if (ent.sqrMagnitude > 0.01f && TentarEntrar(alvo)) return;
+            if (alvo.sqrMagnitude > 0.01f && TentarEntrar(alvo)) return;
 
             // Mantém rotação e estado de agachamento no GameObject para o multiplayer ler sem dependência direta.
             t.rotation = Quaternion.Euler(0f, _yaw, 0f);
@@ -449,36 +457,74 @@ namespace PBSLoaderCommonUtils.Partida
             _olhos = Mathf.MoveTowards(_olhos, olhosAlvo, 3f * dt);
         }
 
+        // ---------- ônibus de outros jogadores ----------
+
+        internal static void AddGuestBus(WalkableBus bus)
+        {
+            if (!_guestBuses.Contains(bus)) _guestBuses.Add(bus);
+        }
+
+        internal static void RemoveGuestBus(WalkableBus bus)
+        {
+            _guestBuses.Remove(bus);
+            if (Andando && _bus == bus) FicarNoChao();
+        }
+
+        // O dono saiu ou trocou de ônibus: quem estava dentro fica no chão, onde estava.
+        static void FicarNoChao()
+        {
+            var pe = _corpo.transform.position;
+            if (AcharChao(pe + Vector3.up * 0.5f, 5f, out var chao)) pe = chao + Vector3.up * 0.05f;
+            PorNoChao(pe);
+            MelonLogger.Msg($"[AndarAPe] o ônibus em que estava saiu: no chão em {Fmt(pe)}");
+        }
+
+        static void PorNoChao(Vector3 pe)
+        {
+            if (_dentro) _yaw = _bus.Exists ? Mathf.Repeat(_yawLocal + _bus.Yaw(), 360f) : _corpo.transform.eulerAngles.y;
+            _vel = Vector3.zero;
+            _bus = null;
+            _cc.enabled = true;
+            Teleportar(pe);
+            _ultimoChao = pe;
+        }
+
+        // Pela porta mais perto em que haja lugar, aberta ou não: o dono pode ter fechado tudo com alguém dentro.
+        static void SairDoOutroOnibus()
+        {
+            foreach (var porta in _bus.Map.DoorsByDistance(_local.ToNumerics()))
+                if (TentarSair(porta, new Vector3(0f, _bus.Map.SaloonFloor, porta.CenterZ))) return;
+            Recusar("Sem espaço para descer aqui");
+        }
+
         // Fora, encostado no vão de uma porta aberta e andando para dentro: passa a andar no ônibus.
         static bool TentarEntrar(Vector3 alvoMundo)
         {
-            var raiz = Veiculo.Raiz;
-            var c = Interior.Caixa;
-            var l = raiz.InverseTransformPoint(_corpo.transform.position);
-            var dir = raiz.InverseTransformDirection(alvoMundo);
-            foreach (var d in Interior.Portas)
-            {
-                if (!d.Porta.Aberta) continue;
-                float fora = d.Lado * (l.x - c.center.x) - c.extents.x;
-                if (fora > 0.8f || fora < -0.4f || l.z < d.Z0 + 0.1f || l.z > d.Z1 - 0.1f) continue;
-                if (l.y < c.min.y - 1.5f || l.y > c.min.y + 1.2f) continue;
-                if (-d.Lado * dir.x < 0.3f * dir.magnitude) continue; // não está indo para dentro
-                _dentro = true;
-                _cc.enabled = false;
-                _local = new Vector3(c.center.x + d.Lado * (c.extents.x - 0.2f), l.y, Mathf.Clamp(l.z, d.Z0 + 0.15f, d.Z1 - 0.15f));
-                _yawLocal = Mathf.Repeat(_yaw - YawOnibus(), 360f);
-                _velLocal = raiz.InverseTransformDirection(new Vector3(_vel.x, 0f, _vel.z)); _velLocal.y = 0f;
-                _altura = 0f; _vy = 0f;
-                MelonLogger.Msg($"[AndarAPe] entrou pela {d.Nome} em {Fmt(_local)}");
-                return true;
-            }
+            if (Interior.Local is { } proprio && TentarEntrar(proprio, alvoMundo)) return true;
+            foreach (var bus in _guestBuses)
+                if (bus.Exists && TentarEntrar(bus, alvoMundo)) return true;
             return false;
+        }
+
+        static bool TentarEntrar(WalkableBus bus, Vector3 alvoMundo)
+        {
+            var l = bus.ToLocal(_corpo.transform.position);
+            var porta = bus.Map.EnteringDoor(l.ToNumerics(), bus.Root.InverseTransformDirection(alvoMundo).ToNumerics(), bus.IsDoorOpen);
+            if (porta == null) return false;
+            _bus = bus;
+            _cc.enabled = false;
+            _local = bus.Map.JustInside(porta, l.ToNumerics()).ToUnity();
+            _yawLocal = Mathf.Repeat(_yaw - bus.Yaw(), 360f);
+            _velLocal = bus.Root.InverseTransformDirection(new Vector3(_vel.x, 0f, _vel.z)); _velLocal.y = 0f;
+            _altura = 0f; _vy = 0f;
+            MelonLogger.Msg($"[AndarAPe] entrou {(NoProprioOnibus ? "" : "no ônibus de outro jogador ")}pela {porta.Name} em {Fmt(_local)}");
+            return true;
         }
 
         static void MoverDentro(float dt)
         {
-            var raiz = Veiculo.Raiz;
-            var c = Interior.Caixa;
+            var map = _bus.Map;
+            var (cMin, cMax) = (map.Min.ToUnity(), map.Max.ToUnity());
             bool painel = Mouse.Solto;
             Vector2 ent = Vector2.zero;
             if (!painel)
@@ -492,27 +538,28 @@ namespace PBSLoaderCommonUtils.Partida
             _agachado = !painel && AndarAPe.Agachar.Segurando;
             bool correr = !_agachado && !painel && AndarAPe.Correr.Segurando;
             float vMax = _agachado ? AndarAPe.VelocidadeAgachado.Value : correr ? AndarAPe.VelocidadeCorrer.Value : AndarAPe.VelocidadeAndar.Value;
-            var alvo = Quaternion.Euler(0f, _yawLocal, 0f) * new Vector3(ent.x, 0f, ent.y) * vMax;
+            var alvo = AndarAPe.ScriptedHeading is { } roteiro ? _bus.Root.InverseTransformDirection(roteiro.normalized) * vMax
+                : Quaternion.Euler(0f, _yawLocal, 0f) * new Vector3(ent.x, 0f, ent.y) * vMax;
             _velLocal = Vector3.MoveTowards(_velLocal, alvo, 12f * vMax * dt);
 
             var n = _local + _velLocal * dt;
             const float Folga = 0.42f; // dos olhos à parede: mais perto, a câmera entra no vidro da porta
-            float xMin = c.min.x + Folga, xMax = c.max.x - Folga, zMin = c.min.z + Folga, zMax = c.max.z - Folga;
-            var porta = Interior.PortaAbertaEm(n.z);
+            float xMin = cMin.x + Folga, xMax = cMax.x - Folga, zMin = cMin.z + Folga, zMax = cMax.z - Folga;
+            var porta = _bus.OpenDoorAt(n.z);
             if (porta != null)
             {
                 // No vão da porta aberta a parede some; passando dela, desce do ônibus.
-                if (porta.Lado > 0f) xMax = c.max.x + 0.2f; else xMin = c.min.x - 0.2f;
-                if (porta.Lado * (n.x - c.center.x) > c.extents.x - 0.05f && TentarSair(porta, n)) return;
+                if (porta.Side > 0f) xMax = cMax.x + 0.2f; else xMin = cMin.x - 0.2f;
+                if (porta.Side * (n.x - map.Wall(porta.Side)) > -0.05f && TentarSair(porta, n)) return;
             }
-            n = Interior.NoCorredor(n, LarguraCorredor);
+            n = map.ClampToAisle(n.ToNumerics(), LarguraCorredor).ToUnity();
             float x = Mathf.Clamp(n.x, xMin, xMax), z = Mathf.Clamp(n.z, zMin, zMax);
             n.x = x; n.z = z;
             // Velocidade do que realmente andou: encostado, escorrega rente à borda em vez de acumular.
             _velLocal = new Vector3(n.x - _local.x, 0f, n.z - _local.z) / dt;
 
             // Degraus: o pé acompanha o piso dos caminhos, sem pular de uma vez.
-            float piso = Interior.Piso(n);
+            float piso = map.FloorAt(n.ToNumerics());
             n.y = Mathf.MoveTowards(_local.y, piso, 2.2f * dt);
             bool pular = !painel && AndarAPe.Pular.Segurando;
             if (_altura <= 0f && pular && !_pularAntes && !_agachado)
@@ -522,8 +569,8 @@ namespace PBSLoaderCommonUtils.Partida
             _vy -= G * dt;
             if (_altura <= 0f) { _altura = 0f; _vy = 0f; }
             _local = n;
-            _corpo.transform.position = raiz.TransformPoint(_local);
-            _corpo.transform.rotation = Quaternion.Euler(0f, Mathf.Repeat(_yawLocal + YawOnibus(), 360f), 0f);
+            _corpo.transform.position = _bus.ToWorld(_local);
+            _corpo.transform.rotation = Quaternion.Euler(0f, Mathf.Repeat(_yawLocal + _bus.Yaw(), 360f), 0f);
             _corpo.transform.localScale = new Vector3(1f, _agachado ? 0.65f : 1f, 1f);
 
             float v = new Vector2(_velLocal.x, _velLocal.z).magnitude;
@@ -533,20 +580,16 @@ namespace PBSLoaderCommonUtils.Partida
         }
 
         // Do vão da porta para a calçada: o chão de fora por raio, e a cápsula precisa caber.
-        static bool TentarSair(Interior.PortaDentro porta, Vector3 n)
+        static bool TentarSair(InteriorDoorway porta, Vector3 n)
         {
-            var raiz = Veiculo.Raiz;
-            var fora = raiz.TransformPoint(new Vector3(Interior.Parede(porta.Lado) + porta.Lado * 0.45f, n.y, n.z));
+            var fora = _bus.ToWorld(new Vector3(_bus.Map.Wall(porta.Side) + porta.Side * 0.45f, n.y, n.z));
             if (!AcharChao(fora + Vector3.up * 1.2f, 3.5f, out var chao)) return false;
             chao += Vector3.up * 0.05f;
             if (!Cabe(chao, AlturaEmPe)) return false;
-            _dentro = false;
-            _cc.enabled = true;
-            Teleportar(chao);
-            _yaw = Mathf.Repeat(_yawLocal + YawOnibus(), 360f);
-            _vel = raiz.TransformDirection(_velLocal); _vel.y = 0f;
-            _ultimoChao = chao;
-            MelonLogger.Msg($"[AndarAPe] desceu pela {porta.Nome} em {Fmt(chao)}");
+            var vel = _bus.Root.TransformDirection(_velLocal);
+            PorNoChao(chao);
+            _vel = new Vector3(vel.x, 0f, vel.z);
+            MelonLogger.Msg($"[AndarAPe] desceu pela {porta.Name} em {Fmt(chao)}");
             return true;
         }
 
@@ -579,8 +622,9 @@ namespace PBSLoaderCommonUtils.Partida
             if (Time.unscaledTime < _proximaDica) return;
             _proximaDica = Time.unscaledTime + 0.25f;
             var tecla = AndarAPe.TeclaDescer.Combinacao.ToString();
-            bool mostrar = _dentro ? PertoDoBanco() : !Interior.TemCaminhos && PertoDoOnibus(out _);
-            Avisos.Definir(Dono, "entrar", mostrar && tecla.Length > 0, Gravidade.Info, _dentro ? $"{tecla}: dirigir" : $"{tecla}: subir no ônibus");
+            bool visita = GuestBus != null;
+            bool mostrar = visita || (_dentro ? PertoDoBanco() : !Interior.TemCaminhos && PertoDoOnibus(out _));
+            Avisos.Definir(Dono, "entrar", mostrar && tecla.Length > 0, Gravidade.Info, visita ? $"{tecla}: descer do ônibus" : _dentro ? $"{tecla}: dirigir" : $"{tecla}: subir no ônibus");
         }
 
         internal static void PosicionarCamera()
@@ -597,9 +641,9 @@ namespace PBSLoaderCommonUtils.Partida
                 bal = Mathf.Abs(Mathf.Sin(_passo)) * 0.035f * amp;
                 lado = Mathf.Cos(_passo) * 0.02f * amp;
             }
-            var raiz = Veiculo.Raiz;
-            if (_dentro && raiz != null)
+            if (_dentro && _bus.Exists)
             {
+                var raiz = _bus.Root;
                 // Dentro, a cabeça vai com o ônibus (inclinação e curvas incluídas).
                 var g = raiz.rotation * Quaternion.Euler(_pitch, _yawLocal, 0f);
                 _cam.position = raiz.TransformPoint(_local) + raiz.up * (_olhos + _altura + bal - 0.02f * k) + g * Vector3.right * lado;
@@ -621,7 +665,7 @@ namespace PBSLoaderCommonUtils.Partida
             sb.Append($"andando {Andando}, câmera do jogo {MouseOrbitCSHARP.MEP_SelCamera}, livre {MouseOrbitCSHARP.tahNaCameraLivre}, interna {MouseOrbitCSHARP.tahNaCameraInterna}");
             sb.Append($", teclado suspenso {Teclado.JogoSuspenso}, freio de mão {Veiculo.Pedais.FreioDeMaoPuxado}");
             if (_cc != null && _dentro)
-                sb.Append($", DENTRO local {Fmt(_local)} piso {Interior.Piso(_local):0.00}, yaw local {_yawLocal:0}, porta alvo {(Interacao.Alvo == null ? "-" : Interacao.Texto)}");
+                sb.Append($", DENTRO local {Fmt(_local)} piso {_bus.Map.FloorAt(_local.ToNumerics()):0.00}{(NoProprioOnibus ? "" : " (de outro jogador)")}, yaw local {_yawLocal:0}, porta alvo {(Interacao.Alvo == null ? "-" : Interacao.Texto)}");
             else if (_cc != null)
                 sb.Append($", FORA pé {Fmt(_corpo.transform.position)}, no chão {_cc.isGrounded}, vel {Fmt(_vel)}, yaw {_yaw:0}, porta alvo {(Interacao.Alvo == null ? "-" : Interacao.Texto)}");
             var orbit = MouseOrbitCSHARP.instance;

@@ -456,11 +456,12 @@ namespace PBSLoaderCommonFailuresSimulation
             Bounds body = AndarAPe.BodyBounds;
             Vector3 center = spot.Box.Center.ToUnity();
             Type walker = typeof(AndarAPe).Assembly.GetType("PBSLoaderCommonUtils.Partida.Pedestre")!;
+            PropertyInfo ownBus = typeof(AndarAPe).Assembly.GetType("PBSLoaderCommonUtils.Partida.Interior")!.GetProperty("Local", BindingFlags.Static | BindingFlags.NonPublic)!;
             FieldInfo Field(string name) => walker.GetField(name, BindingFlags.Static | BindingFlags.NonPublic)!;
             bool inside = _hasAisle && PartLayout.OutwardOf(spot.Box, body.center.ToNumerics()).Y != 0f;
             var controller = (CharacterController)Field("_cc").GetValue(null)!;
             controller.enabled = false;
-            Field("_dentro").SetValue(null, inside);
+            Field("_bus").SetValue(null, inside ? ownBus.GetValue(null) : null);
             if (inside)
             {
                 Vector3 floor = root.InverseTransformPoint(AndarAPe.PosicaoPe);

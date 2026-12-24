@@ -85,6 +85,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                     case MessageType.RideState: Rides.Apply(RideState.Decode(packet)); return true;
                     case MessageType.RideOptions: Rides.Apply(RideOptions.Decode(packet)); return true;
                     case MessageType.RideRefused: LastRefusal = RideRefused.Decode(packet).Reason; return true;
+                    case MessageType.WalkerAboard: LastAboard = WalkerAboard.Decode(packet); return true;
                     case MessageType.TrafficBatch: LastTraffic = TrafficBatch.Decode(packet); return true;
                     default: return false;
                 }
@@ -99,11 +100,24 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal void AnnounceVisual(VisualOffer offer) => _connection.Send(offer.Encode(), reliable: true);
 
+        internal void AnnounceInterior(VehicleInterior interior) => _connection.Send((interior with { PlayerId = 0 }).Encode(), reliable: true);
+
+        /// <summary>Último aviso de que alguém está andando dentro de um ônibus.</summary>
+        internal WalkerAboard? LastAboard { get; private set; }
+
+        /// <summary>Com valor, o fantasma anda dentro do ônibus de outro jogador.</summary>
+        internal WalkerAboard? AboardAt { get; set; }
+
         internal void AnnounceLayout(VehicleLayout layout) => _connection.Send((layout with { PlayerId = 0 }).Encode(), reliable: true);
 
         void SendWalkerState()
         {
-            if (WalkingAt is { } position)
+            if (AboardAt is { } aboard)
+            {
+                _connection.Send(aboard.Encode(), reliable: false);
+                _sentWalking = true;
+            }
+            else if (WalkingAt is { } position)
             {
                 _connection.Send(new PlayerWalkerState(0, WalkerFlags.Active, position, 0f, 0f).Encode(), reliable: false);
                 _sentWalking = true;

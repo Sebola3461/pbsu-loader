@@ -6,6 +6,7 @@ using PBSLoaderCommonMultiplayer.Protocol.Messages;
 using PBSLoaderCommonMultiplayer.Protocol.Sync;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Mapas;
+using PBSLoaderCommonUtils.Partida;
 using UnityEngine;
 
 namespace PBSLoaderCommonMultiplayer.Client
@@ -28,8 +29,10 @@ namespace PBSLoaderCommonMultiplayer.Client
             public ushort PlayerId;
             public PedestrianFigure? Figure;
             public GameObject? Root => Figure is { Alive: true } figure ? figure.Root : null;
-            public Vector3 PrevMapPos;
-            public Vector3 TargetMapPos;
+            /// <summary>Dono do ônibus em que está, ou 0 na rua. Posição e direção são do ônibus ou do mapa, conforme o caso.</summary>
+            public ushort BusOwnerId;
+            public Vector3 PrevPosition;
+            public Vector3 TargetPosition;
             public float PrevYaw;
             public float TargetYaw;
             public float SpeedMs;
@@ -42,6 +45,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         readonly ServerConnection _connection;
         readonly RemoteRoster _roster;
         readonly MapAnchor _anchor;
+        readonly GuestBuses _guestBuses;
+        readonly Func<ushort, Transform?> _frontSectionOf;
         readonly Dictionary<ushort, WalkerAvatar> _avatars = new();
         readonly List<ushort> _stale = new();
 
@@ -49,11 +54,15 @@ namespace PBSLoaderCommonMultiplayer.Client
         float _nextBodyLookup;
         float _nextLocalSend;
         bool _wasWalkingLocally;
-        Vector3 _lastLocalMapPos;
+        Vector3 _lastLocalPosition;
+        ushort _lastLocalBusOwner;
         float _lastLocalSampleTime;
 
-        internal RemoteWalkerManager(ServerConnection connection, RemoteRoster roster, MapAnchor anchor)
+        internal RemoteWalkerManager(ServerConnection connection, RemoteRoster roster, MapAnchor anchor, GuestBuses guestBuses,
+            Func<ushort, Transform?> frontSectionOf)
         {
+            _guestBuses = guestBuses;
+            _frontSectionOf = frontSectionOf;
             _connection = connection;
             _roster = roster;
             _anchor = anchor;
@@ -74,40 +83,44 @@ namespace PBSLoaderCommonMultiplayer.Client
                 return;
             }
 
-            Vector3 mapPos = new(state.Position.X, state.Position.Y, state.Position.Z);
-            if (!_avatars.TryGetValue(state.PlayerId, out WalkerAvatar? avatar))
-            {
-                avatar = new WalkerAvatar
-                {
-                    PlayerId = state.PlayerId,
-                    PrevMapPos = mapPos,
-                    TargetMapPos = mapPos,
-                    PrevYaw = state.YawDegrees,
-                    TargetYaw = state.YawDegrees,
-                    SpeedMs = state.SpeedMs,
-                    Crouching = state.IsCrouching,
-                    LastPacketTime = nowSeconds,
-                };
-                _avatars[state.PlayerId] = avatar;
-                if (CanSpawnInScene()) SpawnAvatar(avatar);
-                return;
-            }
+            Move(state.PlayerId, busOwnerId: 0, LocalVehicleCapture.ToUnity(state.Position), state.YawDegrees, state.SpeedMs, state.IsCrouching, nowSeconds);
+        }
 
-            if (avatar.Root != null && !avatar.Root.WasCollected)
-            {
-                avatar.PrevMapPos = _anchor.ToMap(avatar.Root.transform.position);
-                avatar.PrevYaw = avatar.Root.transform.eulerAngles.y;
-            }
-            else
-            {
-                avatar.PrevMapPos = avatar.TargetMapPos;
-                avatar.PrevYaw = avatar.TargetYaw;
-            }
-            avatar.TargetMapPos = mapPos;
-            avatar.TargetYaw = state.YawDegrees;
-            avatar.SpeedMs = state.SpeedMs;
-            avatar.Crouching = state.IsCrouching;
+        internal void Apply(WalkerAboard state, float nowSeconds)
+        {
+            if (!_roster.TryGet(state.PlayerId, out _)) return;
+            Move(state.PlayerId, state.OwnerId, LocalVehicleCapture.ToUnity(state.Local), state.YawDegrees, state.SpeedMs, state.IsCrouching, nowSeconds);
+        }
+
+        void Move(ushort playerId, ushort busOwnerId, Vector3 position, float yaw, float speedMs, bool crouching, float nowSeconds)
+        {
+            if (!_avatars.TryGetValue(playerId, out WalkerAvatar? avatar))
+                _avatars[playerId] = avatar = new WalkerAvatar { PlayerId = playerId, BusOwnerId = busOwnerId, TargetPosition = position, TargetYaw = yaw };
+            bool sameSpace = avatar.BusOwnerId == busOwnerId;
+            float reached = Progress(avatar, nowSeconds);
+            avatar.PrevPosition = sameSpace ? Vector3.Lerp(avatar.PrevPosition, avatar.TargetPosition, reached) : position;
+            avatar.PrevYaw = sameSpace ? Mathf.LerpAngle(avatar.PrevYaw, avatar.TargetYaw, reached) : yaw;
+            avatar.BusOwnerId = busOwnerId;
+            avatar.TargetPosition = position;
+            avatar.TargetYaw = yaw;
+            avatar.SpeedMs = speedMs;
+            avatar.Crouching = crouching;
             avatar.LastPacketTime = nowSeconds;
+            if (avatar.Root == null && CanSpawnInScene()) SpawnAvatar(avatar);
+        }
+
+        static float Progress(WalkerAvatar avatar, float nowSeconds) =>
+            avatar.LastPacketTime <= 0f ? 1f : Math.Clamp((nowSeconds - avatar.LastPacketTime) / InterpDurationSeconds, 0f, 1f);
+
+        // Sem o ônibus na cena, o boneco espera onde estava.
+        void Place(WalkerAvatar avatar, float nowSeconds)
+        {
+            float t = Progress(avatar, nowSeconds);
+            Vector3 position = Vector3.Lerp(avatar.PrevPosition, avatar.TargetPosition, t);
+            Quaternion facing = Quaternion.Euler(0f, Mathf.LerpAngle(avatar.PrevYaw, avatar.TargetYaw, t), 0f);
+            if (avatar.BusOwnerId == 0) avatar.Root!.transform.SetPositionAndRotation(_anchor.ToWorld(position), facing);
+            else if (_frontSectionOf(avatar.BusOwnerId) is { } bus)
+                avatar.Root!.transform.SetPositionAndRotation(bus.position + bus.rotation * position, bus.rotation * facing);
         }
 
         internal void Tick(float nowSeconds, float deltaSeconds)
@@ -170,38 +183,35 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (nowSeconds < _nextLocalSend && _wasWalkingLocally) return;
             _nextLocalSend = nowSeconds + LocalSendIntervalSeconds;
 
-            Transform bodyT = _localBody!.transform;
-            Vector3 mapPos = _anchor.ToMap(bodyT.position);
-            float yaw = bodyT.eulerAngles.y;
+            Transform body = _localBody!.transform;
+            WalkerFlags flags = body.localScale.y < 0.85f ? WalkerFlags.Active | WalkerFlags.Crouching : WalkerFlags.Active;
+            if (_guestBuses.OwnerOf(AndarAPe.GuestBus) is ushort owner)
+            {
+                Vector3 feet = AndarAPe.LocalFeet;
+                float speed = LocalSpeed(feet, owner, nowSeconds);
+                _connection.Send(new WalkerAboard(0, owner, WithPace(flags, speed), LocalVehicleCapture.ToNumerics(feet), AndarAPe.LocalYawDegrees, speed).Encode(), reliable: false);
+                return;
+            }
+
+            Vector3 mapPos = _anchor.ToMap(body.position);
+            float yaw = body.eulerAngles.y;
             if (Mathf.Abs(yaw) < 0.01f && Camera.main != null && !Camera.main.WasCollected)
                 yaw = Camera.main.transform.eulerAngles.y;
+            float mapSpeed = LocalSpeed(mapPos, busOwnerId: 0, nowSeconds);
+            _connection.Send(new PlayerWalkerState(0, WithPace(flags, mapSpeed), LocalVehicleCapture.ToNumerics(mapPos), yaw, mapSpeed).Encode(), reliable: false);
+        }
 
-            float speedMs = 0f;
-            if (_wasWalkingLocally)
-            {
-                float dt = nowSeconds - _lastLocalSampleTime;
-                if (dt > 0.01f)
-                {
-                    Vector3 delta = mapPos - _lastLocalMapPos;
-                    delta.y = 0f;
-                    speedMs = Math.Clamp(delta.magnitude / dt, 0f, 12f);
-                }
-            }
-            _lastLocalMapPos = mapPos;
-            _lastLocalSampleTime = nowSeconds;
-            _wasWalkingLocally = true;
+        static WalkerFlags WithPace(WalkerFlags flags, float speedMs) => speedMs > 2.8f ? flags | WalkerFlags.Running : flags;
 
-            WalkerFlags flags = WalkerFlags.Active;
-            if (bodyT.localScale.y < 0.85f) flags |= WalkerFlags.Crouching;
-            if (speedMs > 2.8f) flags |= WalkerFlags.Running;
-
-            var packet = new PlayerWalkerState(
-                0,
-                flags,
-                new System.Numerics.Vector3(mapPos.x, mapPos.y, mapPos.z),
-                yaw,
-                speedMs);
-            _connection.Send(packet.Encode(), reliable: false);
+        /// <summary>Velocidade no plano desde a última amostra; zero ao começar a andar e ao entrar ou sair de um ônibus.</summary>
+        float LocalSpeed(Vector3 position, ushort busOwnerId, float nowSeconds)
+        {
+            float dt = nowSeconds - _lastLocalSampleTime;
+            bool comparable = _wasWalkingLocally && _lastLocalBusOwner == busOwnerId && dt > 0.01f;
+            Vector3 delta = position - _lastLocalPosition;
+            delta.y = 0f;
+            (_lastLocalPosition, _lastLocalBusOwner, _lastLocalSampleTime, _wasWalkingLocally) = (position, busOwnerId, nowSeconds, true);
+            return comparable ? Math.Clamp(delta.magnitude / dt, 0f, 12f) : 0f;
         }
 
         void StopLocalWalking()
@@ -231,10 +241,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                     if (avatar.Root == null) continue;
                 }
 
-                float t = Math.Clamp((nowSeconds - avatar.LastPacketTime) / InterpDurationSeconds, 0f, 1f);
-                Vector3 mapPos = Vector3.Lerp(avatar.PrevMapPos, avatar.TargetMapPos, t);
-                float yaw = Mathf.LerpAngle(avatar.PrevYaw, avatar.TargetYaw, t);
-                avatar.Root.transform.SetPositionAndRotation(_anchor.ToWorld(mapPos), Quaternion.Euler(0f, yaw, 0f));
+                Place(avatar, nowSeconds);
 
                 float targetScaleY = avatar.Crouching ? 0.72f : 1f;
                 avatar.SmoothedScaleY = Mathf.Lerp(avatar.SmoothedScaleY, targetScaleY, Math.Min(1f, dt * 10f));
@@ -256,7 +263,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             AvatarsSpawned++;
             avatar.Figure = PedestrianFigure.Spawn($"MP_Pedestre_{avatar.PlayerId}", avatar.PlayerId);
-            avatar.Figure.Root.transform.SetPositionAndRotation(_anchor.ToWorld(avatar.TargetMapPos), Quaternion.Euler(0f, avatar.TargetYaw, 0f));
+            Place(avatar, Time.unscaledTime);
         }
 
         internal bool TryGetAvatarRoot(ushort playerId, out GameObject? root)

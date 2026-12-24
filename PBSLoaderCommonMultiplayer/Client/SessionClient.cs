@@ -29,6 +29,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         readonly LocalCustomSign? _customSign;
         readonly NativeTrafficGuard? _nativeTraffic;
         readonly VehicleLayoutPublisher _layoutPublisher;
+        readonly InteriorPublisher _interiorPublisher;
+        readonly GuestBuses _guestBuses;
         readonly RoutePublisher _routePublisher;
         readonly SpawnProtectionState _localProtection = new();
         readonly Func<long> _clockMs;
@@ -56,11 +58,13 @@ namespace PBSLoaderCommonMultiplayer.Client
             _capture = new LocalVehicleCapture(Anchor);
             _trafficLights = new TrafficLightSync(Anchor, CurrentTrafficClockSeconds);
             _traffic = new TrafficPuppetManager(Anchor);
-            _walkers = new RemoteWalkerManager(connection, Roster, Anchor);
             _layoutPublisher = new VehicleLayoutPublisher(connection);
+            _interiorPublisher = new InteriorPublisher(connection);
             _routePublisher = new RoutePublisher(connection);
             var rides = new RideRoster();
             Puppets = new PuppetDirector(Roster, rides, Anchor, content, contentRoot);
+            _guestBuses = new GuestBuses(Roster, Puppets);
+            _walkers = new RemoteWalkerManager(connection, Roster, Anchor, _guestBuses, FrontSectionOf);
             _mapPlayers = new MapPlayers(Puppets, _walkers, Roster, rides);
             Seats = new SeatLocator(Roster, Puppets, _layoutPublisher, () => _capture.SectionTransforms);
             Rides = new RideController(connection, Roster, rides, Puppets, Anchor, Seats, () => Features);
@@ -100,6 +104,16 @@ namespace PBSLoaderCommonMultiplayer.Client
         internal bool IsLocalWalking => _walkers.IsLocalWalking;
 
         internal RemoteWalkerManager Walkers => _walkers;
+
+        internal GuestBuses GuestBuses => _guestBuses;
+
+        internal InteriorPublisher InteriorPublisher => _interiorPublisher;
+
+        UnityEngine.Transform? FrontSectionOf(ushort playerId)
+        {
+            if (playerId == Roster.OwnId) return _capture.SectionTransforms.Count > 0 && !_capture.SectionTransforms[0].WasCollected ? _capture.SectionTransforms[0] : null;
+            return Puppets.TryGet(playerId, out RemotePuppet puppet) ? puppet.Root : null;
+        }
 
         internal bool IsPlayerWalking(ushort playerId) => _walkers.IsWalking(playerId);
 
@@ -171,6 +185,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _traffic.ResetScene();
             _nativeTraffic?.Clear();
             _walkers.ResetScene();
+            _guestBuses.ResetScene();
             _trafficLights.Reset();
             _capture.Reset();
             Anchor.Release();
@@ -282,6 +297,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 {
                     Features = SessionFeatures.Decode(packet);
                     _layoutPublisher.Supported = Features.HasVehicleLayouts;
+                    _interiorPublisher.Supported = Features.HasInteriors;
                     _routePublisher.Supported = Features.HasRoutes;
                 }
                 catch (MalformedPacketException)
@@ -294,7 +310,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 try { Puppets.ApplyLayout(VehicleLayout.Decode(packet)); } catch (MalformedPacketException) { }
                 return;
             }
-            if (ReceiveRide(type, packet)) return;
+            if (ReceiveRide(type, packet) || ReceiveInterior(type, packet)) return;
             if (type == MessageType.MapRandomSeed)
             {
                 try { MapRandomSync.Apply(MapRandomSeed.Decode(packet).Seed); } catch (MalformedPacketException) { }
@@ -316,6 +332,20 @@ namespace PBSLoaderCommonMultiplayer.Client
                 return;
             }
             Roster.Apply(packet, nowMs);
+        }
+
+        bool ReceiveInterior(MessageType? type, ReadOnlySpan<byte> packet)
+        {
+            if (type is not (MessageType.VehicleInterior or MessageType.WalkerAboard)) return false;
+            try
+            {
+                if (type == MessageType.VehicleInterior) _guestBuses.Apply(VehicleInterior.Decode(packet));
+                else _walkers.Apply(WalkerAboard.Decode(packet), UnityEngine.Time.unscaledTime);
+            }
+            catch (MalformedPacketException)
+            {
+            }
+            return true;
         }
 
         bool ReceiveRide(MessageType? type, ReadOnlySpan<byte> packet)
@@ -415,8 +445,10 @@ namespace PBSLoaderCommonMultiplayer.Client
                 }
             }
 
-            _walkers.Tick(time, UnityEngine.Time.unscaledDeltaTime);
             Puppets.Tick(nowMs, localProtected, _walkers);
+            _guestBuses.Tick();
+            // Depois dos fantoches: quem está dentro de um ônibus acompanha a posição dele neste quadro.
+            _walkers.Tick(time, UnityEngine.Time.unscaledDeltaTime);
             Rides.Tick(time);
             _p2pSigns?.Tick();
             if (Sdk.Fase != Fase.Dirigindo)
@@ -439,6 +471,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             // Captura e anúncio do visual P2P rodam só depois de Announce(sections) para nunca preceder ChangeVehicle na rede.
             _p2pVisuals?.Tick(_capture.Generation, sections > 0 && _capture.Generation == _announcedGeneration, time);
             _layoutPublisher.Tick(time, _capture.Generation, sections > 0 && _capture.Generation == _announcedGeneration, _capture.SectionTransforms);
+            _interiorPublisher.Tick(time, sections > 0 && _capture.Generation == _announcedGeneration, _capture.SectionTransforms);
             if (sections == 0) return;
             if (!_pacer.IsDue(nowMs)) return;
             LocalVehicleState? state = _capture.Read(nowMs);
@@ -488,6 +521,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _nativeTraffic?.Dispose();
             MapRandomSync.Clear();
             _mapPlayers.Dispose();
+            _guestBuses.Dispose();
             Puppets.Dispose();
             Roster.PlayerAdded -= OnPlayerAdded;
             Roster.PlayerRemoved -= OnPlayerRemoved;

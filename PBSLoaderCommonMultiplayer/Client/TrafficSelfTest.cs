@@ -23,10 +23,9 @@ namespace PBSLoaderCommonMultiplayer.Client
     /// Com o nível <c>Off</c>, os carros são os do próprio jogo, e há uma volta com a parada desligada para comparar.
     /// Grava <c>teste_trafego.txt</c> e capturas <c>mp_trafego_*.png</c> e fecha o jogo.
     /// </summary>
-    internal sealed class TrafficSelfTest : SelfTestBase
+    internal sealed class TrafficSelfTest : RoomSelfTest
     {
         const int BeginStep = 9;
-        const int RoomPort = 27999;
         const float AheadMetres = 35f;
         const float MovingMs = 3f;
         const float StoppedMs = 0.3f;
@@ -39,9 +38,6 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         readonly record struct CarSample(int Id, Numerics.Vector3 Position, Numerics.Vector3 Forward, float SpeedMs, bool IsBus);
 
-        readonly RoomTrafficLevel _level;
-        readonly string _mapFilter;
-        readonly string _busFilter;
         readonly Queue<(string Name, Action Begin)> _trials = new();
         readonly HashSet<int> _insideAtStart = new();
         readonly HashSet<int> _entered = new();
@@ -49,8 +45,6 @@ namespace PBSLoaderCommonMultiplayer.Client
         Task<MapTrafficGraph>? _lanes;
         Action? _begin;
         int _attempt;
-        GhostClient? _ghost;
-        GameObject? _observer;
         string _trial = "";
         FootprintBox _obstacle;
         int _targetCar;
@@ -60,95 +54,41 @@ namespace PBSLoaderCommonMultiplayer.Client
         double _stoppedSince;
         float _closestGap;
 
-        internal TrafficSelfTest(MultiplayerFlow flow, string argument) : base(flow, argument, "teste_trafego.txt", "mp_trafego_")
+        internal TrafficSelfTest(MultiplayerFlow flow, string argument) : base(flow, argument, "teste_trafego.txt", "mp_trafego_", LevelIn(argument), RoomIn(argument))
         {
-            string[] parts = argument.Split(';');
-            _level = Enum.TryParse(parts[0], ignoreCase: true, out RoomTrafficLevel level) && Enum.IsDefined(level)
-                ? level
-                : throw new ArgumentException($"nível '{parts[0]}' desconhecido; use {string.Join(", ", Enum.GetNames<RoomTrafficLevel>())}");
-            _mapFilter = parts.Length > 1 ? parts[1] : "";
-            _busFilter = parts.Length > 2 ? parts[2] : "";
         }
 
-        SessionClient? Game => Flow.Join.Game;
-
-        bool Synced => _level != RoomTrafficLevel.Off;
-
-        protected override void RunStep(int step)
+        static RoomTrafficLevel LevelIn(string argument)
         {
-            _ghost?.Tick(JoinFlow.NowMs, Game?.LastSent);
-            if (_ghost != null && Game?.LastSent == null)
-            {
-                Check(false, "sessão mantida durante o teste: " + Flow.Join.LastMessage);
-                Finish();
-                return;
-            }
+            string name = argument.Split(';')[0];
+            return Enum.TryParse(name, ignoreCase: true, out RoomTrafficLevel level) && Enum.IsDefined(level)
+                ? level
+                : throw new ArgumentException($"nível '{name}' desconhecido; use {string.Join(", ", Enum.GetNames<RoomTrafficLevel>())}");
+        }
+
+        static string RoomIn(string argument) => argument.Contains(';') ? argument.Substring(argument.IndexOf(';') + 1) : "";
+
+        bool Synced => Level != RoomTrafficLevel.Off;
+
+        protected override void MapChosen(LocalMapInfo map) => _lanes = Task.Run(() => MapTrafficLoader.Load(map.MapsFolder, map.Name));
+
+        protected override bool RoomIsReady => _lanes!.IsCompleted;
+
+        protected override void RunRoomStep(int step)
+        {
             switch (step)
             {
-                case 0: Flow.PrivateRooms.OpenCreateRoom(); Next(); break;
-                case 1: WaitFor(() => Flow.PrivateRooms.CreateRoom.Aberta && StepSeconds > 3, 20, "tela de criar sala aberta", OpenLine, "mp_trafego_tela"); break;
-                case 2: WaitFor(() => LineScreen() != null && Settled(), 60, "tela de linha aberta", Enter, null); break;
-                case 3: WaitFor(() => Flow.Join.Joined, 15, "sala criada", Next, null); break;
-                case 4: WaitFor(() => Sdk.Fase == Fase.Dirigindo && StepSeconds > 5, 400, "mapa e ônibus carregados", Next, null); break;
-                case 5: WaitFor(() => Game is { AnnouncedSections: > 0, SnapshotsSent: > 10 }, 30, "ônibus anunciado", StartGhost, null); break;
-                case 6: WaitFor(() => _ghost!.Joined && Game?.LocalVisualOffer != null && Game.LocalLayout != null, 90, "segundo jogador entrou na sala", ShareGhostBus, null); break;
-                case 7: WaitFor(() => GhostBusShown() && _lanes!.IsCompleted, 90, "ônibus do segundo jogador com o modelo na tela", Next, null); break;
-                case 8: WaitFor(() => Cars().Any(c => c.SpeedMs > MovingMs) && Game!.Traffic.ReplacesNativeTraffic == Synced && (!Synced || _ghost!.LastTraffic is { Vehicles.Count: > 0 }), 90, "carros andando em volta, com lote para os dois", DescribeTraffic, null); break;
+                case 8: WaitFor(() => Cars().Any(c => c.SpeedMs > MovingMs) && Game!.Traffic.ReplacesNativeTraffic == Synced && (!Synced || Ghost!.LastTraffic is { Vehicles.Count: > 0 }), 90, "carros andando em volta, com lote para os dois", DescribeTraffic, null); break;
                 case BeginStep: BeginTrial(); break;
                 case BeginStep + 1: Watch(); break;
                 case BeginStep + 2: WaitFor(() => StepSeconds > 6, 10, "via liberada", CheckReleased, null); break;
             }
         }
 
-        static Il2Cpp.cenaEscolhaLinha? LineScreen() => UnityEngine.Object.FindObjectOfType<Il2Cpp.cenaEscolhaLinha>();
-
-        void OpenLine()
-        {
-            Flow.PrivateRooms.CreateRoom.Fechar();
-            LocalMapInfo? map = LocalModCatalog.ScanMaps(Caminhos.ModsDeMapas).FirstOrDefault(m => m.Name.Contains(_mapFilter, StringComparison.OrdinalIgnoreCase));
-            LocalBusInfo? bus = LocalModCatalog.ScanBuses(Caminhos.ModsDeOnibus).FirstOrDefault(b => b.Id.Contains(_busFilter, StringComparison.OrdinalIgnoreCase));
-            if (!Check(map != null && bus != null, $"mapa '{map?.Name}' e ônibus '{bus?.Id}'")) { Finish(); return; }
-            var target = new PrivateRoomTarget(IsHost: true, new PrivateRoomConfig("Teste de tráfego", map!.Name, Traffic: _level), RoomPort,
-                GuestEndPoint: null, ExpectedPublicKey: null, Password: null, DisplayName: "Teste de tráfego", MapsFolder: map.MapsFolder);
-            _lanes = Task.Run(() => MapTrafficLoader.Load(map.MapsFolder, map.Name));
-            string? error = Flow.Join.OpenPrivateLineScreen(target, map, bus!);
-            if (!Check(error == null, "tela de linha pedida: " + (error ?? "ok"))) { Finish(); return; }
-            Next();
-        }
-
-        void Enter()
-        {
-            Flow.Join.Enter(go =>
-            {
-                if (go) LineScreen()?.SalvaLinhaEVaiproMapa();
-                else Note("entrada recusada: " + Flow.Join.LastMessage);
-            });
-            Next();
-        }
-
-        void StartGhost()
-        {
-            PrivateRoomHost host = Flow.Join.ActiveHost!;
-            VehicleChoice vehicle = GameRedirect.Selection!.Vehicle with { SectionCount = (byte)Game!.AnnouncedSections };
-            _ghost = new GhostClient(host.LoopbackEndPoint, CatalogDigest.CreatePrivateRoomDigest(), host.PublicKey, vehicle, JoinFlow.NowMs);
-            Next();
-        }
-
-        void ShareGhostBus()
-        {
-            _ghost!.AnnounceLayout(Game!.LocalLayout!);
-            _ghost.AnnounceVisual(Game.LocalVisualOffer!);
-            Next();
-        }
-
-        bool GhostBusShown() =>
-            Game!.Roster.Players.FirstOrDefault(p => p.Name == GhostClient.PlayerName) is { } ghost
-            && Game.Puppets.TryGet(ghost.Id, out RemotePuppet puppet) && puppet.ActiveDisplay == DisplayLod.Lod0;
-
         void DescribeTraffic()
         {
             List<CarSample> cars = Cars();
-            Note($"nível {_level}; {cars.Count} carro(s) na tela, {cars.Count(c => c.SpeedMs > MovingMs)} andando; seções do ônibus: {Game!.AnnouncedSections}; "
+            Note($"nível {Level}; {cars.Count} carro(s) na tela, {cars.Count(c => c.SpeedMs > MovingMs)} andando; seções do ônibus: {Game!.AnnouncedSections}; "
                 + $"ônibus: {GameRedirect.Selection?.Vehicle.VehicleId}; caminho nativo: {Il2Cpp.MEPAI_Traffic_System_Controller.tipoSpline}");
             if (Synced) CheckSameCarsForBoth();
             else
@@ -164,9 +104,9 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         void CheckSameCarsForBoth()
         {
-            Note($"lote do segundo jogador: {_ghost!.LastTraffic?.Vehicles.Count.ToString() ?? "nenhum"}");
+            Note($"lote do segundo jogador: {Ghost!.LastTraffic?.Vehicles.Count.ToString() ?? "nenhum"}");
             Dictionary<int, CarSample> host = Cars().ToDictionary(c => c.Id);
-            IReadOnlyList<TrafficVehicleState> guest = _ghost!.LastTraffic?.Vehicles ?? Array.Empty<TrafficVehicleState>();
+            IReadOnlyList<TrafficVehicleState> guest = Ghost!.LastTraffic?.Vehicles ?? Array.Empty<TrafficVehicleState>();
             int shared = guest.Count(v => host.TryGetValue(v.Id, out CarSample c) && FlatDistance(c.Position, v.Position) < 6f);
             Check(guest.Count > 0 && shared >= guest.Count * 0.8, $"os dois jogadores veem os mesmos carros ({shared} de {guest.Count} no mesmo lugar)");
         }
@@ -278,9 +218,9 @@ namespace PBSLoaderCommonMultiplayer.Client
             Numerics.Quaternion rotation = Numerics.Quaternion.CreateFromAxisAngle(Numerics.Vector3.UnitY, laneYaw + (across ? MathF.PI / 2f : 0f));
             Numerics.Vector3 along = Numerics.Vector3.Transform(Numerics.Vector3.UnitZ, rotation);
             Numerics.Vector3 pivot = spot - CenterFromPivot(rotation);
-            _ghost!.ParkedAt = Enumerable.Range(0, Game!.AnnouncedSections)
+            Ghost!.ParkedAt = Enumerable.Range(0, Game!.AnnouncedSections)
                 .Select(s => new SectionPose(pivot + along * (9f * s), rotation, Numerics.Vector3.Zero)).ToArray();
-            _obstacle = FirstBox(_ghost.ParkedAt, Game.LocalLayout);
+            _obstacle = FirstBox(Ghost.ParkedAt, Game.LocalLayout);
         }
 
         // O pivô do ônibus nem sempre fica no meio dele.
@@ -289,7 +229,7 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         void PlaceOwnBus()
         {
-            _ghost!.ParkedAt = _ghost.ParkedAt!.Select(p => p with { Position = p.Position + Numerics.Vector3.UnitX * FarAwayMetres }).ToArray();
+            Ghost!.ParkedAt = Ghost.ParkedAt!.Select(p => p with { Position = p.Position + Numerics.Vector3.UnitX * FarAwayMetres }).ToArray();
             (Numerics.Vector3 spot, float laneYaw) = ChooseSpot();
             Numerics.Vector3 offset = CenterFromPivot(Numerics.Quaternion.CreateFromAxisAngle(Numerics.Vector3.UnitY, laneYaw));
             Transform root = Game!.LocalSections[0];
@@ -359,8 +299,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (missed) Note($"{_trial}: tentativa {_attempt} sem carro no caminho, repetindo");
             else if (_expectStop) Check(held && _entered.Count == 0, measured);
             else Note("comparação " + measured);
-            if (_ghost!.ParkedAt is { } parked)
-                _ghost.ParkedAt = parked.Select(p => p with { Position = p.Position + Numerics.Vector3.UnitX * FarAwayMetres }).ToArray();
+            if (Ghost!.ParkedAt is { } parked)
+                Ghost.ParkedAt = parked.Select(p => p with { Position = p.Position + Numerics.Vector3.UnitX * FarAwayMetres }).ToArray();
             Next();
         }
 
@@ -406,18 +346,18 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         void Observe()
         {
-            if (_observer == null)
+            if (Observer == null)
             {
-                _observer = new GameObject("PBSLoaderCommonMultiplayer.TesteCamera");
-                Camera camera = _observer.AddComponent<Camera>();
+                Observer = new GameObject("PBSLoaderCommonMultiplayer.TesteCamera");
+                Camera camera = Observer.AddComponent<Camera>();
                 camera.depth = 100;
                 camera.nearClipPlane = 0.3f;
                 camera.farClipPlane = 1500f;
             }
             Vector3 focus = Game!.Anchor.ToWorld(new Vector3(_obstacle.Center.X, _obstacle.Center.Y + 1f, _obstacle.Center.Z));
             Quaternion heading = Quaternion.LookRotation(new Vector3(_obstacle.Forward.X, 0f, _obstacle.Forward.Z));
-            _observer.transform.position = focus + heading * (_trial == "atravessado" ? new Vector3(-20f, 14f, -14f) : new Vector3(-14f, 14f, -22f));
-            _observer.transform.LookAt(focus);
+            Observer.transform.position = focus + heading * (_trial == "atravessado" ? new Vector3(-20f, 14f, -14f) : new Vector3(-14f, 14f, -22f));
+            Observer.transform.LookAt(focus);
         }
 
         void ReportFrames()
@@ -425,14 +365,6 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (_frameMs.Count == 0) return;
             _frameMs.Sort();
             Note($"quadros durante as voltas: média {_frameMs.Average():F1} ms, p99 {_frameMs[(int)(_frameMs.Count * 0.99f)]:F1} ms, pior {_frameMs[^1]:F1} ms");
-        }
-
-        protected override void BeforeQuit()
-        {
-            if (_observer != null && !_observer.WasCollected) UnityEngine.Object.Destroy(_observer);
-            _ghost?.Dispose();
-            _ghost = null;
-            Flow.Join.Leave(null);
         }
     }
 }

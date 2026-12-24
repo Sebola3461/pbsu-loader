@@ -141,6 +141,11 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal bool DoorsOpen => _lastState is { DoorsOpenMask: not 0 };
 
+        internal bool IsDoorOpen(int maskBit) => _lastState is { } state && (state.DoorsOpenMask & (1 << maskBit)) != 0;
+
+        /// <summary>A caixa cabe nas malhas do ônibus com folga; falso enquanto elas não chegaram.</summary>
+        internal bool Fits(ColliderBox box, float marginMetres) => BestBounds() is { } bounds && SectionSpace.FitsMeshBounds(box, bounds, marginMetres);
+
         /// <summary>Bancos da lista do motorista ainda livres, para os passageiros genéricos do LOD0; null usa a grade.</summary>
         internal IReadOnlyList<SeatPlace>? PassengerSeats { get; set; }
 

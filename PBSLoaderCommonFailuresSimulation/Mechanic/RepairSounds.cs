@@ -9,28 +9,49 @@ using UnityEngine;
 
 namespace PBSLoaderCommonFailuresSimulation.Mechanic
 {
-    /// <summary>Plays, at the part, the sound of the step being held.</summary>
+    /// <summary>Plays, at the part, the sounds of the step being held and of the one just finished.</summary>
     internal sealed class RepairSounds
     {
         const float Volume = 0.8f, FadeSeconds = 0.12f;
 
         static readonly Dictionary<RepairSound, AudioClip?> Clips = new();
 
-        Som3D? _playing;
+        Som3D? _playing, _opening;
         RepairSound _sound;
+        RepairStep? _step;
 
         public bool IsPlaying => _playing is { Tocando: true };
 
-        public void Frame(Transform root, PartSpot? spot, RepairSound sound, float deltaSeconds)
+        public void Frame(Transform root, PartSpot? spot, RepairStep? held, RepairStep? finished, float deltaSeconds)
+        {
+            if (spot is PartSpot place)
+            {
+                if (finished != null) PlayOnce(root, place, finished.End);
+                if (held != null && held != _step) _opening = PlayOnce(root, place, held.Start);
+            }
+            if (held == null && finished == null) _opening?.Parar();
+            _step = held;
+            Repeat(root, spot, held == null || _opening is { Tocando: true } ? RepairSound.None : held.Sound, deltaSeconds);
+        }
+
+        void Repeat(Transform root, PartSpot? spot, RepairSound sound, float deltaSeconds)
         {
             if (sound != RepairSound.None && (sound != _sound || !IsPlaying) && spot is PartSpot at) Play(root, at, sound);
             if (_playing == null) return;
             float target = sound == RepairSound.None ? 0f : Volume;
             _playing.Volume = Mathf.MoveTowards(_playing.Volume, target, Volume / FadeSeconds * deltaSeconds);
-            if (_playing.Volume <= 0f) Stop();
+            if (_playing.Volume <= 0f) StopRepeating();
         }
 
         public void Stop()
+        {
+            _opening?.Parar();
+            _opening = null;
+            _step = null;
+            StopRepeating();
+        }
+
+        void StopRepeating()
         {
             _playing?.Parar();
             _playing = null;
@@ -39,11 +60,14 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
         void Play(Transform root, PartSpot spot, RepairSound sound)
         {
-            Stop();
+            StopRepeating();
             if (ClipOf(sound) is not { } clip) return;
             _playing = Sons.Tocar(clip, root, spot.Box.Center.ToUnity(), Volume, loop: true);
             _sound = sound;
         }
+
+        static Som3D? PlayOnce(Transform root, PartSpot spot, RepairSound sound) =>
+            sound != RepairSound.None && ClipOf(sound) is { } clip ? Sons.Tocar(clip, root, spot.Box.Center.ToUnity(), Volume) : null;
 
         static AudioClip? ClipOf(RepairSound sound)
         {
@@ -60,6 +84,8 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
                 RepairSound.Wrench => "wrench.wav",
                 RepairSound.Gas => "gas_leak.wav",
                 RepairSound.Water => "pouring_water.wav",
+                RepairSound.Piece => "install_piece.wav",
+                RepairSound.Cap => "unscrew_bottle_cap.wav",
                 _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, null),
             };
             using Stream? resource = typeof(RepairSounds).Assembly.GetManifestResourceStream(name);

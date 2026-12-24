@@ -84,11 +84,11 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         }
 
         [Fact]
-        public void EveryRecipeHasTwoToThreeSteps()
+        public void EveryRecipeHasTwoToFiveSteps()
         {
             foreach (PartKind kind in Enum.GetValues<PartKind>())
             {
-                Assert.InRange(RepairRecipe.Of(kind).Count, 2, 3);
+                Assert.InRange(RepairRecipe.Of(kind).Count, 2, 5);
                 Assert.All(RepairRecipe.Of(kind), s => Assert.True(s.Seconds > 0 && s.TextKey.Length > 0));
             }
             Assert.True(RepairRecipe.NeedsSecuredBus(PartKind.Engine));
@@ -118,7 +118,7 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
             Assert.Equal("loosen", bench.NextStep(Wheel0)!.TextKey);
             Assert.Equal(BenchOutcome.StepDone, Hold(bench, Wheel0, 10));
             Assert.Equal(1, bench.StepsDone(Wheel0));
-            Assert.Equal(BenchOutcome.StepDone, Hold(bench, Wheel0, 10));
+            for (int step = 2; step < RepairRecipe.Of(PartKind.Wheel).Count; step++) Assert.Equal(BenchOutcome.StepDone, Hold(bench, Wheel0, 10));
             Assert.Equal(BenchOutcome.Replaced, Hold(bench, Wheel0, 10));
             Assert.False(bench.IsMeasured(Wheel0));
             Assert.Equal(0, bench.StepsDone(Wheel0));
@@ -160,7 +160,7 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
             Hold(bench, Wheel0, 5);
             Hold(bench, Wheel0, 10);
             Assert.Equal(1, bench.Stage(Wheel0));
-            Hold(bench, Wheel0, 3);
+            Hold(bench, Wheel0, 2.5);
             Assert.InRange(bench.Stage(Wheel0), 1.4, 1.6);
             Assert.Equal(0, bench.Stage(new VehiclePart(PartKind.Engine, 0)));
         }
@@ -196,7 +196,7 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         [InlineData(-1f)]
         public void OldWheelLiesOnTheGroundOutsideTheBus(float side)
         {
-            PiecePose old = PartMotion.At(PartKind.Wheel, 2.5f, side, 0.5f).Old;
+            PiecePose old = PartMotion.At(PartKind.Wheel, 3.5f, side, 0.5f).Old;
             Assert.True(old.Offset.X * side > 0.7f);
             Assert.Equal(-0.34f, old.Offset.Y, 3);
             Assert.True(Vector3.Transform(new Vector3(side, 0, 0), old.Rotation).Y > 0.999f);
@@ -210,6 +210,17 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         [InlineData(PartKind.Door, "replace", RepairSound.None)]
         public void EachStepHasTheSoundOfItsTool(PartKind kind, string step, RepairSound sound) =>
             Assert.Equal(sound, RepairRecipe.Of(kind).Single(s => s.TextKey == step).Sound);
+
+        [Fact]
+        public void EveryReplacementEndsWithThePieceFittingIn()
+        {
+            foreach (PartKind kind in Enum.GetValues<PartKind>())
+            {
+                RepairStep replace = RepairRecipe.Of(kind).Single(s => s.TextKey == "replace");
+                Assert.Equal(RepairSound.Piece, replace.End);
+                Assert.Equal(PartMotion.IsAnimated(kind) ? RepairSound.Piece : RepairSound.None, replace.Start);
+            }
+        }
 
         [Theory]
         [InlineData(1f, 1f)]
@@ -226,6 +237,41 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
             Assert.True(PartMotion.HangsFromTop(new[] { (1.90f, 2.91f), (1.78f, 2.92f) }));
             Assert.False(PartMotion.HangsFromTop(new[] { (1.20f, 1.40f), (1.20f, 2.10f) }));
             Assert.False(PartMotion.HangsFromTop(new[] { (1.20f, 1.40f) }));
+        }
+
+        [Fact]
+        public void WheelOffARaisedBusStaysOnTheGround()
+        {
+            const float raised = 0.07f;
+            Assert.Equal(PiecePose.Fitted, PartMotion.At(PartKind.Wheel, 0, 1, 0.5f, raised).Old);
+            SwapScene bothOut = PartMotion.At(PartKind.Wheel, 2.6f, 1, 0.5f, raised), onTheRoad = PartMotion.At(PartKind.Wheel, 2.6f, 1, 0.5f);
+            Assert.Equal(onTheRoad.Old.Offset.Y - raised, bothOut.Old.Offset.Y, 3);
+            Assert.Equal(onTheRoad.New.Offset.Y - raised, bothOut.New.Offset.Y, 3);
+        }
+
+        [Fact]
+        public void WheelOnlyComesOffWithTheBusOnTheJack()
+        {
+            Assert.Equal(new[] { "loosen", "jack", "replace", "lower", "tighten" }, RepairRecipe.Of(PartKind.Wheel).Select(s => s.TextKey));
+            for (float stage = 0; stage <= 5; stage += 0.01f)
+            {
+                SwapScene wheel = PartMotion.At(PartKind.Wheel, stage, 1, 0.5f);
+                bool off = wheel.Old.Offset.X > 0.02f && (wheel.New.Scale == 0 || wheel.New.Offset.X > 0.02f);
+                if (off) Assert.True(PartMotion.JackAt(stage).Raised > 0.99f, $"roda fora sem macaco em {stage}");
+            }
+        }
+
+        [Fact]
+        public void JackReachesTheChassisBeforeLiftingAndLeavesAfterLowering()
+        {
+            Assert.Equal(JackPose.Away, PartMotion.JackAt(0.5f));
+            Assert.Equal(JackPose.Away, PartMotion.JackAt(4.5f));
+            for (float stage = 0; stage <= 5; stage += 0.01f)
+            {
+                JackPose jack = PartMotion.JackAt(stage);
+                if (jack.Raised > 0) Assert.True(jack.Extended > 0.99f && jack.Outside < 0.01f, $"ergue sem encostar em {stage}");
+                if (jack.Outside > 0.01f) Assert.True(jack.Extended < 0.01f, $"anda aberto em {stage}");
+            }
         }
 
         [Fact]

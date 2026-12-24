@@ -1345,7 +1345,9 @@ failures.step.radiator.drain	Esvaziar o radiador		Drain the radiator	Vaciar el r
 failures.step.radiator.replace	Trocar o radiador		Replace the radiator	Cambiar el radiador
 failures.step.radiator.fill	Completar a água		Fill up the water	Completar el agua
 failures.step.wheel.loosen	Soltar os parafusos da roda		Loosen the wheel nuts	Aflojar los tornillos de la rueda
+failures.step.wheel.jack	Levantar com o macaco		Raise with the jack	Levantar con el gato
 failures.step.wheel.replace	Trocar o pneu		Replace the tire	Cambiar el neumático
+failures.step.wheel.lower	Baixar o macaco		Lower the jack	Bajar el gato
 failures.step.wheel.tighten	Apertar os parafusos da roda		Tighten the wheel nuts	Apretar los tornillos de la rueda
 failures.step.engine.open	Abrir o motor		Open the engine	Abrir el motor
 failures.step.engine.replace	Trocar as peças do motor		Replace the engine parts	Cambiar las piezas del motor

@@ -14,7 +14,7 @@ namespace PBSLoaderCommonFailuresSimulation
     /// </summary>
     internal sealed class EffectApplier
     {
-        const float FlatSpringFactor = 0.35f;
+        const float FlatSpringFactor = 0.35f, JackSpringFactor = 2f;
         const float FlatDragNewtons = 6000f;
         const float SmokeExtra = 6f;
         const float SmokeStep = 0.05f;
@@ -23,6 +23,8 @@ namespace PBSLoaderCommonFailuresSimulation
         float? _originalSmoke;
         float _appliedSmoke;
         Rigidbody? _flatBody;
+        int? _raisedWheel;
+        float _raised;
 
         public EffectPlan Current => _current;
 
@@ -61,6 +63,7 @@ namespace PBSLoaderCommonFailuresSimulation
             _originalSmoke = null;
             _appliedSmoke = 0f;
             _flatBody = null;
+            _raisedWheel = null;
             EffectGate.Reset();
         }
 
@@ -70,8 +73,32 @@ namespace PBSLoaderCommonFailuresSimulation
                 Ar.Gastar(PBSLoaderCommonFailuresSimulationMod.ModName, (float)_current.AirLeakLitersPerSecond * dt);
         }
 
+        /// <summary>The jack takes the weight off a wheel, from 0 (none) to 1. The corner of the bus goes up on a stiffer spring.</summary>
+        public void RaiseWheel(int index, float amount)
+        {
+            if (amount <= 0f && _raisedWheel != index) return;
+            if (amount <= 0f) RestoreSpring(index);
+            _raisedWheel = amount > 0f ? index : null;
+            _raised = amount;
+        }
+
         /// <summary>The VPP resets the spring each step.</summary>
         public void PhysicsStep()
+        {
+            if (_raisedWheel is int raised) HoldRaised(raised);
+            else DragFlatWheel();
+        }
+
+        void HoldRaised(int index)
+        {
+            if (!TryWheel(index, out Roda wheel) || wheel.Jogo == null) return;
+            float onTheGround = _current.FlatWheel == index ? FlatSpringFactor : 1f;
+            wheel.Jogo.runtimeSpringRate = wheel.Jogo.springRate * Mathf.Lerp(onTheGround, JackSpringFactor, _raised);
+            Rigidbody? body = wheel.Controlador != null ? wheel.Controlador.GetComponent<Rigidbody>() : null;
+            if (body != null) body.WakeUp();
+        }
+
+        void DragFlatWheel()
         {
             if (_current.FlatWheel is not int index || !TryWheel(index, out Roda wheel) || wheel.Jogo == null) return;
             wheel.Jogo.runtimeSpringRate = wheel.Jogo.springRate * FlatSpringFactor;
@@ -94,7 +121,12 @@ namespace PBSLoaderCommonFailuresSimulation
         void RestoreWheel(int? before)
         {
             _flatBody = null;
-            if (before is int old && TryWheel(old, out Roda wheel) && wheel.Jogo != null) wheel.Jogo.runtimeSpringRate = wheel.Jogo.springRate;
+            if (before is int old) RestoreSpring(old);
+        }
+
+        static void RestoreSpring(int index)
+        {
+            if (TryWheel(index, out Roda wheel) && wheel.Jogo != null) wheel.Jogo.runtimeSpringRate = wheel.Jogo.springRate;
         }
 
         static void SetLockedDoor(int? index)

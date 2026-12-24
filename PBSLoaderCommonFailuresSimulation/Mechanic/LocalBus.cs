@@ -14,6 +14,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
     internal sealed class LocalBus : IServicedBus
     {
         const float StoppedKmh = 1f;
+        const float JackBehindWheelMetres = 0.8f, JackInsideFraction = 0.85f, JackIntoChassisMetres = 0.06f;
 
         readonly FailureSession _session;
 
@@ -40,7 +41,12 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         {
             var wheels = Veiculo.Rodas.Todas;
             if (index >= wheels.Count || wheels[index].Jogo is not { wheelTransform: { } visual } collider) return null;
-            return SidePieces(visual.GetComponentsInChildren<MeshRenderer>(), Root.InverseTransformPoint(visual.position), collider.radius);
+            Vector3 hub = Root.InverseTransformPoint(visual.position);
+            float ground = hub.y - collider.radius;
+            var jack = new JackPlace(new Vector3(hub.x * JackInsideFraction, ground, hub.z - JackBehindWheelMetres),
+                AndarAPe.BodyBounds.min.y - ground + JackIntoChassisMetres, Mathf.Sign(hub.x));
+            PartPieces? pieces = SidePieces(visual.GetComponentsInChildren<MeshRenderer>(), hub, collider.radius);
+            return pieces == null ? null : pieces with { Jack = jack };
         }
 
         PartPieces? DoorPieces(int index)
@@ -91,6 +97,8 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             }
             return total ?? default;
         }
+
+        public void Raise(VehiclePart wheel, float amount) => _session.RaiseWheel(wheel.Index, amount);
 
         public PartReading Read(VehiclePart part) => _session.Read(part);
 

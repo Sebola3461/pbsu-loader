@@ -10,7 +10,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
     /// The pieces of a part in the bus model: the ones drawn now, copied for the animation, and all that must not be drawn
     /// meanwhile. <paramref name="Pivot"/> is in coordinates of the bus; <paramref name="Side"/> is the one of <see cref="PartMotion.At"/>.
     /// </summary>
-    internal sealed record PartPieces(IReadOnlyList<MeshRenderer> Drawn, IReadOnlyList<MeshRenderer> All, Vector3 Pivot, float Side, float Radius = 0f);
+    internal sealed record PartPieces(IReadOnlyList<MeshRenderer> Drawn, IReadOnlyList<MeshRenderer> All, Vector3 Pivot, float Side, float Radius = 0f, JackPlace? Jack = null);
 
     /// <summary>
     /// Shows one part coming out and another going in. Only copies move: the game writes the position of the real pieces
@@ -20,16 +20,21 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
     {
         const float RewindStagesPerSecond = 2.5f, VanishSeconds = 0.5f;
 
+        readonly IServicedBus _bus;
         readonly VehiclePart _part;
+        readonly Jack? _jack;
         readonly PartPieces _pieces;
         readonly GameObject _old, _new;
         readonly int _steps;
+        readonly float _heightOnTheGround;
         float _shownStage, _vanished;
         bool _finishing;
 
         public PartAnimation(IServicedBus bus, VehiclePart part, PartPieces pieces)
         {
-            (_part, _pieces, _steps) = (part, pieces, RepairRecipe.Of(part.Kind).Count);
+            (_bus, _part, _pieces, _steps) = (bus, part, pieces, RepairRecipe.Of(part.Kind).Count);
+            if (pieces.Jack is JackPlace place) _jack = new Jack(bus.Root, place);
+            _heightOnTheGround = PivotHeight();
             _old = Copy(bus.Root, "Old");
             _new = Copy(bus.Root, "New");
             foreach (MeshRenderer renderer in pieces.All) renderer.forceRenderingOff = true;
@@ -57,6 +62,11 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
         public void Dispose()
         {
+            if (_jack != null)
+            {
+                _jack.Dispose();
+                _bus.Raise(_part, 0f);
+            }
             foreach (MeshRenderer renderer in _pieces.All)
                 if (renderer != null && !renderer.WasCollected) renderer.forceRenderingOff = false;
             foreach (GameObject copy in new[] { _old, _new })
@@ -65,10 +75,16 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
         void Pose()
         {
-            SwapScene scene = PartMotion.At(_part.Kind, _shownStage, _pieces.Side, _pieces.Radius);
+            SwapScene scene = PartMotion.At(_part.Kind, _shownStage, _pieces.Side, _pieces.Radius, _jack == null ? 0f : PivotHeight() - _heightOnTheGround);
             Place(_old, scene.Old, 1f - Mathf.Clamp01(_vanished));
             Place(_new, scene.New, 1f);
+            if (_jack == null) return;
+            JackPose jack = PartMotion.JackAt(_shownStage);
+            _jack.Pose(jack);
+            _bus.Raise(_part, jack.Raised);
         }
+
+        float PivotHeight() => _bus.Root.TransformPoint(_pieces.Pivot).y;
 
         void Place(GameObject copy, PiecePose pose, float extraScale)
         {

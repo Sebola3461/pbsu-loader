@@ -160,6 +160,9 @@ namespace PBSLoaderCommonFailuresSimulation
             FailuresChanged?.Invoke();
         }
 
+        /// <summary>Raises the corner of a wheel with the jack, from 0 (on the ground) to 1.</summary>
+        public void RaiseWheel(int index, float amount) => _effects.RaiseWheel(index, amount);
+
         void PhysicsStep()
         {
             if (_engine == null) return;

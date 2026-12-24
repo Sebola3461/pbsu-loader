@@ -308,8 +308,20 @@ namespace PBSLoaderCommonFailuresSimulation
             yield return LookFor(spot, 0.1f);
             _mechanic.TimeMultiplier = 0.4;
             IReadOnlyList<RepairStep> steps = RepairRecipe.Of(part.Kind);
-            for (int step = 0; step < steps.Count; step++) yield return FilmStep(spot, pieces, step, steps[step]);
-            yield return LookFor(spot, 1f);
+            float CornerHeight() => pieces == null ? 0f : _mechanic.Bus!.Root.TransformPoint(pieces.Pivot).y;
+            float onTheGround = CornerHeight(), raised = 0f;
+            for (int step = 0; step < steps.Count; step++)
+            {
+                yield return FilmStep(spot, pieces, step, steps[step]);
+                if (steps[step].TextKey == "jack") raised = CornerHeight() - onTheGround;
+            }
+            yield return LookFor(spot, 1.5f);
+            if (pieces?.Jack is JackPlace jack)
+            {
+                float left = CornerHeight() - onTheGround;
+                Check(raised > 0.01f && Mathf.Abs(left) < 0.01f, $"{part.Kind} {part.Index}: macaco sobe o canto {raised * 100f:0.0} cm e devolve (sobra {left * 100f:0.0} cm; alcance {jack.Reach:0.00} m)");
+                Check(Vector3.Dot(_mechanic.Bus!.Root.up, Vector3.up) > 0.98f, $"{part.Kind} {part.Index}: ônibus continua de pé");
+            }
             Check(_mechanic.AnimationsRunning == 0 && (pieces == null || pieces.All.All(r => !r.forceRenderingOff)), $"{part.Kind} {part.Index}: a peça original volta no fim");
         }
 

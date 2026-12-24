@@ -113,10 +113,11 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             _markers.Highlight(Aimed);
 
             bool allowed = Aimed is not VehiclePart part || CanWorkOn(bus, part);
+            RepairStep? step = Aimed is VehiclePart target ? _bench.NextStep(target) : null;
             BenchOutcome outcome = _bench.Work(Aimed, allowed && HoldingKey(), Time.deltaTime, TimeMultiplier);
             if (outcome == BenchOutcome.Replaced) _animator.Finish(Aimed!.Value);
             _animator.Frame(bus, _bench, Time.deltaTime);
-            _sounds.Frame(bus.Root, aimed, SoundNow(), Time.deltaTime);
+            _sounds.Frame(bus.Root, aimed, _bench.Progress > 0 ? step : null, outcome is BenchOutcome.StepDone or BenchOutcome.Replaced ? step : null, Time.deltaTime);
             if (aimed is not PartSpot spot) return;
             if (outcome == BenchOutcome.Replaced)
             {
@@ -126,9 +127,6 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             }
             AndarAPe.Offer(Prompt(bus, spot, allowed));
         }
-
-        RepairSound SoundNow() =>
-            Aimed is VehiclePart part && _bench.Progress > 0 && _bench.NextStep(part) is RepairStep step ? step.Sound : RepairSound.None;
 
         bool CanWorkOn(IServicedBus bus, VehiclePart part) => !_bench.IsMeasured(part) || !RepairRecipe.NeedsSecuredBus(part.Kind) || bus.Secured;
 

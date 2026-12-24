@@ -16,12 +16,23 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
     public readonly record struct SwapScene(PiecePose Old, PiecePose New);
 
     /// <summary>
+    /// The jack: <paramref name="Outside"/> is 1 beside the bus and 0 under it, <paramref name="Extended"/> goes from closed to
+    /// touching the chassis, and <paramref name="Raised"/> is how much of the lift the bus has taken.
+    /// </summary>
+    public readonly record struct JackPose(float Scale, float Outside, float Extended, float Raised, float LeverDegrees)
+    {
+        public static JackPose Away { get; } = new(0, 1, 0, 0, 0);
+    }
+
+    /// <summary>
     /// Movement of a part being replaced, as a function of how much of the recipe is done: 1.5 is the second step halfway.
     /// Having no clock of its own, the piece follows the key and can go back when it is released.
     /// </summary>
     public static class PartMotion
     {
-        const float LooseMetres = 0.04f;
+        const float LooseMetres = 0.04f, LooseWheelMetres = 0.015f;
+        const float LeverRestDegrees = 12, LeverStrokeDegrees = 22, LeverStrokes = 5;
+        const int JackStep = 1, WheelSwapStep = 2, LowerStep = 3, TightenStep = 4;
         const float WheelPullMetres = 0.75f, WheelRollMetres = 1.5f, LyingHeightMetres = 0.16f;
         const float DoorPullMetres = 0.6f, DoorSlideMetres = 1.6f;
         const float WiperLiftDegrees = 14, WiperPullMetres = 0.7f, WiperDropMetres = 1.1f;
@@ -31,15 +42,32 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
 
         /// <summary>
         /// <paramref name="side"/> is +1 for a part on the right of the bus and -1 on the left; for wipers, +1 when they are held
-        /// at the bottom and -1 when they hang from the top.
+        /// at the bottom and -1 when they hang from the top. <paramref name="raised"/> is how high the jack holds the bus, in metres:
+        /// a wheel off the bus is on the ground.
         /// </summary>
-        public static SwapScene At(PartKind kind, float stage, float side, float radius) => kind switch
+        public static SwapScene At(PartKind kind, float stage, float side, float radius, float raised = 0) => kind switch
         {
-            PartKind.Wheel => Wheel(stage, side, Math.Max(0.1f, radius)),
+            PartKind.Wheel => OnTheGround(Wheel(stage, side, Math.Max(0.1f, radius)), raised),
             PartKind.Door => Door(stage, side),
             PartKind.Wipers => Wipers(stage, side),
             _ => new SwapScene(PiecePose.Fitted, PiecePose.Hidden),
         };
+
+        /// <summary>The jack under the bus while a wheel is replaced: in place and raised before the wheel comes off, away after the new one is on.</summary>
+        public static JackPose JackAt(float stage)
+        {
+            if (stage <= JackStep || stage >= TightenStep) return JackPose.Away;
+            float up = stage - JackStep, down = stage - LowerStep;
+            float pumped = Math.Clamp((up - 0.25f) / 0.75f, 0, 1);
+            float left = down > 0 ? 1 - Ease(down, 0, 0.7f) : 1;
+            float stroke = pumped < 1 ? MathF.Abs(MathF.Sin(pumped * LeverStrokes * MathF.PI)) : 0;
+            return new JackPose(
+                Scale: Ease(up, 0, 0.1f) * (1 - Ease(down, 0.9f, 1)),
+                Outside: 1 - Ease(up, 0, 0.25f) + Ease(down, 0.7f, 0.95f),
+                Extended: Math.Min(1, Math.Min(pumped, left) / 0.4f),
+                Raised: Math.Clamp((Math.Min(pumped, left) - 0.4f) / 0.6f, 0, 1),
+                LeverDegrees: LeverRestDegrees + LeverStrokeDegrees * stroke);
+        }
 
         /// <summary>The end held by the bus is the one that stays at the same height while the wiper sweeps.</summary>
         public static bool HangsFromTop(IReadOnlyList<(float Bottom, float Top)> sweep) =>
@@ -57,10 +85,15 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
             return new SwapScene(old, new PiecePose(new Vector3(side * outside, 0, remaining), Quaternion.Identity, Ease(swap, 0.4f, 0.45f)));
         }
 
+        static SwapScene OnTheGround(SwapScene wheels, float raised) => new(Lowered(wheels.Old, raised), Lowered(wheels.New, raised));
+
+        static PiecePose Lowered(PiecePose wheel, float raised) =>
+            wheel with { Offset = wheel.Offset - Vector3.UnitY * raised * Math.Min(1, Math.Abs(wheel.Offset.X) / WheelPullMetres) };
+
         static SwapScene Wheel(float stage, float side, float radius)
         {
-            float swap = stage - 1;
-            float pull = LooseMetres * Ease(stage, 0, 1) + (WheelPullMetres - LooseMetres) * Ease(swap, 0, 0.2f);
+            float swap = stage - WheelSwapStep;
+            float pull = LooseWheelMetres * Ease(stage, 0, 1) + (WheelPullMetres - LooseWheelMetres) * Ease(swap, 0, 0.2f);
             float rolledAway = -WheelRollMetres * Ease(swap, 0.2f, 0.45f);
             float lying = Ease(swap, 0.45f, 0.6f);
             var old = new PiecePose(new Vector3(side * pull, -(radius - LyingHeightMetres) * lying, rolledAway),
@@ -68,7 +101,7 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
             if (swap < 0.4f) return new SwapScene(old, PiecePose.Hidden);
 
             float remaining = WheelRollMetres * (1 - Ease(swap, 0.4f, 0.75f));
-            float outside = WheelPullMetres - (WheelPullMetres - LooseMetres) * Ease(swap, 0.75f, 1) - LooseMetres * Ease(stage, 2, 3);
+            float outside = WheelPullMetres - (WheelPullMetres - LooseWheelMetres) * Ease(swap, 0.75f, 1) - LooseWheelMetres * Ease(stage, TightenStep, TightenStep + 1);
             return new SwapScene(old, new PiecePose(new Vector3(side * outside, 0, remaining), About(Vector3.UnitX, remaining / radius), Ease(swap, 0.4f, 0.45f)));
         }
 

@@ -237,7 +237,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                     digest = CatalogDigest.CreatePrivateRoomDigest();
                     if (privateTarget.IsHost)
                     {
-                        _activeHost = PrivateRoomHost.Start(privateTarget.HostConfig!, privateTarget.HostPort, _modRoot, Clock.ElapsedMilliseconds);
+                        _activeHost = PrivateRoomHost.Start(privateTarget.HostConfig!, privateTarget.HostPort, _modRoot, Clock.ElapsedMilliseconds, privateTarget.MapsFolder);
                         endPoint = _activeHost.LoopbackEndPoint;
                         expectedKey = _activeHost.PublicKey;
                         password = privateTarget.Password;

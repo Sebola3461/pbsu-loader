@@ -24,7 +24,8 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
         string MapName,
         byte MaxPlayers = 8,
         string? Password = null,
-        byte SnapshotRateHz = 20);
+        byte SnapshotRateHz = 20,
+        RoomTrafficLevel Traffic = RoomTrafficLevel.Off);
 
     /// <summary>
     /// Núcleo autoritativo e leve de uma sala privada P2P (2–16 jogadores) sem catálogo HTTP nem lista estática de mods.
@@ -307,7 +308,10 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
                 BroadcastSnapshots();
             }
 
-            // 4. Bomba de blocos visuais P2P com controle de fila por peer
+            // 4. Tráfego, no mesmo relógio que os semáforos dos clientes usam
+            TickTraffic(Math.Max(0, nowMs - _startedMs));
+
+            // 5. Bomba de blocos visuais P2P com controle de fila por peer
             PumpOutgoingVisuals();
         }
 
@@ -322,6 +326,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
             _incomingVisuals.Clear();
             _waitingForVisual.Clear();
             _outgoingStreams.Clear();
+            _traffic = null;
         }
 
         void HandleJoin(Slot slot, Join join, long nowMs)

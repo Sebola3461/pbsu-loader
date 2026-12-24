@@ -7,7 +7,7 @@ using PBSLoaderCommonMultiplayer.Protocol;
 using PBSLoaderCommonMultiplayer.Protocol.Content;
 using PBSLoaderCommonMultiplayer.Protocol.Servers;
 using PBSLoaderCommonMultiplayer.Protocol.Validation;
-using PBSLoaderCommonMultiplayer.Server.Traffic;
+using PBSLoaderCommonMultiplayer.Protocol.Traffic;
 using Tomlyn;
 using Tomlyn.Model;
 

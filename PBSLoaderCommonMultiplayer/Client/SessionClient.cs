@@ -26,6 +26,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         readonly SignTransfer? _p2pSigns;
         // Só na sala P2P: no servidor dedicado as imagens não circulam e os outros só enxergam o letreiro pelo nome da linha.
         readonly LocalCustomSign? _customSign;
+        readonly NativeTrafficGuard? _nativeTraffic;
         readonly VehicleLayoutPublisher _layoutPublisher;
         readonly RoutePublisher _routePublisher;
         readonly SpawnProtectionState _localProtection = new();
@@ -66,6 +67,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 _p2pVisuals = new LocalVisualProvider(connection, Roster, Puppets, vehicle, contentRoot);
                 _p2pSigns = new SignTransfer(connection, Puppets.Signs);
                 _customSign = new LocalCustomSign();
+                _nativeTraffic = new NativeTrafficGuard(Roster, Puppets, Anchor);
             }
             foreach (RemotePlayer p in Roster.Players)
                 _knownVehicles[p.Id] = (p.Vehicle.VehicleId, p.Vehicle.Skin);
@@ -157,6 +159,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             Rides.ResetScene();
             Puppets.ResetScene();
             _traffic.ResetScene();
+            _nativeTraffic?.Clear();
             _walkers.ResetScene();
             _trafficLights.Reset();
             _capture.Reset();
@@ -418,6 +421,8 @@ namespace PBSLoaderCommonMultiplayer.Client
                 _trafficLights.Tick(time);
                 _traffic.Tick(time, UnityEngine.Time.unscaledDeltaTime, localProtected);
             }
+            if (_traffic.ReplacesNativeTraffic) _nativeTraffic?.Clear();
+            else _nativeTraffic?.Tick(nowMs, time, sections > 0 ? LastSent?.Sections : null, _layoutPublisher.Current);
             SyncSign(time);
             _routePublisher.Tick(time);
             if (sections > 0 && _capture.Generation != _announcedGeneration) Announce(sections);
@@ -470,6 +475,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _p2pVisuals?.Dispose();
             _p2pSigns?.Dispose();
             _customSign?.Dispose();
+            _nativeTraffic?.Dispose();
             MapRandomSync.Clear();
             Puppets.Dispose();
             Roster.PlayerAdded -= OnPlayerAdded;

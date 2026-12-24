@@ -11,8 +11,8 @@ using UnityEngine;
 namespace PBSLoaderCommonMultiplayer.Client
 {
     /// <summary>
-    /// Renderiza o tráfego AI simulado pelo servidor usando os próprios prefabs nativos de carros/caminhões/ônibus do
-    /// Proton Bus (<see cref="MEPAI_VehicleSlots"/> e <see cref="MEPAI_BusesSlots"/>), sem download extra. Quando o
+    /// Renderiza o tráfego AI simulado pelo servidor ou pelo host da sala P2P usando os próprios prefabs nativos de
+    /// carros/caminhões/ônibus do Proton Bus (<see cref="MEPAI_VehicleSlots"/> e <see cref="MEPAI_BusesSlots"/>), sem download extra. Quando o
     /// servidor envia lotes de tráfego, pausa o spawner aleatório nativo do mapa e restaura tudo ao sair da sala.
     /// </summary>
     internal sealed class TrafficPuppetManager : IDisposable
@@ -69,6 +69,8 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal int ActiveCount => _active.Count;
 
+        internal bool ReplacesNativeTraffic => _nativeSuppressed;
+
         internal void DisableAllColliders(float nowSeconds, float graceSeconds)
         {
             float until = nowSeconds + graceSeconds;
@@ -102,7 +104,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             if (!_loggedActive && batch.Vehicles.Count > 0)
             {
                 _loggedActive = true;
-                MelonLogger.Msg($"[Multiplayer] tráfego AI sincronizado pelo servidor ativo ({batch.Vehicles.Count} veículo(s) no raio)");
+                MelonLogger.Msg($"[Multiplayer] tráfego AI sincronizado ativo ({batch.Vehicles.Count} veículo(s) no raio)");
             }
 
             foreach (TrafficVehicleState state in batch.Vehicles)

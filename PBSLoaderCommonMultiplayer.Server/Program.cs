@@ -13,7 +13,7 @@ using PBSLoaderCommonMultiplayer.Server.Config;
 using PBSLoaderCommonMultiplayer.Server.Content;
 using PBSLoaderCommonMultiplayer.Server.Listing;
 using PBSLoaderCommonMultiplayer.Server.Logging;
-using PBSLoaderCommonMultiplayer.Server.Traffic;
+using PBSLoaderCommonMultiplayer.Protocol.Traffic;
 using PBSLoaderCommonMultiplayer.Server.Transport;
 using PBSLoaderCommonMultiplayer.Server.Update;
 
@@ -152,7 +152,7 @@ namespace PBSLoaderCommonMultiplayer.Server
                         MapTrafficGraph graph = MapTrafficLoader.Load(config.Content.MapFolder, config.MapName);
                         if (graph.Lanes.Count > 0)
                         {
-                            host.Session.Traffic = new TrafficSimulator(graph, config.Traffic);
+                            host.Session.Traffic = new TrafficPump(new TrafficSimulator(graph, config.Traffic));
                             Console.WriteLine($"Tráfego AI sincronizado: {graph.Lanes.Count} faixa(s), {graph.Signals.Count} gatilho(s) de semáforo, até {config.Traffic.MaxVehicles} veículos.");
                         }
                     }

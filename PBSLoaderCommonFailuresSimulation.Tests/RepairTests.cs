@@ -248,6 +248,15 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         }
 
         [Fact]
+        public void LeakFadesAsTheTankEmpties()
+        {
+            Assert.Equal(1, LeakHiss.Volume(9, 8.5f));
+            Assert.InRange(LeakHiss.Volume(4, 8.5f), 0.5f, 0.8f);
+            Assert.Equal(0, LeakHiss.Volume(0.2f, 8.5f));
+            Assert.Equal(0, LeakHiss.Volume(5, 0));
+        }
+
+        [Fact]
         public void ToolsMoveWithoutJumping()
         {
             foreach (RepairTool tool in Enum.GetValues<RepairTool>().Where(t => t != RepairTool.None))

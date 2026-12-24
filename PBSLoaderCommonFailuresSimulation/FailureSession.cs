@@ -69,6 +69,8 @@ namespace PBSLoaderCommonFailuresSimulation
             FailuresChanged?.Invoke();
         }
 
+        public bool IsLeakingAir => _effects.Current.AirLeakLitersPerSecond > 0;
+
         public PartReading Read(VehiclePart part) => PartMeter.Read(part, FailureOf(part), _meterSeed);
 
         /// <summary>Puts a new part in. On a healthy part nothing changes besides the history.</summary>

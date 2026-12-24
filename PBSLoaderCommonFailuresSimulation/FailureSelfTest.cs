@@ -170,10 +170,17 @@ namespace PBSLoaderCommonFailuresSimulation
         {
             float full = Ar.Pressao;
             if (!Provoke(FailureKind.AirLeak)) yield break;
-            yield return new WaitForSeconds(15f);
+            yield return new WaitForSeconds(13f);
+            Check(!_mechanic.LeakPlaying, "do banco não se ouve o vazamento");
+            AndarAPe.Descer();
+            yield return new WaitForSeconds(2f);
             float leaking = Ar.Pressao;
+            Check(_mechanic.LeakPlaying, "a pé se ouve o vazamento");
             Check(leaking < full - 0.2f, $"pressão cai com o vazamento ({full:0.00} -> {leaking:0.00} bar em 15 s)");
             _session.Repair(FailureKind.AirLeak);
+            yield return new WaitForSeconds(0.5f);
+            Check(!_mechanic.LeakPlaying, "o chiado para no conserto");
+            AndarAPe.Subir(true);
             yield return new WaitForSeconds(8f);
             Check(Ar.Pressao > leaking, $"pressão sobe depois do conserto ({Ar.Pressao:0.00} bar)");
         }

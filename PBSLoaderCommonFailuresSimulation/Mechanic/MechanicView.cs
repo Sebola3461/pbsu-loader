@@ -24,7 +24,8 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         readonly PartAnimator _animator = new();
         readonly RepairSounds _sounds = new();
         readonly ToolView _tools = new();
-        IServicedBus? _bus;
+        readonly LeakSound _leak = new();
+        IServicedBus? _bus, _leakingBus;
         PartMarkers? _markers;
         bool _walking;
 
@@ -51,12 +52,15 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
         internal RepairTool ToolShowing => _tools.Showing;
 
+        internal bool LeakPlaying => _leak.IsPlaying;
+
         internal bool SoundPlaying => _sounds.IsPlaying;
 
         public void Dispose()
         {
             Sdk.Quadro -= Frame;
             Close();
+            _leak.Stop();
         }
 
         public void Toggle()
@@ -86,11 +90,22 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         void Frame()
         {
             if (AndarAPe.Andando != _walking) WalkingChanged(AndarAPe.Andando);
+            HissWhileLeaking();
             if (!_walking) return;
             if (_toggleKey.Apertou) Toggle();
             if (_bus == null) return;
             if (_session.Engine == null || _bus.Root == null || _bus.Root.WasCollected) Close();
             else Work(_bus);
+        }
+
+        // Só para quem está a pé: do banco, o chiado contaria ao motorista qual é o defeito.
+        void HissWhileLeaking()
+        {
+            bool leaking = _walking && _session.IsLeakingAir && _bench.Stage(new VehiclePart(PartKind.AirSystem, 0)) == 0;
+            if (leaking) _leakingBus ??= LocalBus.Of(_session);
+            else _leakingBus = null;
+            if (_leakingBus != null) _leak.Play(_leakingBus);
+            else _leak.Stop();
         }
 
         void WalkingChanged(bool walking)

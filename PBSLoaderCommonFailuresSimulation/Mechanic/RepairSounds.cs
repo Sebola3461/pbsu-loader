@@ -66,7 +66,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         static Som3D? PlayOnce(Transform root, PartSpot spot, RepairSound sound) =>
             sound != RepairSound.None && ClipOf(sound) is { } clip ? Sons.Tocar(clip, root, spot.Box.Center.ToUnity(), Volume) : null;
 
-        static AudioClip? ClipOf(RepairSound sound)
+        internal static AudioClip? ClipOf(RepairSound sound)
         {
             if (!Clips.TryGetValue(sound, out AudioClip? clip) || (clip is not null && (clip == null || clip.WasCollected))) Clips[sound] = clip = Load(sound);
             return clip;

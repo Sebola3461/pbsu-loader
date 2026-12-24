@@ -11,6 +11,8 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         IReadOnlyList<PartSpot> Spots { get; }
         /// <summary>Stopped, engine off, parking brake on.</summary>
         bool Secured { get; }
+        /// <summary>The pieces of the model that make up the part, or null when it has none of its own.</summary>
+        PartPieces? PiecesOf(VehiclePart part);
         PartReading Read(VehiclePart part);
         void Replace(VehiclePart part);
     }

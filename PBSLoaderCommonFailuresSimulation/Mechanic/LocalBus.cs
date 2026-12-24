@@ -28,6 +28,70 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         public static LocalBus? Of(FailureSession session) =>
             session.Profile is { } profile && Veiculo.Raiz is { } root ? new LocalBus(session, root, PartLayout.Place(VehiclePart.Of(profile), Geometry(root))) : null;
 
+        public PartPieces? PiecesOf(VehiclePart part) => part.Kind switch
+        {
+            PartKind.Wheel => WheelPieces(part.Index),
+            PartKind.Door => DoorPieces(part.Index),
+            PartKind.Wipers => WiperPieces(),
+            _ => null,
+        };
+
+        PartPieces? WheelPieces(int index)
+        {
+            var wheels = Veiculo.Rodas.Todas;
+            if (index >= wheels.Count || wheels[index].Jogo is not { wheelTransform: { } visual } collider) return null;
+            return SidePieces(visual.GetComponentsInChildren<MeshRenderer>(), Root.InverseTransformPoint(visual.position), collider.radius);
+        }
+
+        PartPieces? DoorPieces(int index)
+        {
+            var doors = Veiculo.Portas.Todas;
+            if (index >= doors.Count || doors[index].Jogo is not { } door) return null;
+            var leaves = new Dictionary<int, MeshRenderer>();
+            foreach (var leaf in new[] { door.objPortaFolha1, door.objPortaFolha2 })
+                if (leaf != null)
+                    foreach (Transform piece in leaf.Where(p => p != null))
+                        foreach (MeshRenderer renderer in piece.GetComponentsInChildren<MeshRenderer>())
+                            leaves[renderer.GetInstanceID()] = renderer;
+            return leaves.Count > 0 ? SidePieces(leaves.Values, Root.InverseTransformPoint(BoundsOf(leaves.Values).center)) : null;
+        }
+
+        PartPieces? WiperPieces()
+        {
+            var controls = Avancado.Controles;
+            if (controls == null) return null;
+            // Cada posição do limpador é uma malha, e só a da posição atual está ligada.
+            var frames = new List<MeshRenderer>();
+            foreach (var group in new[] { controls.limpadoresAWIP, controls.limpadoresAWIP2 })
+                if (group != null) frames.AddRange(group.Where(f => f != null));
+            List<MeshRenderer> drawn = Drawn(frames);
+            if (drawn.Count == 0) return null;
+            bool fromTop = PartMotion.HangsFromTop(frames.Select(f => (f.bounds.min.y, f.bounds.max.y)).ToList());
+            Bounds shown = BoundsOf(drawn);
+            var held = new Vector3(shown.center.x, fromTop ? shown.max.y : shown.min.y, shown.center.z);
+            return new PartPieces(drawn, frames, Root.InverseTransformPoint(held), fromTop ? -1f : 1f);
+        }
+
+        static PartPieces? SidePieces(IEnumerable<MeshRenderer> renderers, Vector3 pivot, float radius = 0f)
+        {
+            List<MeshRenderer> drawn = Drawn(renderers);
+            return drawn.Count > 0 ? new PartPieces(drawn, drawn, pivot, Mathf.Sign(pivot.x), radius) : null;
+        }
+
+        static List<MeshRenderer> Drawn(IEnumerable<MeshRenderer> renderers) => renderers.Where(r => r.enabled && r.gameObject.activeInHierarchy).ToList();
+
+        static Bounds BoundsOf(IEnumerable<MeshRenderer> renderers)
+        {
+            Bounds? total = null;
+            foreach (MeshRenderer renderer in renderers)
+            {
+                Bounds sum = total ?? renderer.bounds;
+                sum.Encapsulate(renderer.bounds);
+                total = sum;
+            }
+            return total ?? default;
+        }
+
         public PartReading Read(VehiclePart part) => _session.Read(part);
 
         public void Replace(VehiclePart part) => _session.Replace(part, FailureSession.LocalAuthor);

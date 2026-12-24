@@ -26,6 +26,9 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
 
         public int StepsDone(VehiclePart part) => _stepsDone.TryGetValue(part, out int done) ? done : 0;
 
+        /// <summary>Steps finished plus the part of the current one already held. 0 while measuring.</summary>
+        public double Stage(VehiclePart part) => StepsDone(part) + (part == _target && IsMeasured(part) ? Progress : 0);
+
         /// <summary>The replacement step to do now, or null while the part has not been measured.</summary>
         public RepairStep? NextStep(VehiclePart part) => IsMeasured(part) ? RepairRecipe.Of(part.Kind)[StepsDone(part)] : null;
 

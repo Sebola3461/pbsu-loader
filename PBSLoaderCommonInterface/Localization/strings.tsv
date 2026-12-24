@@ -1352,15 +1352,15 @@ failures.step.engine.replace	Trocar as peças do motor		Replace the engine parts
 failures.step.engine.close	Fechar o motor		Close the engine	Cerrar el motor
 failures.step.air.bleed	Esvaziar o circuito de ar		Bleed the air circuit	Vaciar el circuito de aire
 failures.step.air.replace	Trocar as mangueiras de ar		Replace the air hoses	Cambiar las mangueras de aire
-failures.step.door.open	Abrir a tampa do cilindro		Open the cylinder cover	Abrir la tapa del cilindro
-failures.step.door.replace	Trocar o cilindro da porta		Replace the door cylinder	Cambiar el cilindro de la puerta
+failures.step.door.open	Soltar a porta		Release the door	Soltar la puerta
+failures.step.door.replace	Trocar a porta		Replace the door	Cambiar la puerta
 failures.step.gearbox.open	Abrir o câmbio		Open the gearbox	Abrir la caja
 failures.step.gearbox.replace	Trocar as peças do câmbio		Replace the gearbox parts	Cambiar las piezas de la caja
 failures.step.gearbox.close	Fechar o câmbio		Close the gearbox	Cerrar la caja
 failures.step.air_conditioner.replace	Trocar o compressor		Replace the compressor	Cambiar el compresor
 failures.step.air_conditioner.fill	Carregar o gás		Recharge the gas	Cargar el gas
 failures.step.wipers.open	Soltar os braços do limpador		Release the wiper arms	Soltar los brazos del limpiaparabrisas
-failures.step.wipers.replace	Trocar o motor do limpador		Replace the wiper motor	Cambiar el motor del limpiaparabrisas
+failures.step.wipers.replace	Trocar o limpador		Replace the wiper	Cambiar el limpiaparabrisas
 panel.engine	MOTOR		ENGINE	MOTOR
 panel.check_vehicle	Verifique o veículo		Check the vehicle	Revise el vehículo
 # Textos nativos com número: ajuda da pausa, descrição do Vsync e regras com lacuna

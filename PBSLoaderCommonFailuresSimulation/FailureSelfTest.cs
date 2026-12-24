@@ -53,7 +53,7 @@ namespace PBSLoaderCommonFailuresSimulation
         (string Name, Func<IEnumerator> Run)[] Parts => new (string, Func<IEnumerator>)[]
         {
             ("porta", StuckDoor), ("ac", AirConditioning), ("limpador", Wipers), ("ar", AirLeak), ("pneu", FlatTire),
-            ("cambio", GearFault), ("calor", Overheat), ("motor", DeadEngine), ("desligar", TurnedOff), ("mecanico", MechanicWork),
+            ("cambio", GearFault), ("calor", Overheat), ("motor", DeadEngine), ("desligar", TurnedOff), ("mecanico", MechanicWork), ("animacao", SwapAnimations),
         };
 
         FailureEngine Engine => _session.Engine!;
@@ -276,6 +276,71 @@ namespace PBSLoaderCommonFailuresSimulation
             yield return null;
             yield return null;
             Check(seated && !_mechanic.IsOpen, "voltar ao banco fecha a visão do mecânico");
+        }
+
+        IEnumerator SwapAnimations()
+        {
+            Comandos.Motor(false);
+            if (!Veiculo.Pedais.FreioDeMaoPuxado) Comandos.FreioDeMao();
+            for (float limit = Time.time + 8f; Time.time < limit && Veiculo.Motor.Rpm > 10f;) yield return null;
+            yield return new WaitForSeconds(1.5f);
+            AndarAPe.Descer();
+            _mechanic.Toggle();
+            yield return null;
+            _hasAisle = AndarAPe.DentroDoOnibus;
+            _mechanic.HoldingKey = () => _holding;
+            foreach (VehiclePart part in new VehiclePart[] { new(PartKind.Wheel, 0), new(PartKind.Wheel, Veiculo.Rodas.Todas.Count - 1), new(PartKind.Door, 0), new(PartKind.Wipers, 0) })
+                yield return FilmSwap(part);
+            _mechanic.HoldingKey = () => AndarAPe.InteractHeld;
+            AndarAPe.Subir(true);
+        }
+
+        IEnumerator FilmSwap(VehiclePart part)
+        {
+            PartPieces? pieces = _mechanic.Bus!.PiecesOf(part);
+            Note($"    {part.Kind} {part.Index}: {(pieces == null ? "sem malha própria" : $"{pieces.Drawn.Count} de {pieces.All.Count} malha(s) [{string.Join(", ", pieces.Drawn.Select(r => r.name).Take(4))}], pivô {pieces.Pivot}, lado {pieces.Side}, raio {pieces.Radius:0.00}")}");
+            PartSpot spot = SpotOf(part);
+            yield return LookFor(spot, 0.3f);
+            _mechanic.TimeMultiplier = WorkTimeMultiplier;
+            _holding = true;
+            yield return LookFor(spot, (float)MechanicBench.MeasureSeconds * WorkTimeMultiplier + 0.2f);
+            _holding = false;
+            yield return LookFor(spot, 0.1f);
+            _mechanic.TimeMultiplier = 0.4;
+            IReadOnlyList<RepairStep> steps = RepairRecipe.Of(part.Kind);
+            for (int step = 0; step < steps.Count; step++) yield return FilmStep(spot, pieces, step, steps[step]);
+            yield return LookFor(spot, 1f);
+            Check(_mechanic.AnimationsRunning == 0 && (pieces == null || pieces.All.All(r => !r.forceRenderingOff)), $"{part.Kind} {part.Index}: a peça original volta no fim");
+        }
+
+        IEnumerator FilmStep(PartSpot spot, PartPieces? pieces, int index, RepairStep step)
+        {
+            string name = $"{spot.Part.Kind}{spot.Part.Index}-{index}";
+            float seconds = (float)(step.Seconds * _mechanic.TimeMultiplier), past = 0f;
+            _holding = true;
+            foreach (float moment in step.TextKey == "replace" ? new[] { 0.3f, 0.55f, 0.85f } : new[] { 0.9f })
+            {
+                yield return LookFor(spot, seconds * (moment - past));
+                past = moment;
+                ScreenCapture.CaptureScreenshot(Path.Combine(_folder, $"troca-{name}-{moment * 100:0}.png"));
+                yield return null;
+            }
+            Check(_mechanic.SoundPlaying == (step.Sound != RepairSound.None), $"{name}: som {step.Sound}");
+            if (pieces != null) Check(_mechanic.AnimationsRunning == 1 && pieces.All.All(r => r.forceRenderingOff), $"{name}: a cópia anima e a original fica escondida");
+            yield return LookFor(spot, seconds * (1f - past) + 0.15f);
+            _holding = false;
+            yield return LookFor(spot, 0.2f);
+            Check(!_mechanic.SoundPlaying, $"{name}: o som para ao soltar");
+        }
+
+        // Mira de novo a cada quadro: um toque no mouse durante o teste desviaria a câmera da peça.
+        IEnumerator LookFor(PartSpot spot, float seconds)
+        {
+            for (float end = Time.time + seconds; Time.time < end;)
+            {
+                Look(spot, metres: 2f);
+                yield return null;
+            }
         }
 
         IEnumerator ReplaceHealthyWheel()

@@ -152,6 +152,90 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         }
 
         [Fact]
+        public void StageCountsFinishedStepsPlusTheHeldPart()
+        {
+            var bench = new MechanicBench();
+            Hold(bench, Wheel0, 1);
+            Assert.Equal(0, bench.Stage(Wheel0));
+            Hold(bench, Wheel0, 5);
+            Hold(bench, Wheel0, 10);
+            Assert.Equal(1, bench.Stage(Wheel0));
+            Hold(bench, Wheel0, 3);
+            Assert.InRange(bench.Stage(Wheel0), 1.4, 1.6);
+            Assert.Equal(0, bench.Stage(new VehiclePart(PartKind.Engine, 0)));
+        }
+
+        [Theory]
+        [InlineData(PartKind.Wheel, 1f)]
+        [InlineData(PartKind.Wheel, -1f)]
+        [InlineData(PartKind.Door, 1f)]
+        [InlineData(PartKind.Door, -1f)]
+        [InlineData(PartKind.Wipers, 1f)]
+        [InlineData(PartKind.Wipers, -1f)]
+        public void SwapStartsAndEndsFittedAndNeverJumps(PartKind kind, float side)
+        {
+            float steps = RepairRecipe.Of(kind).Count;
+            Assert.True(PartMotion.IsAnimated(kind));
+            Assert.Equal(PiecePose.Fitted, PartMotion.At(kind, 0, side, 0.5f).Old);
+            PiecePose last = PartMotion.At(kind, steps, side, 0.5f).New;
+            Assert.True(last.Offset.Length() < 1e-4 && last.Scale == 1 && Math.Abs(last.Rotation.W) > 0.9999f);
+
+            SwapScene before = PartMotion.At(kind, 0, side, 0.5f);
+            for (float stage = 0; stage <= steps; stage += 0.005f)
+            {
+                SwapScene now = PartMotion.At(kind, stage, side, 0.5f);
+                Assert.True(Vector3.Distance(before.Old.Offset, now.Old.Offset) < 0.08f, $"antiga pula em {stage}");
+                if (before.New.Scale > 0) Assert.True(Vector3.Distance(before.New.Offset, now.New.Offset) < 0.08f, $"nova pula em {stage}");
+                else Assert.True(now.New.Scale < 0.2f, $"nova surge em {stage}");
+                before = now;
+            }
+        }
+
+        [Theory]
+        [InlineData(1f)]
+        [InlineData(-1f)]
+        public void OldWheelLiesOnTheGroundOutsideTheBus(float side)
+        {
+            PiecePose old = PartMotion.At(PartKind.Wheel, 2.5f, side, 0.5f).Old;
+            Assert.True(old.Offset.X * side > 0.7f);
+            Assert.Equal(-0.34f, old.Offset.Y, 3);
+            Assert.True(Vector3.Transform(new Vector3(side, 0, 0), old.Rotation).Y > 0.999f);
+        }
+
+        [Theory]
+        [InlineData(PartKind.Wheel, "loosen", RepairSound.ImpactWrench)]
+        [InlineData(PartKind.Radiator, "fill", RepairSound.Water)]
+        [InlineData(PartKind.AirSystem, "bleed", RepairSound.Gas)]
+        [InlineData(PartKind.Engine, "replace", RepairSound.Wrench)]
+        [InlineData(PartKind.Door, "replace", RepairSound.None)]
+        public void EachStepHasTheSoundOfItsTool(PartKind kind, string step, RepairSound sound) =>
+            Assert.Equal(sound, RepairRecipe.Of(kind).Single(s => s.TextKey == step).Sound);
+
+        [Theory]
+        [InlineData(1f, 1f)]
+        [InlineData(-1f, -1f)]
+        public void LooseEndOfTheWiperMovesAwayFromTheGlass(float side, float looseEnd)
+        {
+            PiecePose lifted = PartMotion.At(PartKind.Wipers, 1, side, 0).Old;
+            Assert.True(Vector3.Transform(new Vector3(0, looseEnd, 0), lifted.Rotation).Z > 0.2f);
+        }
+
+        [Fact]
+        public void WiperIsHeldAtTheEndThatStaysStill()
+        {
+            Assert.True(PartMotion.HangsFromTop(new[] { (1.90f, 2.91f), (1.78f, 2.92f) }));
+            Assert.False(PartMotion.HangsFromTop(new[] { (1.20f, 1.40f), (1.20f, 2.10f) }));
+            Assert.False(PartMotion.HangsFromTop(new[] { (1.20f, 1.40f) }));
+        }
+
+        [Fact]
+        public void PartsWithoutAPieceOfTheirOwnStayPut()
+        {
+            Assert.False(PartMotion.IsAnimated(PartKind.Engine));
+            Assert.Equal(new SwapScene(PiecePose.Fitted, PiecePose.Hidden), PartMotion.At(PartKind.Engine, 1.5f, 1, 0.5f));
+        }
+
+        [Fact]
         public void ServerMultiplierStretchesTheWork()
         {
             var bench = new MechanicBench();

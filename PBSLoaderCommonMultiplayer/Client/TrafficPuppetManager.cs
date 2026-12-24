@@ -69,6 +69,15 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal int ActiveCount => _active.Count;
 
+        internal IEnumerable<(ushort Id, GameObject Root, float SpeedMs, bool IsBus)> Shown
+        {
+            get
+            {
+                foreach (PuppetEntry e in _active.Values)
+                    if (e.Root != null && !e.Root.WasCollected) yield return (e.Id, e.Root, e.SpeedMs, e.IsBus);
+            }
+        }
+
         internal bool ReplacesNativeTraffic => _nativeSuppressed;
 
         internal void DisableAllColliders(float nowSeconds, float graceSeconds)

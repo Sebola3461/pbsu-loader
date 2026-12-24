@@ -114,6 +114,14 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal MapAnchor Anchor { get; } = new();
 
+        internal TrafficPuppetManager Traffic => _traffic;
+
+        internal VisualOffer? LocalVisualOffer => _p2pVisuals?.LocalOffer;
+
+        internal NativeTrafficGuard? NativeTraffic => _nativeTraffic;
+
+        internal VehicleLayout? LocalLayout => _layoutPublisher.Current;
+
         internal PuppetDirector Puppets { get; }
 
         internal RideController Rides { get; }

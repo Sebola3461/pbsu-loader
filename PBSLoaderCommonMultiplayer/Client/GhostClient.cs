@@ -29,6 +29,11 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal byte Passengers { get; set; }
 
+        // Com valor, o ônibus do fantasma fica parado nestas posições de mapa em vez de repetir o ônibus local.
+        internal System.Collections.Generic.IReadOnlyList<SectionPose>? ParkedAt { get; set; }
+
+        internal TrafficBatch? LastTraffic { get; private set; }
+
         // Com valor, o fantasma anda a pé nesta posição de mapa em vez de só dirigir.
         internal System.Numerics.Vector3? WalkingAt { get; set; }
 
@@ -52,7 +57,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             var offset = new System.Numerics.Vector3(OffsetMetres, 0, 0);
             LocalVehicleState shifted = mirror with
             {
-                Sections = mirror.Sections.Select(p => p with { Position = p.Position + offset }).ToArray(),
+                Sections = ParkedAt ?? mirror.Sections.Select(p => p with { Position = p.Position + offset }).ToArray(),
                 Passengers = Passengers,
                 DoorsOpenMask = DoorsOpen ? (byte)1 : mirror.DoorsOpenMask,
             };
@@ -80,6 +85,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                     case MessageType.RideState: Rides.Apply(RideState.Decode(packet)); return true;
                     case MessageType.RideOptions: Rides.Apply(RideOptions.Decode(packet)); return true;
                     case MessageType.RideRefused: LastRefusal = RideRefused.Decode(packet).Reason; return true;
+                    case MessageType.TrafficBatch: LastTraffic = TrafficBatch.Decode(packet); return true;
                     default: return false;
                 }
             }
@@ -90,6 +96,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         }
 
         internal void AnnounceSign(string sign) => _connection.Send(new SetSign(sign).Encode(), reliable: true);
+
+        internal void AnnounceVisual(VisualOffer offer) => _connection.Send(offer.Encode(), reliable: true);
 
         internal void AnnounceLayout(VehicleLayout layout) => _connection.Send((layout with { PlayerId = 0 }).Encode(), reliable: true);
 

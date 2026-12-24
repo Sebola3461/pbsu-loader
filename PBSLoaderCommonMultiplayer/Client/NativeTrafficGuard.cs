@@ -63,6 +63,9 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal void Clear() => _boxes.Clear();
 
+        // Só o autoteste liga: mostra o que os carros fazem sem a parada.
+        internal bool Paused { get; set; }
+
         void Limit(Il2Cpp.NovoAI_SegueWaypoint car)
         {
             float speed = car.currentSpeed;
@@ -160,7 +163,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             static void Postfix(Il2Cpp.NovoAI_SegueWaypoint __instance)
             {
-                if (_active is not { _failed: false } guard || guard._boxes.Count == 0) return;
+                if (_active is not { _failed: false, Paused: false } guard || guard._boxes.Count == 0) return;
                 try
                 {
                     guard.Limit(__instance);

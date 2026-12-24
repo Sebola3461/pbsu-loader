@@ -16,6 +16,8 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         VehicleLayouts = 1 << 1,
         /// <summary>O servidor aceita <see cref="SetRoute"/> e registra a linha de cada jogador.</summary>
         Routes = 1 << 2,
+        /// <summary>O servidor ou o host aceita <see cref="VehicleInterior"/> e <see cref="WalkerAboard"/>.</summary>
+        Interiors = 1 << 3,
     }
 
     /// <summary>
@@ -27,6 +29,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         public bool HasRides => (Flags & SessionFeatureFlags.Rides) != 0;
         public bool HasVehicleLayouts => (Flags & SessionFeatureFlags.VehicleLayouts) != 0;
         public bool HasRoutes => (Flags & SessionFeatureFlags.Routes) != 0;
+        public bool HasInteriors => (Flags & SessionFeatureFlags.Interiors) != 0;
 
         public byte[] Encode() => MessageCodec.Begin(MessageType.SessionFeatures).WriteByte((byte)Flags).ToArray();
 

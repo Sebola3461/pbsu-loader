@@ -87,6 +87,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
         readonly long _snapshotIntervalMs;
         readonly Dictionary<int, Slot> _slots = new();
         readonly RideBook _rides = new();
+        readonly InteriorBook _interiors = new();
         readonly Dictionary<string, byte[]> _visualBlobs = new(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, IncomingVisual> _incomingVisuals = new(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, HashSet<int>> _waitingForVisual = new(StringComparer.OrdinalIgnoreCase);
@@ -201,6 +202,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
             if (slot.Joined)
             {
                 AnnounceRideEnds(_rides.RemovePlayer(slot.PlayerId));
+                _interiors.Forget(slot.PlayerId);
                 BroadcastExcept(peerId, new PlayerLeft(slot.PlayerId).Encode(), reliable: true);
             }
             PruneUnusedVisuals();
@@ -246,10 +248,14 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
                     case MessageType.WalkerState:
                         HandleWalkerState(slot, PlayerWalkerState.Decode(packet));
                         break;
+                    case MessageType.WalkerAboard:
+                        HandleWalkerAboard(slot, WalkerAboard.Decode(packet));
+                        break;
                     case MessageType.ChatSend:
                         HandleChat(slot, ChatSend.Decode(packet), nowMs);
                         break;
                     case MessageType.VehicleLayout:
+                    case MessageType.VehicleInterior:
                     case MessageType.RideRequest:
                     case MessageType.RideLeave:
                     case MessageType.RideOptions:
@@ -394,6 +400,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
             slot.Vehicle = change.Vehicle;
             slot.LatestSnapshot = null;
             AnnounceRideEnds(_rides.VehicleChanged(slot.PlayerId));
+            _interiors.Forget(slot.PlayerId);
             if (vehicleChanged)
             {
                 slot.VisualShaHex = null;
@@ -423,6 +430,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
             if (walker.IsActive && !walker.IsValidPosition()) return;
             PlayerWalkerState stamped = walker with { PlayerId = slot.PlayerId };
             slot.LatestWalker = stamped.IsActive ? stamped : null;
+            _interiors.StepOff(slot.PlayerId);
             BroadcastExcept(slot.PeerId, stamped.Encode(), reliable: !stamped.IsActive);
         }
 

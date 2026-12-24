@@ -10,7 +10,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
     internal sealed partial class GameSession
     {
         SessionFeatureFlags Features =>
-            SessionFeatureFlags.VehicleLayouts | SessionFeatureFlags.Routes | (_config.Rides ? SessionFeatureFlags.Rides : SessionFeatureFlags.None);
+            SessionFeatureFlags.VehicleLayouts | SessionFeatureFlags.Routes | SessionFeatureFlags.Interiors | (_config.Rides ? SessionFeatureFlags.Rides : SessionFeatureFlags.None);
 
         void DispatchRide(PlayerSlot slot, MessageType type, ReadOnlySpan<byte> packet)
         {
@@ -18,6 +18,9 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             {
                 case MessageType.VehicleLayout:
                     HandleVehicleLayout(slot, VehicleLayout.Decode(packet));
+                    break;
+                case MessageType.VehicleInterior:
+                    HandleVehicleInterior(slot, VehicleInterior.Decode(packet));
                     break;
                 case MessageType.RideRequest:
                     HandleRideRequest(slot, RideRequest.Decode(packet));
@@ -41,6 +44,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
         {
             Send(slot, new SessionFeatures(Features).Encode());
             foreach (VehicleLayout layout in _rides.Layouts) Send(slot, layout.Encode());
+            foreach (VehicleInterior interior in _interiors.Interiors) Send(slot, interior.Encode());
             if (!_config.Rides) return;
             foreach (RideOptions options in _rides.RefusingDrivers) Send(slot, options.Encode());
             foreach (RideState ride in _rides.Rides) Send(slot, ride.Encode());
@@ -54,6 +58,25 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             IReadOnlyList<RideEnd> ended = _rides.SetLayout(stamped);
             Broadcast(stamped.Encode(), except: slot);
             AnnounceRideEnds(ended, actor: slot);
+        }
+
+        void HandleVehicleInterior(PlayerSlot slot, VehicleInterior interior)
+        {
+            VehicleInterior stamped = interior with { PlayerId = slot.PlayerId };
+            _interiors.Set(stamped);
+            Broadcast(stamped.Encode(), except: slot);
+        }
+
+        // Recusado não é falta: a porta pode ter fechado, ou o dono saído, enquanto o pacote vinha.
+        void HandleWalkerAboard(PlayerSlot slot, WalkerAboard aboard)
+        {
+            WalkerAboard stamped = aboard with { PlayerId = slot.PlayerId };
+            PlayerSlot? owner = Joined().FirstOrDefault(s => s.PlayerId == aboard.OwnerId);
+            if (_interiors.Admit(stamped, owner?.LastSnapshot, slot.LastWalker) is not { } onTheMap) return;
+            slot.LastWalker = onTheMap;
+            byte[] encoded = stamped.Encode();
+            foreach (PlayerSlot other in Joined())
+                if (other != slot) _transport.Send(other.PeerId, encoded, Delivery.Unreliable);
         }
 
         void HandleRideRequest(PlayerSlot slot, RideRequest request)

@@ -259,5 +259,36 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
             Assert.Null(bad.Config);
             Assert.Contains(bad.Errors, e => e.Contains("carona.habilitado"));
         }
+
+        [Fact]
+        public void WalkerInsideAnotherBusIsRelayedAndTheInteriorReachesLateJoiners()
+        {
+            var ride = new Ride(rides: false);
+            ride.Send(ride.Driver, (InteriorMessageTests.Interior() with { PlayerId = 77 }).Encode());
+            var aboard = new WalkerAboard(0, ride.DriverId, WalkerFlags.Active, new Vector3(0, 1, 2), 0f, 1f);
+
+            ride.Send(ride.Passenger, aboard.Encode());
+            ride.Send(ride.Passenger, (aboard with { OwnerId = 999 }).Encode());
+
+            Assert.Equal(ride.DriverId, VehicleInterior.Decode(Assert.Single(ride.Harness.Transport.To(ride.Passenger, MessageType.VehicleInterior))).PlayerId);
+            WalkerAboard relayed = WalkerAboard.Decode(Assert.Single(ride.Harness.Transport.To(ride.Driver, MessageType.WalkerAboard)));
+            Assert.Equal(aboard with { PlayerId = ride.PassengerId }, relayed);
+            Assert.Equal(0L, ride.Harness.Session.Stats.InvalidPackets);
+
+            int late = ride.Harness.Join("Plateia");
+            Assert.True(SessionFeatures.Decode(Assert.Single(ride.Harness.Transport.To(late, MessageType.SessionFeatures))).HasInteriors);
+            Assert.Single(ride.Harness.Transport.To(late, MessageType.VehicleInterior));
+        }
+
+        [Fact]
+        public void ChangingBusForgetsTheOldInterior()
+        {
+            var ride = new Ride();
+            ride.Send(ride.Driver, InteriorMessageTests.Interior().Encode());
+
+            ride.Send(ride.Driver, new ChangeVehicle(new VehicleChoice("outro.ini", "s.txt", 1)).Encode());
+
+            Assert.Empty(ride.Harness.Transport.To(ride.Harness.Join("Plateia"), MessageType.VehicleInterior));
+        }
     }
 }

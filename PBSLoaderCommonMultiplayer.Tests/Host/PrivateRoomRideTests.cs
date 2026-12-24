@@ -138,5 +138,24 @@ namespace PBSLoaderCommonMultiplayer.Tests.Host
             room.Engine.OnPeerDisconnected(PassengerPeer);
             Assert.Equal(RideChange.PassengerGone, room.States(DriverPeer).Last().Change);
         }
+
+        [Fact]
+        public void WalkerInsideAnotherBusIsRelayedAndTheInteriorReachesLateJoiners()
+        {
+            using var room = new Room();
+            room.Send(DriverPeer, (InteriorMessageTests.Interior() with { PlayerId = 55 }).Encode());
+            var aboard = new WalkerAboard(0, room.DriverId, WalkerFlags.Active, new Vector3(0, 1, 2), 0f, 1f);
+
+            room.Send(PassengerPeer, aboard.Encode());
+            room.Send(PassengerPeer, (aboard with { OwnerId = 999 }).Encode());
+
+            Assert.Equal(room.DriverId, VehicleInterior.Decode(Assert.Single(room.Transport.OfType(PassengerPeer, MessageType.VehicleInterior))).PlayerId);
+            WalkerAboard relayed = WalkerAboard.Decode(Assert.Single(room.Transport.OfType(DriverPeer, MessageType.WalkerAboard)));
+            Assert.Equal(aboard with { PlayerId = room.PassengerId }, relayed);
+
+            JoinPeer(room.Engine, room.Transport, WatcherPeer, "Plateia", "", new VehicleChoice("c.ini", "s.txt", 1), 310);
+            Assert.True(SessionFeatures.Decode(Assert.Single(room.Transport.OfType(WatcherPeer, MessageType.SessionFeatures))).HasInteriors);
+            Assert.Single(room.Transport.OfType(WatcherPeer, MessageType.VehicleInterior));
+        }
     }
 }

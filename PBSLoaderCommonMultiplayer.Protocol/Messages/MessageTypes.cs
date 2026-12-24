@@ -56,6 +56,10 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         RideEject = 33,
         /// <summary>Linha escolhida pelo jogador, só para o registro do servidor dedicado (<see cref="SetRoute"/>).</summary>
         SetRoute = 34,
+        /// <summary>Por onde dá para andar dentro do ônibus de um jogador (<see cref="Messages.VehicleInterior"/>).</summary>
+        VehicleInterior = 35,
+        /// <summary>Jogador a pé dentro do ônibus de outro (<see cref="Messages.WalkerAboard"/>).</summary>
+        WalkerAboard = 36,
     }
 
     /// <summary>Só o código vai pela rede.</summary>

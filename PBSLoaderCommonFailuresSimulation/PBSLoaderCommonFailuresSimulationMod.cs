@@ -34,6 +34,7 @@ namespace PBSLoaderCommonFailuresSimulation
             _settings.RegisterInMenu();
             bool testButtons = Environment.GetCommandLineArgs().Contains(TestFlag, StringComparer.OrdinalIgnoreCase);
             _sheet = new FailureSheet(_session, _settings, testButtons);
+            FailureSelfTest.StartIfRequested(_session);
         }
 
         public override void OnDeinitializeMelon()

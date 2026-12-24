@@ -289,8 +289,9 @@ namespace PBSLoaderCommonFailuresSimulation
             yield return null;
             _hasAisle = AndarAPe.DentroDoOnibus;
             _mechanic.HoldingKey = () => _holding;
-            foreach (VehiclePart part in new VehiclePart[] { new(PartKind.Wheel, 0), new(PartKind.Wheel, Veiculo.Rodas.Todas.Count - 1), new(PartKind.Door, 0), new(PartKind.Wipers, 0) })
-                yield return FilmSwap(part);
+            foreach (VehiclePart part in new VehiclePart[] { new(PartKind.Wheel, 0), new(PartKind.Wheel, Veiculo.Rodas.Todas.Count - 1), new(PartKind.Wipers, 0), new(PartKind.Door, 0), new(PartKind.Radiator, 0),
+                new(PartKind.Engine, 0), new(PartKind.Gearbox, 0), new(PartKind.AirSystem, 0), new(PartKind.AirConditioner, 0) })
+                if (_mechanic.Bus!.Spots.Any(s => s.Part == part)) yield return FilmSwap(part);
             _mechanic.HoldingKey = () => AndarAPe.InteractHeld;
             AndarAPe.Subir(true);
         }
@@ -298,7 +299,8 @@ namespace PBSLoaderCommonFailuresSimulation
         IEnumerator FilmSwap(VehiclePart part)
         {
             PartPieces? pieces = _mechanic.Bus!.PiecesOf(part);
-            Note($"    {part.Kind} {part.Index}: {(pieces == null ? "sem malha própria" : $"{pieces.Drawn.Count} de {pieces.All.Count} malha(s) [{string.Join(", ", pieces.Drawn.Select(r => r.name).Take(4))}], pivô {pieces.Pivot}, lado {pieces.Side}, raio {pieces.Radius:0.00}")}");
+            Note($"    {part.Kind} {part.Index}: {(pieces == null ? "sem malha própria" : $"{pieces.Drawn.Count} de {pieces.All.Count} malha(s) [{string.Join(", ", pieces.Drawn.Select(r => r.name).Take(4))}], pivô {pieces.Pivot}, lado {pieces.Side}, raio {pieces.Radius:0.00}, modelo {pieces.Unit?.Model.Template.name ?? "do ônibus"}")}");
+            Check(pieces != null, $"{part.Kind} {part.Index}: tem o que animar");
             PartSpot spot = SpotOf(part);
             yield return LookFor(spot, 0.3f);
             _mechanic.TimeMultiplier = WorkTimeMultiplier;
@@ -423,16 +425,18 @@ namespace PBSLoaderCommonFailuresSimulation
             Vector3 center = spot.Box.Center.ToUnity();
             Type walker = typeof(AndarAPe).Assembly.GetType("PBSLoaderCommonUtils.Partida.Pedestre")!;
             FieldInfo Field(string name) => walker.GetField(name, BindingFlags.Static | BindingFlags.NonPublic)!;
-            bool inside = _hasAisle && spot.Part.Kind == PartKind.AirConditioner;
+            bool inside = _hasAisle && PartLayout.OutwardOf(spot.Box, body.center.ToNumerics()).Y != 0f;
             var controller = (CharacterController)Field("_cc").GetValue(null)!;
             controller.enabled = false;
             Field("_dentro").SetValue(null, inside);
             if (inside)
             {
                 Vector3 floor = root.InverseTransformPoint(AndarAPe.PosicaoPe);
-                Field("_local").SetValue(null, new Vector3(center.x, floor.y, center.z - 0.9f));
-                Field("_yawLocal").SetValue(null, 0f);
-                Field("_pitch").SetValue(null, -20f);
+                float ahead = center.z > body.center.z ? 1f : -1f, away = center.y > body.center.y ? 0.9f : 1.3f;
+                var stand = new Vector3(center.x, floor.y, center.z - ahead * away);
+                Field("_local").SetValue(null, stand);
+                Field("_yawLocal").SetValue(null, ahead > 0f ? 0f : 180f);
+                Field("_pitch").SetValue(null, -Mathf.Atan2(center.y - floor.y - EyeHeight, away) * Mathf.Rad2Deg);
                 return;
             }
             bool atTheEnds = Mathf.Abs(center.z - body.min.z) < 0.3f || Mathf.Abs(center.z - body.max.z) < 0.3f;

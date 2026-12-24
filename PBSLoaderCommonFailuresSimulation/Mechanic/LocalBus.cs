@@ -15,6 +15,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
     {
         const float StoppedKmh = 1f;
         const float JackBehindWheelMetres = 0.8f, JackInsideFraction = 0.85f, JackIntoChassisMetres = 0.06f;
+        const float DoorCylinderBelowTopMetres = 0.3f;
 
         readonly FailureSession _session;
 
@@ -32,9 +33,8 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         public PartPieces? PiecesOf(VehiclePart part) => part.Kind switch
         {
             PartKind.Wheel => WheelPieces(part.Index),
-            PartKind.Door => DoorPieces(part.Index),
             PartKind.Wipers => WiperPieces(),
-            _ => null,
+            _ => UnitPieces(part),
         };
 
         PartPieces? WheelPieces(int index)
@@ -42,25 +42,36 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             var wheels = Veiculo.Rodas.Todas;
             if (index >= wheels.Count || wheels[index].Jogo is not { wheelTransform: { } visual } collider) return null;
             Vector3 hub = Root.InverseTransformPoint(visual.position);
-            float ground = hub.y - collider.radius;
+            float ground = GroundHeight();
             var jack = new JackPlace(new Vector3(hub.x * JackInsideFraction, ground, hub.z - JackBehindWheelMetres),
                 AndarAPe.BodyBounds.min.y - ground + JackIntoChassisMetres, Mathf.Sign(hub.x));
             PartPieces? pieces = SidePieces(visual.GetComponentsInChildren<MeshRenderer>(), hub, collider.radius);
             return pieces == null ? null : pieces with { Jack = jack };
         }
 
-        PartPieces? DoorPieces(int index)
+        PartPieces? UnitPieces(VehiclePart part)
         {
-            var doors = Veiculo.Portas.Todas;
-            if (index >= doors.Count || doors[index].Jogo is not { } door) return null;
-            var leaves = new Dictionary<int, MeshRenderer>();
-            foreach (var leaf in new[] { door.objPortaFolha1, door.objPortaFolha2 })
-                if (leaf != null)
-                    foreach (Transform piece in leaf.Where(p => p != null))
-                        foreach (MeshRenderer renderer in piece.GetComponentsInChildren<MeshRenderer>())
-                            leaves[renderer.GetInstanceID()] = renderer;
-            return leaves.Count > 0 ? SidePieces(leaves.Values, Root.InverseTransformPoint(BoundsOf(leaves.Values).center)) : null;
+            if (PartModels.Of(part.Kind) is not PartModel model) return null;
+            Box box = Spots.First(s => s.Part == part).Box;
+            Vector3 center = box.Center.ToUnity();
+            if (part.Kind == PartKind.Door) center.y += box.Size.Y / 2f - DoorCylinderBelowTopMetres;
+            var outward = PartLayout.OutwardOf(box, AndarAPe.BodyBounds.center.ToNumerics());
+            var sideways = outward.Z != 0f ? System.Numerics.Vector3.UnitX : System.Numerics.Vector3.UnitZ;
+            var path = new UnitPath(outward, sideways, outward.Y != 0f ? null : DropFrom(center, model));
+            return new PartPieces(System.Array.Empty<MeshRenderer>(), System.Array.Empty<MeshRenderer>(), center, 1f, Unit: new PartUnit(model, path, FacingOf(path, center)));
         }
+
+        // Motor e câmbio debaixo do piso ficam ao comprido, com a capa seca do câmbio virada para o motor.
+        Quaternion FacingOf(UnitPath path, Vector3 center)
+        {
+            if (path.Outward.Y > 0f) return Quaternion.LookRotation(center.z > AndarAPe.BodyBounds.center.z ? Vector3.right : Vector3.left, Vector3.up);
+            return Quaternion.LookRotation(path.Outward.ToUnity(), path.Outward.Y < 0f ? Vector3.forward : Vector3.up);
+        }
+
+        float DropFrom(Vector3 center, PartModel model) => Mathf.Max(0f, center.y - GroundHeight() - model.Height / 2f);
+
+        float GroundHeight() => Veiculo.Rodas.Todas.Where(w => w.Jogo != null && w.Jogo.wheelTransform != null)
+            .Select(w => Root.InverseTransformPoint(w.Jogo.wheelTransform.position).y - w.Jogo.radius).DefaultIfEmpty(0f).Min();
 
         PartPieces? WiperPieces()
         {
@@ -109,7 +120,8 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             Bounds body = AndarAPe.BodyBounds;
             var wheels = Veiculo.Rodas.Todas.Select(w => new WheelPlace(w.PosicaoLocal.ToNumerics(), w.Jogo != null ? w.Jogo.radius : 0f)).ToList();
             var doors = Veiculo.Portas.Todas.Select(d => AndarAPe.DoorBounds(d) is Bounds b ? new Box(b.center.ToNumerics(), b.size.ToNumerics()) : (Box?)null).ToList();
-            return new VehicleGeometry(body.min.ToNumerics(), body.max.ToNumerics(), wheels, doors, EngineInFront(root, body));
+            return new VehicleGeometry(body.min.ToNumerics(), body.max.ToNumerics(), wheels, doors, EngineInFront(root, body),
+                AndarAPe.NearestAisle(new Vector3(0f, body.center.y, body.max.z))?.ToNumerics(), AndarAPe.NearestAisle(new Vector3(0f, body.center.y, body.min.z))?.ToNumerics());
         }
 
         // O jogo não tem um campo com o lugar do motor, mas o autor do ônibus põe o som onde o motor está. O escapamento só

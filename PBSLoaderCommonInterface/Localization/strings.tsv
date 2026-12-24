@@ -1337,7 +1337,7 @@ failures.measure.radiator	Vazão da água: {0:0} L/min (normal: {1:0})		Water fl
 failures.measure.wheel	Pressão do pneu: {0:0.0} bar (normal: {1:0.0})		Tire pressure: {0:0.0} bar (normal: {1:0.0})	Presión del neumático: {0:0.0} bar (normal: {1:0.0})
 failures.measure.engine	Compressão: {0:0} bar (normal: {1:0})		Compression: {0:0} bar (normal: {1:0})	Compresión: {0:0} bar (normal: {1:0})
 failures.measure.air	Queda de pressão: {0:0.0} bar/min (normal: até {1:0.0})		Pressure drop: {0:0.0} bar/min (normal: up to {1:0.0})	Caída de presión: {0:0.0} bar/min (normal: hasta {1:0.0})
-failures.measure.door	Curso do cilindro: {0:0}% (normal: {1:0}%)		Cylinder travel: {0:0}% (normal: {1:0}%)	Recorrido del cilindro: {0:0}% (normal: {1:0}%)
+failures.measure.door	Curso do pistão: {0:0}% (normal: {1:0}%)		Piston travel: {0:0}% (normal: {1:0}%)	Recorrido del pistón: {0:0}% (normal: {1:0}%)
 failures.measure.gearbox	Folga do engate: {0:0.0} mm (normal: {1:0.0})		Engagement play: {0:0.0} mm (normal: {1:0.0})	Juego del acople: {0:0.0} mm (normal: {1:0.0})
 failures.measure.air_conditioner	Pressão do gás: {0:0.0} bar (normal: {1:0.0})		Gas pressure: {0:0.0} bar (normal: {1:0.0})	Presión del gas: {0:0.0} bar (normal: {1:0.0})
 failures.measure.wipers	Corrente do motor: {0:0.0} A (normal: {1:0.0})		Motor current: {0:0.0} A (normal: {1:0.0})	Corriente del motor: {0:0.0} A (normal: {1:0.0})
@@ -1354,8 +1354,8 @@ failures.step.engine.replace	Trocar as peças do motor		Replace the engine parts
 failures.step.engine.close	Fechar o motor		Close the engine	Cerrar el motor
 failures.step.air.bleed	Esvaziar o circuito de ar		Bleed the air circuit	Vaciar el circuito de aire
 failures.step.air.replace	Trocar as mangueiras de ar		Replace the air hoses	Cambiar las mangueras de aire
-failures.step.door.open	Soltar a porta		Release the door	Soltar la puerta
-failures.step.door.replace	Trocar a porta		Replace the door	Cambiar la puerta
+failures.step.door.open	Abrir a tampa do pistão		Open the piston cover	Abrir la tapa del pistón
+failures.step.door.replace	Trocar o pistão da porta		Replace the door piston	Cambiar el pistón de la puerta
 failures.step.gearbox.open	Abrir o câmbio		Open the gearbox	Abrir la caja
 failures.step.gearbox.replace	Trocar as peças do câmbio		Replace the gearbox parts	Cambiar las piezas de la caja
 failures.step.gearbox.close	Fechar o câmbio		Close the gearbox	Cerrar la caja

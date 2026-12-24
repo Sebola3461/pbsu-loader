@@ -10,7 +10,11 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
     /// The pieces of a part in the bus model: the ones drawn now, copied for the animation, and all that must not be drawn
     /// meanwhile. <paramref name="Pivot"/> is in coordinates of the bus; <paramref name="Side"/> is the one of <see cref="PartMotion.At"/>.
     /// </summary>
-    internal sealed record PartPieces(IReadOnlyList<MeshRenderer> Drawn, IReadOnlyList<MeshRenderer> All, Vector3 Pivot, float Side, float Radius = 0f, JackPlace? Jack = null);
+    internal sealed record PartPieces(IReadOnlyList<MeshRenderer> Drawn, IReadOnlyList<MeshRenderer> All, Vector3 Pivot, float Side, float Radius = 0f, JackPlace? Jack = null,
+        PartUnit? Unit = null);
+
+    /// <summary>A part the bus model does not have, shown with a model of ours.</summary>
+    internal sealed record PartUnit(PartModel Model, UnitPath Path, Quaternion Facing);
 
     /// <summary>
     /// Shows one part coming out and another going in. Only copies move: the game writes the position of the real pieces
@@ -75,7 +79,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
         void Pose()
         {
-            SwapScene scene = PartMotion.At(_part.Kind, _shownStage, _pieces.Side, _pieces.Radius, _jack == null ? 0f : PivotHeight() - _heightOnTheGround);
+            SwapScene scene = _pieces.Unit is PartUnit unit ? PartMotion.UnitAt(_part.Kind, _shownStage, unit.Path) : PartMotion.At(_part.Kind, _shownStage, _pieces.Side, _pieces.Radius, _jack == null ? 0f : PivotHeight() - _heightOnTheGround);
             Place(_old, scene.Old, 1f - Mathf.Clamp01(_vanished));
             Place(_new, scene.New, 1f);
             if (_jack == null) return;
@@ -97,11 +101,20 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             copy.transform.localScale = Vector3.one * scale;
         }
 
+        static void AddModel(PartUnit unit, Transform pivot)
+        {
+            GameObject model = Object.Instantiate(unit.Model.Template, pivot);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = unit.Facing;
+            model.SetActive(true);
+        }
+
         GameObject Copy(Transform root, string name)
         {
             var pivot = new GameObject($"PBSLoaderCommonFailuresSimulation_{name}{_part.Kind}{_part.Index}");
             pivot.transform.SetParent(root, false);
             pivot.transform.localPosition = _pieces.Pivot;
+            if (_pieces.Unit is PartUnit unit) AddModel(unit, pivot.transform);
             var properties = new MaterialPropertyBlock();
             foreach (MeshRenderer source in _pieces.Drawn)
             {
@@ -137,7 +150,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
                 float stage = (float)bench.Stage(spot.Part);
                 if (!_running.TryGetValue(spot.Part, out PartAnimation? animation))
                 {
-                    if (stage <= 0f || !PartMotion.IsAnimated(spot.Part.Kind) || bus.PiecesOf(spot.Part) is not PartPieces pieces) continue;
+                    if (stage <= 0f || bus.PiecesOf(spot.Part) is not PartPieces pieces) continue;
                     _running[spot.Part] = animation = new PartAnimation(bus, spot.Part, pieces);
                 }
                 if (!animation.Frame(stage, deltaSeconds)) _over.Add(spot.Part);

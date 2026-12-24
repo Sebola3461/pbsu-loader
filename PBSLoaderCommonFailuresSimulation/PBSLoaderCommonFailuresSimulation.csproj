@@ -27,7 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Sounds\*.wav" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Sounds\*.wav;Models\*.3ds;Models\*.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

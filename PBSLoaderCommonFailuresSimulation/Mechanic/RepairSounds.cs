@@ -1,8 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using MelonLoader.Utils;
 using PBSLoaderCommonFailuresSimulation.Core.Repair;
 using PBSLoaderCommonUtils.Midia;
 using UnityEngine;
@@ -71,33 +68,21 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
         static AudioClip? ClipOf(RepairSound sound)
         {
-            if (!Clips.TryGetValue(sound, out AudioClip? clip)) Clips[sound] = clip = Load(sound);
+            if (!Clips.TryGetValue(sound, out AudioClip? clip) || (clip is not null && (clip == null || clip.WasCollected))) Clips[sound] = clip = Load(sound);
             return clip;
         }
 
-        // O carregador de sons do jogo só abre arquivo em disco.
-        static AudioClip? Load(RepairSound sound)
-        {
-            string name = sound switch
-            {
-                RepairSound.ImpactWrench => "impact_wrench.wav",
-                RepairSound.Wrench => "wrench.wav",
-                RepairSound.Gas => "gas_leak.wav",
-                RepairSound.Water => "pouring_water.wav",
-                RepairSound.Piece => "install_piece.wav",
-                RepairSound.Cap => "unscrew_bottle_cap.wav",
-                _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, null),
-            };
-            using Stream? resource = typeof(RepairSounds).Assembly.GetManifestResourceStream(name);
-            if (resource == null) return null;
-            using var copy = new MemoryStream();
-            resource.CopyTo(copy);
-            byte[] bytes = copy.ToArray();
+        static AudioClip? Load(RepairSound sound) => ModFiles.Extract(FileOf(sound), "sounds") is string path ? Carregar.Som(path) : null;
 
-            string path = Path.Combine(MelonEnvironment.UserDataDirectory, FailureSettings.Category, "sounds", name);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (!File.Exists(path) || !File.ReadAllBytes(path).SequenceEqual(bytes)) File.WriteAllBytes(path, bytes);
-            return Carregar.Som(path);
-        }
+        static string FileOf(RepairSound sound) => sound switch
+        {
+            RepairSound.ImpactWrench => "impact_wrench.wav",
+            RepairSound.Wrench => "wrench.wav",
+            RepairSound.Gas => "gas_leak.wav",
+            RepairSound.Water => "pouring_water.wav",
+            RepairSound.Piece => "install_piece.wav",
+            RepairSound.Cap => "unscrew_bottle_cap.wav",
+            _ => throw new ArgumentOutOfRangeException(nameof(sound), sound, null),
+        };
     }
 }

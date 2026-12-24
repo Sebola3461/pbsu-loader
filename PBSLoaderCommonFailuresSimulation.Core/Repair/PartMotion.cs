@@ -16,6 +16,13 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
     public readonly record struct SwapScene(PiecePose Old, PiecePose New);
 
     /// <summary>
+    /// How a unit leaves the body and comes back: <paramref name="Outward"/> and <paramref name="Sideways"/> are unit vectors in
+    /// bus coordinates, and <paramref name="Drop"/> is how far below its place the ground is. Null when there is no ground to
+    /// leave it on, and then the old one just fades away.
+    /// </summary>
+    public readonly record struct UnitPath(Vector3 Outward, Vector3 Sideways, float? Drop);
+
+    /// <summary>
     /// The jack: <paramref name="Outside"/> is 1 beside the bus and 0 under it, <paramref name="Extended"/> goes from closed to
     /// touching the chassis, and <paramref name="Raised"/> is how much of the lift the bus has taken.
     /// </summary>
@@ -30,15 +37,12 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
     /// </summary>
     public static class PartMotion
     {
-        const float LooseMetres = 0.04f, LooseWheelMetres = 0.015f;
+        const float LooseWheelMetres = 0.015f;
         const float LeverRestDegrees = 12, LeverStrokeDegrees = 22, LeverStrokes = 5;
         const int JackStep = 1, WheelSwapStep = 2, LowerStep = 3, TightenStep = 4;
         const float WheelPullMetres = 0.75f, WheelRollMetres = 1.5f, LyingHeightMetres = 0.16f;
-        const float DoorPullMetres = 0.6f, DoorSlideMetres = 1.6f;
+        const float UnitInsideMetres = 0.2f, UnitProudMetres = 0.05f, UnitOutMetres = 0.55f, UnitAsideMetres = 0.9f;
         const float WiperLiftDegrees = 14, WiperPullMetres = 0.7f, WiperDropMetres = 1.1f;
-
-        /// <summary>Parts that are a separate piece in the bus model.</summary>
-        public static bool IsAnimated(PartKind kind) => kind is PartKind.Wheel or PartKind.Door or PartKind.Wipers;
 
         /// <summary>
         /// <paramref name="side"/> is +1 for a part on the right of the bus and -1 on the left; for wipers, +1 when they are held
@@ -48,7 +52,6 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
         public static SwapScene At(PartKind kind, float stage, float side, float radius, float raised = 0) => kind switch
         {
             PartKind.Wheel => OnTheGround(Wheel(stage, side, Math.Max(0.1f, radius)), raised),
-            PartKind.Door => Door(stage, side),
             PartKind.Wipers => Wipers(stage, side),
             _ => new SwapScene(PiecePose.Fitted, PiecePose.Hidden),
         };
@@ -73,17 +76,28 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
         public static bool HangsFromTop(IReadOnlyList<(float Bottom, float Top)> sweep) =>
             sweep.Count > 1 && sweep.Max(f => f.Top) - sweep.Min(f => f.Top) < sweep.Max(f => f.Bottom) - sweep.Min(f => f.Bottom);
 
-        static SwapScene Door(float stage, float side)
+        /// <summary>
+        /// A unit that sits inside the body, where the bus model shows nothing: it comes out through the wall during the first
+        /// steps, is put aside, and the new one goes in from the other side.
+        /// </summary>
+        public static SwapScene UnitAt(PartKind kind, float stage, UnitPath path)
         {
-            float swap = stage - 1;
-            float pull = LooseMetres * Ease(stage, 0, 1) + (DoorPullMetres - LooseMetres) * Ease(swap, 0, 0.2f);
-            var old = new PiecePose(new Vector3(side * pull, 0, -DoorSlideMetres * Ease(swap, 0.2f, 0.45f)), Quaternion.Identity, 1);
-            if (swap < 0.4f) return new SwapScene(old, PiecePose.Hidden);
+            int replace = RepairRecipe.ReplaceStepOf(kind), steps = RepairRecipe.Of(kind).Count;
+            float swap = stage - replace;
+            float aside = Ease(swap, 0.3f, 0.55f);
+            float pulled = (UnitInsideMetres + UnitProudMetres) * Ease(stage, 0, Math.Max(replace, 0.1f)) - UnitInsideMetres
+                + (UnitOutMetres - UnitProudMetres) * Ease(swap, 0.1f, 0.3f);
+            PiecePose old = Unit(path, pulled, -aside, aside, path.Drop.HasValue ? 1 : 1 - Ease(swap, 0.4f, 0.55f));
+            if (swap < 0.45f) return new SwapScene(old, PiecePose.Hidden);
 
-            float outside = DoorPullMetres * (1 - Ease(swap, 0.75f, 1));
-            float remaining = DoorSlideMetres * (1 - Ease(swap, 0.45f, 0.75f));
-            return new SwapScene(old, new PiecePose(new Vector3(side * outside, 0, remaining), Quaternion.Identity, Ease(swap, 0.4f, 0.45f)));
+            float away = 1 - Ease(swap, 0.55f, 0.75f);
+            float closed = steps > replace + 1 ? Ease(stage, replace + 1, steps) : Ease(swap, 0.9f, 1);
+            float outside = UnitProudMetres + (UnitOutMetres - UnitProudMetres) * (1 - Ease(swap, 0.75f, 0.9f)) - (UnitInsideMetres + UnitProudMetres) * closed;
+            return new SwapScene(old, Unit(path, outside, away, away, Ease(swap, 0.45f, 0.5f)));
         }
+
+        static PiecePose Unit(UnitPath path, float outward, float sideways, float down, float scale) =>
+            new(path.Outward * outward + path.Sideways * (sideways * UnitAsideMetres) - Vector3.UnitY * (down * (path.Drop ?? 0)), Quaternion.Identity, scale);
 
         static SwapScene OnTheGround(SwapScene wheels, float raised) => new(Lowered(wheels.Old, raised), Lowered(wheels.New, raised));
 

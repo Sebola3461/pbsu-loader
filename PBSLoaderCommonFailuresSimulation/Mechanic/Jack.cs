@@ -27,8 +27,8 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             _place = bus.TransformPoint(place.Ground);
             _outward = bus.right * place.Side;
             _reach = Mathf.Max(ClosedMetres, place.Reach);
-            _paint = NewMaterial(new Color(0.75f, 0.08f, 0.06f));
-            _steel = NewMaterial(new Color(0.55f, 0.56f, 0.58f));
+            _paint = ToolMaterial.New(new Color(0.75f, 0.08f, 0.06f));
+            _steel = ToolMaterial.New(new Color(0.55f, 0.56f, 0.58f));
 
             _root = new GameObject("PBSLoaderCommonFailuresSimulation_Jack");
             _root.transform.rotation = Quaternion.LookRotation(_outward, bus.up);
@@ -77,13 +77,6 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             piece.transform.localPosition = position;
             piece.transform.localScale = scale;
             return piece.transform;
-        }
-
-        static Material NewMaterial(Color color)
-        {
-            var material = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")!);
-            if (material.HasProperty("_Color")) material.color = color;
-            return material;
         }
     }
 }

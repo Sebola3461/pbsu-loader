@@ -51,6 +51,13 @@ namespace PBSLoaderCommonUtils.Partida
         /// <summary>Carroceria do ônibus pelos colisores, em coordenadas de <see cref="Veiculo.Raiz"/>.</summary>
         public static Bounds BodyBounds => Interior.Caixa;
 
+        /// <summary>
+        /// Ponto do corredor mais perto de <paramref name="local"/>, na altura do piso, em coordenadas de
+        /// <see cref="Veiculo.Raiz"/>. Null no ônibus em que não dá para andar por dentro.
+        /// </summary>
+        public static Vector3? NearestAisle(Vector3 local) =>
+            Interior.TemCaminhos && Interior.PontoMaisProximo(local, out Vector3 point) ? new Vector3(point.x, Interior.Piso(point), point.z) : null;
+
         /// <summary>Vão de uma porta em coordenadas de <see cref="Veiculo.Raiz"/>, ou null se ela não tem lugar conhecido.</summary>
         public static Bounds? DoorBounds(Porta door) => Interior.DoorBounds(door);
 

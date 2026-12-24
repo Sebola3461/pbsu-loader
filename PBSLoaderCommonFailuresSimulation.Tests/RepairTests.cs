@@ -17,6 +17,7 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
             new WheelPlace[] { new(new(-1, 0.5f, 3.5f), 0.5f), new(new(1, 0.5f, 3.5f), 0.5f), new(new(-1, 0.5f, -3.5f), 0.5f), new(new(1, 0.5f, -3.5f), 0.5f) },
             new PartBox?[] { new PartBox(new(1.25f, 1.5f, 5), new(0.2f, 1.9f, 1)), new PartBox(new(1.25f, 1.5f, 0), new(0.2f, 1.9f, 1)), new PartBox(new(1.25f, 1.5f, -5), new(0.2f, 1.9f, 1)) },
             EngineInFront: false);
+        static readonly VehicleGeometry WithAisle = Geometry with { AisleFront = new Vector3(0.4f, 1, 4), AisleRear = new Vector3(0, 1.2f, -5) };
 
         static BenchOutcome Hold(MechanicBench bench, VehiclePart? part, double seconds, double multiplier = 1)
         {
@@ -168,14 +169,11 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         [Theory]
         [InlineData(PartKind.Wheel, 1f)]
         [InlineData(PartKind.Wheel, -1f)]
-        [InlineData(PartKind.Door, 1f)]
-        [InlineData(PartKind.Door, -1f)]
         [InlineData(PartKind.Wipers, 1f)]
         [InlineData(PartKind.Wipers, -1f)]
         public void SwapStartsAndEndsFittedAndNeverJumps(PartKind kind, float side)
         {
             float steps = RepairRecipe.Of(kind).Count;
-            Assert.True(PartMotion.IsAnimated(kind));
             Assert.Equal(PiecePose.Fitted, PartMotion.At(kind, 0, side, 0.5f).Old);
             PiecePose last = PartMotion.At(kind, steps, side, 0.5f).New;
             Assert.True(last.Offset.Length() < 1e-4 && last.Scale == 1 && Math.Abs(last.Rotation.W) > 0.9999f);
@@ -218,7 +216,8 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
             {
                 RepairStep replace = RepairRecipe.Of(kind).Single(s => s.TextKey == "replace");
                 Assert.Equal(RepairSound.Piece, replace.End);
-                Assert.Equal(PartMotion.IsAnimated(kind) ? RepairSound.Piece : RepairSound.None, replace.Start);
+                Assert.Equal(RepairSound.Piece, replace.Start);
+                Assert.Equal(replace, RepairRecipe.Of(kind)[RepairRecipe.ReplaceStepOf(kind)]);
             }
         }
 
@@ -275,11 +274,45 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
         }
 
         [Fact]
-        public void PartsWithoutAPieceOfTheirOwnStayPut()
-        {
-            Assert.False(PartMotion.IsAnimated(PartKind.Engine));
+        public void PartsMissingFromTheBusModelHaveNoMotionOfTheirOwn() =>
             Assert.Equal(new SwapScene(PiecePose.Fitted, PiecePose.Hidden), PartMotion.At(PartKind.Engine, 1.5f, 1, 0.5f));
+
+        [Theory]
+        [InlineData(PartKind.Radiator)]
+        [InlineData(PartKind.Engine)]
+        [InlineData(PartKind.Gearbox)]
+        [InlineData(PartKind.AirSystem)]
+        [InlineData(PartKind.Door)]
+        [InlineData(PartKind.AirConditioner)]
+        public void UnitComesOutOfTheBodyAndTheNewOneGoesIn(PartKind kind)
+        {
+            var path = new UnitPath(Vector3.UnitZ, Vector3.UnitX, 0.8f);
+            int steps = RepairRecipe.Of(kind).Count, replace = RepairRecipe.ReplaceStepOf(kind);
+            Assert.True(PartMotion.UnitAt(kind, 0, path).Old.Offset.Z < -0.15f);
+            Assert.True(PartMotion.UnitAt(kind, steps, path).New.Offset.Z < -0.15f);
+            SwapScene end = PartMotion.UnitAt(kind, replace + 0.999f, path);
+            Assert.Equal(new Vector3(-0.9f, -0.8f, 0.55f), Rounded(end.Old.Offset));
+
+            SwapScene before = PartMotion.UnitAt(kind, 0, path);
+            for (float stage = 0; stage <= steps; stage += 0.005f)
+            {
+                SwapScene now = PartMotion.UnitAt(kind, stage, path);
+                Assert.True(Vector3.Distance(before.Old.Offset, now.Old.Offset) < 0.08f, $"antiga pula em {stage}");
+                if (before.New.Scale > 0) Assert.True(Vector3.Distance(before.New.Offset, now.New.Offset) < 0.08f, $"nova pula em {stage}");
+                if (now.New.Scale > 0) Assert.True(Vector3.Distance(now.Old.Offset, now.New.Offset) > 0.6f, $"peças se cruzam em {stage}");
+                before = now;
+            }
         }
+
+        [Fact]
+        public void UnitWithNoGroundBelowFadesAway()
+        {
+            var ceiling = new UnitPath(-Vector3.UnitY, Vector3.UnitZ, null);
+            Assert.Equal(1, PartMotion.UnitAt(PartKind.AirConditioner, 0.2f, ceiling).Old.Scale);
+            Assert.Equal(0, PartMotion.UnitAt(PartKind.AirConditioner, 0.6f, ceiling).Old.Scale);
+        }
+
+        static Vector3 Rounded(Vector3 v) => new(MathF.Round(v.X, 2), MathF.Round(v.Y, 2), MathF.Round(v.Z, 2));
 
         [Fact]
         public void ServerMultiplierStretchesTheWork()
@@ -298,7 +331,7 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
             {
                 Vector3 outward = spot.Part.Kind switch
                 {
-                    PartKind.Radiator or PartKind.Engine or PartKind.Gearbox => new(0, 0, -1),
+                    PartKind.Engine or PartKind.Gearbox => new(0, 0, -1),
                     PartKind.Wipers => new(0, 0, 1),
                     PartKind.AirConditioner => new(0, 0, -1),
                     _ => new(Math.Sign(spot.Box.Center.X), 0, 0),
@@ -315,7 +348,61 @@ namespace PBSLoaderCommonFailuresSimulation.Tests
             var engine = new[] { new VehiclePart(PartKind.Engine, 0) };
             Assert.Equal(-7, PartLayout.Place(engine, Geometry)[0].Box.Center.Z);
             Assert.Equal(6, PartLayout.Place(engine, Geometry with { EngineInFront = true })[0].Box.Center.Z);
+            Assert.Equal(-7, PartLayout.Place(engine, WithAisle)[0].Box.Center.Z);
             Assert.Empty(PartLayout.Place(new VehiclePart[] { new(PartKind.Wheel, 9), new(PartKind.Door, 9), new((PartKind)99, 0) }, Geometry));
+        }
+
+        [Fact]
+        public void RadiatorIsInTheMiddleOfTheFrontOrOnTheRearLeftSide()
+        {
+            var radiator = new[] { new VehiclePart(PartKind.Radiator, 0) };
+            PartBox front = PartLayout.Place(radiator, Geometry with { EngineInFront = true })[0].Box;
+            Assert.Equal((0f, 6f), (front.Center.X, front.Center.Z));
+
+            PartBox rear = PartLayout.Place(radiator, Geometry)[0].Box;
+            Assert.Equal(Geometry.BodyMin.X, rear.Center.X);
+            Assert.InRange(rear.Center.Z + rear.Size.Z / 2, Geometry.BodyMin.Z, -3.5f - 0.5f);
+            Assert.True(rear.Center.Z - rear.Size.Z / 2 > Geometry.BodyMin.Z);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void PartsUnderTheFloorAreInLineAndWithinReachOfTheAisle(bool engineInFront)
+        {
+            VehicleGeometry bus = WithAisle with { EngineInFront = engineInFront };
+            float Z(PartKind kind) => PartLayout.Place(new[] { new VehiclePart(kind, 0) }, bus)[0].Box.Center.Z;
+            if (engineInFront) Assert.True(Z(PartKind.Radiator) > Z(PartKind.Engine) + 0.7f && Z(PartKind.Engine) > Z(PartKind.Gearbox) + 0.7f);
+            else Assert.True(Z(PartKind.Gearbox) > Z(PartKind.Engine) + 0.7f);
+
+            var spots = PartLayout.Place(new VehiclePart[] { new(PartKind.Radiator, 0), new(PartKind.Engine, 0), new(PartKind.Gearbox, 0) }, bus);
+            Vector3 aisle = (engineInFront ? bus.AisleFront : bus.AisleRear)!.Value;
+            PartSpot[] inside = spots.Where(s => PartLayout.OutwardOf(s.Box, (bus.BodyMin + bus.BodyMax) / 2) == Vector3.UnitY).ToArray();
+            Assert.Equal(engineInFront ? 2 : 1, inside.Length);
+            foreach (PartSpot spot in inside)
+            {
+                Vector3 eye = aisle + new Vector3(0, 1.55f, 0);
+                Assert.Equal(spot.Part, PartAim.Pick(spots, eye, spot.Box.Center - eye)!.Value.Part);
+                Assert.Equal(0, spot.Box.Center.X);
+                Assert.Equal(aisle.Y + (spot.Part.Kind == PartKind.Engine ? 0.4f : 0), spot.Box.Center.Y, 3);
+            }
+        }
+
+        [Fact]
+        public void PartsLeaveThroughTheWallTheyAreOn()
+        {
+            Vector3 middle = (Geometry.BodyMin + Geometry.BodyMax) / 2;
+            Vector3 Outward(PartKind kind, VehicleGeometry bus) => PartLayout.OutwardOf(PartLayout.Place(new[] { new VehiclePart(kind, 0) }, bus)[0].Box, middle);
+            VehicleGeometry frontEngine = Geometry with { EngineInFront = true };
+            Assert.Equal(-Vector3.UnitX, Outward(PartKind.Radiator, Geometry));
+            Assert.Equal(Vector3.UnitZ, Outward(PartKind.Radiator, frontEngine));
+            Assert.Equal(-Vector3.UnitZ, Outward(PartKind.Engine, Geometry));
+            Assert.Equal(Vector3.UnitZ, Outward(PartKind.Gearbox, frontEngine));
+            Assert.Equal(-Vector3.UnitX, Outward(PartKind.AirSystem, Geometry));
+            Assert.Equal(Vector3.UnitX, Outward(PartKind.Door, Geometry));
+            Assert.Equal(-Vector3.UnitY, Outward(PartKind.AirConditioner, Geometry));
+            Assert.Equal(Vector3.UnitY, Outward(PartKind.Gearbox, WithAisle));
+            Assert.Equal(Vector3.UnitY, Outward(PartKind.Engine, WithAisle with { EngineInFront = true }));
         }
 
         [Fact]

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace PBSLoaderCommonInterface.Garagem
 {
@@ -45,6 +46,70 @@ namespace PBSLoaderCommonInterface.Garagem
             return m;
         }
 
+        /// <summary>
+        /// Percorre um .3ds sem carregar o arquivo inteiro: um bloco de objeto por vez na memória. Os objetos chegam sem
+        /// normais e só valem durante a chamada; os materiais ficam no modelo devolvido.
+        /// </summary>
+        internal static Modelo3DS ReadSequentially(string path, Action<Objeto3DS> onObject, CancellationToken cancellation)
+        {
+            var model = new Modelo3DS { pasta = Path.GetDirectoryName(path) };
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 20, FileOptions.SequentialScan);
+            var header = new byte[BlockHeaderBytes];
+            if (!TryReadBlock(stream, header, stream.Length, out int id, out long end) || id != 0x4D4D) return model;
+            var buffer = Array.Empty<byte>();
+            model.ReadBlocks(stream, end, header, ref buffer, onObject, cancellation);
+            return model;
+        }
+
+        const int BlockHeaderBytes = 6;
+        const int EditorContainer = 0x3D3D;
+        // Arquivo de verdade usa cinco níveis; um montado para aninhar sem fim estouraria a pilha e fecharia o jogo.
+        const int MaximumNesting = 16;
+
+        void ReadBlocks(Stream stream, long end, byte[] header, ref byte[] buffer, Action<Objeto3DS> onObject, CancellationToken cancellation)
+        {
+            while (TryReadBlock(stream, header, end, out int id, out long blockEnd))
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (id == EditorContainer) continue;
+                if (id is 0x4000 or 0xAFFF) ParseBlock(stream, blockEnd, header, ref buffer, onObject);
+                stream.Position = blockEnd;
+            }
+        }
+
+        static bool TryReadBlock(Stream stream, byte[] header, long end, out int id, out long blockEnd)
+        {
+            id = 0;
+            blockEnd = 0;
+            long start = stream.Position;
+            if (start + BlockHeaderBytes > end || stream.Read(header, 0, BlockHeaderBytes) != BlockHeaderBytes) return false;
+            id = BitConverter.ToUInt16(header, 0);
+            uint length = BitConverter.ToUInt32(header, 2);
+            blockEnd = Math.Min(end, start + length);
+            return length >= BlockHeaderBytes;
+        }
+
+        void ParseBlock(Stream stream, long blockEnd, byte[] header, ref byte[] buffer, Action<Objeto3DS> onObject)
+        {
+            long length = blockEnd - stream.Position + BlockHeaderBytes;
+            if (length > int.MaxValue / 2) return;
+            if (buffer.Length < length) buffer = new byte[length * 3 / 2];
+            Buffer.BlockCopy(header, 0, buffer, 0, BlockHeaderBytes);
+            int filled = BlockHeaderBytes;
+            while (filled < length)
+            {
+                int read = stream.Read(buffer, filled, (int)length - filled);
+                if (read <= 0) return;
+                filled += read;
+            }
+            BitConverter.TryWriteBytes(buffer.AsSpan(2), (uint)length);
+            objetos.Clear();
+            try { Blocos(buffer, 0, filled, null); }
+            catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException) { return; }
+            foreach (Objeto3DS parsed in objetos) onObject(parsed);
+            objetos.Clear();
+        }
+
         static string Cadeia(byte[] b, ref int p, int fim)
         {
             int ini = p;
@@ -55,8 +120,9 @@ namespace PBSLoaderCommonInterface.Garagem
         }
 
         // Percorre os blocos [id u16][tamanho u32] entre p e fim.
-        void Blocos(byte[] b, int p, int fim, object ctx)
+        void Blocos(byte[] b, int p, int fim, object ctx, int depth = 0)
         {
+            if (depth > MaximumNesting) return;
             while (p + 6 <= fim)
             {
                 int id = BitConverter.ToUInt16(b, p);
@@ -65,17 +131,17 @@ namespace PBSLoaderCommonInterface.Garagem
                 int d = p + 6, f = p + len;
                 switch (id)
                 {
-                    case 0x3D3D: Blocos(b, d, f, null); break;                       // editor
+                    case 0x3D3D: Blocos(b, d, f, null, depth + 1); break;                       // editor
                     case 0x4000:                                                       // objeto
                         {
                             var o = new Objeto3DS();
                             int q = d;
                             o.nome = Cadeia(b, ref q, f);
-                            Blocos(b, q, f, o);
+                            Blocos(b, q, f, o, depth + 1);
                             if (o.pos != null && o.partes.Count > 0) objetos.Add(o);
                             break;
                         }
-                    case 0x4100: Blocos(b, d, f, ctx); break;                          // malha
+                    case 0x4100: Blocos(b, d, f, ctx, depth + 1); break;                          // malha
                     case 0x4110 when ctx is Objeto3DS o:                               // vértices
                         {
                             int n = BitConverter.ToUInt16(b, d);
@@ -146,7 +212,7 @@ namespace PBSLoaderCommonInterface.Garagem
                     case 0xAFFF:                                                       // material
                         {
                             var mat = new Material3DS();
-                            Blocos(b, d, f, mat);
+                            Blocos(b, d, f, mat, depth + 1);
                             if (mat.nome != null) materiais[mat.nome] = mat;
                             break;
                         }
@@ -156,7 +222,7 @@ namespace PBSLoaderCommonInterface.Garagem
                         if (BitConverter.ToUInt16(b, d) == 0x0030) mat.transparencia = BitConverter.ToInt16(b, d + 6) / 100f;
                         else if (BitConverter.ToUInt16(b, d) == 0x0031) mat.transparencia = BitConverter.ToSingle(b, d + 6);
                         break;
-                    case 0xA200 when ctx is Material3DS mat: Blocos(b, d, f, mat); break;   // mapa de textura
+                    case 0xA200 when ctx is Material3DS mat: Blocos(b, d, f, mat, depth + 1); break;   // mapa de textura
                     case 0xA300 when ctx is Material3DS mat:
                         { int q = d; var t = Cadeia(b, ref q, f); if (mat.textura == null && t.Length > 0) mat.textura = t; break; }
                 }

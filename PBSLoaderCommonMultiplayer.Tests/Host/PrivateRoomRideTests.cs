@@ -157,5 +157,36 @@ namespace PBSLoaderCommonMultiplayer.Tests.Host
             Assert.True(SessionFeatures.Decode(Assert.Single(room.Transport.OfType(WatcherPeer, MessageType.SessionFeatures))).HasInteriors);
             Assert.Single(room.Transport.OfType(WatcherPeer, MessageType.VehicleInterior));
         }
+
+        [Fact]
+        public void RepairGoesThroughTheHostToTheOwnerAndBack()
+        {
+            using var room = new Room();
+            room.Send(DriverPeer, WorkshopMessageTests.Sheet().Encode());
+            Assert.Equal(room.DriverId, BusSheet.Decode(Assert.Single(room.Transport.OfType(PassengerPeer, MessageType.BusSheet))).PlayerId);
+
+            room.Send(PassengerPeer, new RepairPart(0, room.DriverId, WorkshopMessageTests.Gearbox, 0).Encode());
+            var repair = new RepairPart(room.PassengerId, room.DriverId, WorkshopMessageTests.Gearbox, 0);
+            Assert.Equal(repair, RepairPart.Decode(Assert.Single(room.Transport.OfType(DriverPeer, MessageType.RepairPart))));
+
+            byte[] answer = new RepairAnswer(room.PassengerId, 0, repair.Kind, repair.Index, RepairOutcome.NotSecured).Encode();
+            room.Send(DriverPeer, answer);
+            room.Send(DriverPeer, answer);
+            Assert.Equal(RepairOutcome.NotSecured, RepairAnswer.Decode(Assert.Single(room.Transport.OfType(PassengerPeer, MessageType.RepairAnswer))).Outcome);
+        }
+
+        [Fact]
+        public void HostRefusesARepairAndKeepsTheSheetForLateJoiners()
+        {
+            using var room = new Room();
+            room.Send(DriverPeer, WorkshopMessageTests.Sheet(BusSheetFlags.None).Encode());
+
+            room.Send(PassengerPeer, new RepairPart(0, room.DriverId, WorkshopMessageTests.Gearbox, 0).Encode());
+
+            Assert.Equal(RepairOutcome.NotAccepted, RepairAnswer.Decode(Assert.Single(room.Transport.OfType(PassengerPeer, MessageType.RepairAnswer))).Outcome);
+            Assert.Empty(room.Transport.OfType(DriverPeer, MessageType.RepairPart));
+            JoinPeer(room.Engine, room.Transport, WatcherPeer, "Plateia", "", new VehicleChoice("c.ini", "s.txt", 1), 400);
+            Assert.Single(room.Transport.OfType(WatcherPeer, MessageType.BusSheet));
+        }
     }
 }

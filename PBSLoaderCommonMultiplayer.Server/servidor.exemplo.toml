@@ -41,6 +41,17 @@ max_veiculos = 40
 raio_metros = 220
 max_por_jogador = 24
 
+[falhas]
+# Falhas do ônibus (mod PBSLoaderCommonFailuresSimulation). Aqui valem para todos, no lugar da opção de cada jogador.
+habilitado = true
+# "nunca", "rara", "normal" ou "frequente".
+frequencia = "normal"
+# Falhas que não acontecem neste servidor: "superaquecimento", "pneu", "motor", "vazamento_de_ar", "porta", "marcha",
+# "ar_condicionado", "limpador".
+desligadas = []
+# Tempo de cada passo do conserto, em %: 100 é o normal, 200 demora o dobro (de 10 a 1000).
+tempo_de_reparo = 100
+
 [diretorio]
 # true = anuncia automaticamente o servidor na Lista Pública dentro do jogo (heartbeat assinado a cada 45 s).
 publico = false

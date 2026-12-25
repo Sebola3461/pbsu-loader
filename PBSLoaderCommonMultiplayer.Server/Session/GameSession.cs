@@ -43,6 +43,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
         readonly Dictionary<int, PlayerSlot> _slots = new();
         readonly RideBook _rides = new();
         readonly InteriorBook _interiors = new();
+        readonly WorkshopBook _workshops;
         readonly Dictionary<IPAddress, TokenBucket> _connectAttempts = new();
         readonly Dictionary<IPAddress, TokenBucket> _infoRequests = new();
         readonly TokenBucket _infoGlobal;
@@ -65,6 +66,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             _infoGlobal = new TokenBucket(200, 200, nowMs);
             _rejectionLog = new TokenBucket(10, 10, nowMs);
             _nextPruneMs = nowMs + PruneEveryMs;
+            _workshops = new WorkshopBook(config.Failures.RepairTimePercent);
         }
 
         public ServerIdentity Identity => _identity;
@@ -164,6 +166,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             foreach (PlayerSlot other in _slots.Values) other.Relays.Remove(slot.PlayerId);
             AnnounceRideEnds(_rides.RemovePlayer(slot.PlayerId), actor: slot);
             _interiors.Forget(slot.PlayerId);
+            _workshops.Forget(slot.PlayerId);
             Broadcast(new PlayerLeft(slot.PlayerId).Encode(), except: slot);
         }
 
@@ -260,6 +263,12 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
                     if (slot.ControlBucket.TryTake(nowMs)) DispatchRide(slot, type.Value, packet);
                     else Fault(slot, nowMs, invalid: false);
                     break;
+                case MessageType.BusSheet:
+                case MessageType.RepairPart:
+                case MessageType.RepairAnswer:
+                    if (slot.ControlBucket.TryTake(nowMs)) DispatchWorkshop(slot, type.Value, packet, nowMs);
+                    else Fault(slot, nowMs, invalid: false);
+                    break;
                 default:
                     Fault(slot, nowMs, invalid: true);
                     break;
@@ -293,6 +302,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
                     _transport.Send(slot.PeerId, walker.Encode(), Delivery.ReliableOrdered);
             }
             SendRidesTo(slot);
+            SendWorkshopsTo(slot);
             Broadcast(new PlayerJoined(slot.Describe()).Encode(), except: slot);
             Log("joined", slot);
         }
@@ -330,6 +340,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             {
                 AnnounceRideEnds(_rides.VehicleChanged(slot.PlayerId), actor: slot);
                 _interiors.Forget(slot.PlayerId);
+                _workshops.Forget(slot.PlayerId);
             }
             if (slot.LastWalker is { IsActive: true })
             {

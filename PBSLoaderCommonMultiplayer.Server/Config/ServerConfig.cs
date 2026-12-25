@@ -43,6 +43,8 @@ namespace PBSLoaderCommonMultiplayer.Server.Config
         /// <summary>Seção [carona]: jogador a pé sobe no ônibus de outro e viaja sentado (ADR-MP10).</summary>
         public bool Rides { get; init; } = true;
 
+        public FailureConfig Failures { get; init; } = FailureConfig.Default;
+
         public string IdentityFile { get; init; } = "";
     }
 
@@ -58,6 +60,21 @@ namespace PBSLoaderCommonMultiplayer.Server.Config
     internal sealed record UpdateConfig(bool Enabled, int CheckEveryHours, int IdleMinutes, RestartMode Restart)
     {
         public static readonly UpdateConfig Default = new(true, 6, 10, RestartMode.Automatic);
+    }
+
+    /// <summary>Seção [falhas]: o que quebra nos ônibus de todos os jogadores, no lugar da opção de cada um.</summary>
+    internal sealed record FailureConfig(bool Enabled, byte Frequency, ushort Allowed, int RepairTimePercent)
+    {
+        /// <summary>A posição de cada nome é o bit da falha no mod de falhas.</summary>
+        internal static readonly IReadOnlyList<string> KindNames =
+            new[] { "superaquecimento", "pneu", "motor", "vazamento_de_ar", "porta", "marcha", "ar_condicionado", "limpador" };
+
+        /// <summary>A posição de cada nome é o valor da frequência no mod de falhas.</summary>
+        internal static readonly IReadOnlyList<string> FrequencyNames = new[] { "nunca", "rara", "normal", "frequente" };
+
+        public static readonly FailureConfig Default = new(true, 2, (ushort)((1 << KindNames.Count) - 1), 100);
+
+        public Protocol.Messages.FailureRules ToRules(ulong seed) => new(seed, Enabled, Frequency, Allowed, (ushort)RepairTimePercent);
     }
 
     /// <summary>Seção [diretorio]: anúncio opcional do servidor na lista pública do multiplayer.</summary>
@@ -110,6 +127,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Config
             TomlTable update = Section(root, "atualizacao", errors);
             TomlTable parked = Section(root, "estacionados", errors);
             TomlTable rides = Section(root, "carona", errors);
+            TomlTable failures = Section(root, "falhas", errors);
 
             string name = Text(server, "servidor.nome", "nome", "Servidor PBSU", errors);
             int port = Integer(server, "servidor.porta", "porta", 7777, 1024, 65535, errors);
@@ -126,6 +144,8 @@ namespace PBSLoaderCommonMultiplayer.Server.Config
             UpdateConfig updateConfig = ReadUpdate(update, errors);
             bool sharedMapRandom = Flag(parked, "estacionados.habilitado", "habilitado", true, errors);
             bool ridesEnabled = Flag(rides, "carona.habilitado", "habilitado", true, errors);
+
+            FailureConfig failureConfig = ReadFailures(failures, errors);
 
             CheckServerText(name, "servidor.nome", errors);
             CheckServerText(mapName, "mapa.nome", errors);
@@ -147,6 +167,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Config
                 Update = updateConfig,
                 SharedMapRandom = sharedMapRandom,
                 Rides = ridesEnabled,
+                Failures = failureConfig,
                 IdentityFile = resolvedIdentity,
             }, errors);
         }
@@ -208,6 +229,44 @@ namespace PBSLoaderCommonMultiplayer.Server.Config
                 Protocol.Messages.TrafficBatch.MaxVehiclesPerPacket, errors);
             return new TrafficConfig(enabled && maxVehicles > 0, maxVehicles, radius, maxPerPlayer);
         }
+
+        static FailureConfig ReadFailures(TomlTable failures, List<string> errors)
+        {
+            FailureConfig fallback = FailureConfig.Default;
+            bool enabled = Flag(failures, "falhas.habilitado", "habilitado", fallback.Enabled, errors);
+            string frequencyName = Text(failures, "falhas.frequencia", "frequencia", FailureConfig.FrequencyNames[fallback.Frequency], errors);
+            int frequency = IndexOf(FailureConfig.FrequencyNames, frequencyName);
+            if (frequency < 0) errors.Add($"falhas.frequencia deveria ser {Options(FailureConfig.FrequencyNames)}");
+            int repairTime = Integer(failures, "falhas.tempo_de_reparo", "tempo_de_reparo", fallback.RepairTimePercent,
+                Protocol.Messages.FailureRules.MinRepairTimePercent, Protocol.Messages.FailureRules.MaxRepairTimePercent, errors);
+            return new FailureConfig(enabled, (byte)Math.Max(0, frequency), (ushort)(fallback.Allowed & ~ReadForbidden(failures, errors)), repairTime);
+        }
+
+        static int ReadForbidden(TomlTable failures, List<string> errors)
+        {
+            if (!failures.TryGetValue("desligadas", out object? value)) return 0;
+            int forbidden = 0;
+            if (value is TomlArray list)
+            {
+                List<int> kinds = list.Select(item => item is string name ? IndexOf(FailureConfig.KindNames, name.Trim()) : -1).ToList();
+                if (kinds.All(kind => kind >= 0))
+                {
+                    foreach (int kind in kinds) forbidden |= 1 << kind;
+                    return forbidden;
+                }
+            }
+            errors.Add($"falhas.desligadas deveria ser uma lista com {Options(FailureConfig.KindNames)}");
+            return forbidden;
+        }
+
+        static int IndexOf(IReadOnlyList<string> names, string name)
+        {
+            for (int i = 0; i < names.Count; i++)
+                if (string.Equals(names[i], name, StringComparison.OrdinalIgnoreCase)) return i;
+            return -1;
+        }
+
+        static string Options(IReadOnlyList<string> names) => string.Join(", ", names.Select(name => $"\"{name}\""));
 
         static ContentConfig ReadContent(TomlTable content, string baseFolder, List<string> errors)
         {

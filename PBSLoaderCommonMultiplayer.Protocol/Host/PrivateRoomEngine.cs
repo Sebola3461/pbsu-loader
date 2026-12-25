@@ -88,6 +88,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
         readonly Dictionary<int, Slot> _slots = new();
         readonly RideBook _rides = new();
         readonly InteriorBook _interiors = new();
+        readonly WorkshopBook _workshops = new();
         readonly Dictionary<string, byte[]> _visualBlobs = new(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, IncomingVisual> _incomingVisuals = new(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, HashSet<int>> _waitingForVisual = new(StringComparer.OrdinalIgnoreCase);
@@ -203,6 +204,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
             {
                 AnnounceRideEnds(_rides.RemovePlayer(slot.PlayerId));
                 _interiors.Forget(slot.PlayerId);
+                _workshops.Forget(slot.PlayerId);
                 BroadcastExcept(peerId, new PlayerLeft(slot.PlayerId).Encode(), reliable: true);
             }
             PruneUnusedVisuals();
@@ -262,6 +264,12 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
                     case MessageType.RideEject:
                         if (TakeToken(ref slot.RideTokens, ref slot.LastRideRefillMs, nowMs, RideTokenCapacity, RideTokensPerSecond))
                             DispatchRide(slot, type.Value, packet);
+                        break;
+                    case MessageType.BusSheet:
+                    case MessageType.RepairPart:
+                    case MessageType.RepairAnswer:
+                        if (TakeToken(ref slot.RideTokens, ref slot.LastRideRefillMs, nowMs, RideTokenCapacity, RideTokensPerSecond))
+                            DispatchWorkshop(slot, type.Value, packet, nowMs);
                         break;
                 }
             }
@@ -401,6 +409,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
             slot.LatestSnapshot = null;
             AnnounceRideEnds(_rides.VehicleChanged(slot.PlayerId));
             _interiors.Forget(slot.PlayerId);
+            _workshops.Forget(slot.PlayerId);
             if (vehicleChanged)
             {
                 slot.VisualShaHex = null;

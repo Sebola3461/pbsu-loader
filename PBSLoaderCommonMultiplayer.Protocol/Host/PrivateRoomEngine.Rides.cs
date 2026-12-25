@@ -9,7 +9,8 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
     /// <summary>Carona no ônibus de outro jogador e colisores reais dos ônibus na sala P2P (ADR-MP10).</summary>
     public sealed partial class PrivateRoomEngine
     {
-        const SessionFeatureFlags RoomFeatures = SessionFeatureFlags.Rides | SessionFeatureFlags.VehicleLayouts | SessionFeatureFlags.Interiors;
+        const SessionFeatureFlags RoomFeatures = SessionFeatureFlags.Rides | SessionFeatureFlags.VehicleLayouts | SessionFeatureFlags.Interiors
+            | SessionFeatureFlags.Workshops;
 
         /// <summary>Mesmo ritmo do balde de controle do servidor dedicado.</summary>
         const double RideTokenCapacity = 20.0;
@@ -46,6 +47,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
             _transport.Send(slot.PeerId, new SessionFeatures(RoomFeatures).Encode(), reliable: true);
             foreach (VehicleLayout layout in _rides.Layouts) _transport.Send(slot.PeerId, layout.Encode(), reliable: true);
             foreach (VehicleInterior interior in _interiors.Interiors) _transport.Send(slot.PeerId, interior.Encode(), reliable: true);
+            foreach (BusSheet sheet in _workshops.Sheets) _transport.Send(slot.PeerId, sheet.Encode(), reliable: true);
             foreach (RideOptions options in _rides.RefusingDrivers) _transport.Send(slot.PeerId, options.Encode(), reliable: true);
             foreach (RideState ride in _rides.Rides) _transport.Send(slot.PeerId, ride.Encode(), reliable: true);
         }

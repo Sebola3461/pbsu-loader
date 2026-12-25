@@ -18,6 +18,8 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         Routes = 1 << 2,
         /// <summary>O servidor ou o host aceita <see cref="VehicleInterior"/> e <see cref="WalkerAboard"/>.</summary>
         Interiors = 1 << 3,
+        /// <summary>O servidor ou o host aceita <see cref="BusSheet"/>, <see cref="RepairPart"/> e <see cref="RepairAnswer"/>.</summary>
+        Workshops = 1 << 4,
     }
 
     /// <summary>
@@ -30,6 +32,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         public bool HasVehicleLayouts => (Flags & SessionFeatureFlags.VehicleLayouts) != 0;
         public bool HasRoutes => (Flags & SessionFeatureFlags.Routes) != 0;
         public bool HasInteriors => (Flags & SessionFeatureFlags.Interiors) != 0;
+        public bool HasWorkshops => (Flags & SessionFeatureFlags.Workshops) != 0;
 
         public byte[] Encode() => MessageCodec.Begin(MessageType.SessionFeatures).WriteByte((byte)Flags).ToArray();
 

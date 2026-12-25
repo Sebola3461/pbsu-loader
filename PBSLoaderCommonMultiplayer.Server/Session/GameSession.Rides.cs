@@ -10,7 +10,8 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
     internal sealed partial class GameSession
     {
         SessionFeatureFlags Features =>
-            SessionFeatureFlags.VehicleLayouts | SessionFeatureFlags.Routes | SessionFeatureFlags.Interiors | (_config.Rides ? SessionFeatureFlags.Rides : SessionFeatureFlags.None);
+            SessionFeatureFlags.VehicleLayouts | SessionFeatureFlags.Routes | SessionFeatureFlags.Interiors | SessionFeatureFlags.Workshops
+            | (_config.Rides ? SessionFeatureFlags.Rides : SessionFeatureFlags.None);
 
         void DispatchRide(PlayerSlot slot, MessageType type, ReadOnlySpan<byte> packet)
         {

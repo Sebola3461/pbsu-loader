@@ -60,6 +60,12 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         VehicleInterior = 35,
         /// <summary>Jogador a pé dentro do ônibus de outro (<see cref="Messages.WalkerAboard"/>).</summary>
         WalkerAboard = 36,
+        /// <summary>Regras de falha que o servidor dedicado impõe (<see cref="Messages.FailureRules"/>).</summary>
+        FailureRules = 37,
+        /// <summary>O ônibus de um jogador visto por um mecânico (<see cref="Messages.BusSheet"/>).</summary>
+        BusSheet = 38,
+        RepairPart = 39,
+        RepairAnswer = 40,
     }
 
     /// <summary>Só o código vai pela rede.</summary>

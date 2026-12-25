@@ -43,17 +43,21 @@ namespace PBSLoaderCommonMultiplayer.Client
             MelonLogger.Msg($"[Multiplayer] interior do ônibus anunciado: {interior.Paths.Count} caminho(s), {interior.Doors.Count} porta(s), {packet.Length} bytes");
         }
 
+        /// <summary>Uma caixa em coordenadas do ônibus, passada para as da seção da frente.</summary>
+        internal static ColliderBox InSection(Transform bus, Transform front, System.Numerics.Vector3 center, System.Numerics.Vector3 size) =>
+            SectionSpace.Box(0, SectionSpace.Corners(center, size).Select(c => ToNumerics(bus.TransformPoint(ToUnity(c)))).ToArray(), ToNumerics(front.position), ToNumerics(front.rotation));
+
         // O fantoche monta a seção com escala 1: os pontos vão em metros da seção da frente, e não na escala do ônibus em jogo.
         static VehicleInterior Read(InteriorMap map, Transform bus, Transform front)
         {
             System.Numerics.Vector3 position = ToNumerics(front.position);
             System.Numerics.Quaternion rotation = ToNumerics(front.rotation);
-            System.Numerics.Vector3 InSection(System.Numerics.Vector3 local) => SectionSpace.ToLocal(ToNumerics(bus.TransformPoint(ToUnity(local))), position, rotation);
-            float InSectionZ(float z) => InSection(new System.Numerics.Vector3(0f, 0f, z)).Z;
+            System.Numerics.Vector3 PointInSection(System.Numerics.Vector3 local) => SectionSpace.ToLocal(ToNumerics(bus.TransformPoint(ToUnity(local))), position, rotation);
+            float InSectionZ(float z) => PointInSection(new System.Numerics.Vector3(0f, 0f, z)).Z;
 
-            ColliderBox body = SectionSpace.Box(0, SectionSpace.Corners(map.Center, map.Max - map.Min).Select(c => ToNumerics(bus.TransformPoint(ToUnity(c)))).ToArray(), position, rotation);
+            ColliderBox body = InSection(bus, front, map.Center, map.Max - map.Min);
             return VehicleInterior.Create(body.Center - body.Size / 2f, body.Center + body.Size / 2f,
-                map.Paths.Select(path => (IReadOnlyList<System.Numerics.Vector3>)path.Select(InSection).ToArray()),
+                map.Paths.Select(path => (IReadOnlyList<System.Numerics.Vector3>)path.Select(PointInSection).ToArray()),
                 map.Doors.Where(d => d.Index < VehicleInterior.MaxDoors).Select(d => new InteriorDoor((byte)d.Index, d.Side < 0f, InSectionZ(d.MinZ), InSectionZ(d.MaxZ))));
         }
     }

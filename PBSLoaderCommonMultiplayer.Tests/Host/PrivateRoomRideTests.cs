@@ -188,5 +188,36 @@ namespace PBSLoaderCommonMultiplayer.Tests.Host
             JoinPeer(room.Engine, room.Transport, WatcherPeer, "Plateia", "", new VehicleChoice("c.ini", "s.txt", 1), 400);
             Assert.Single(room.Transport.OfType(WatcherPeer, MessageType.BusSheet));
         }
+
+        [Fact]
+        public void MechanicWhoSaysToBeInsideABusWithClosedDoorsIsTooFar()
+        {
+            using var room = new Room();
+            room.Send(DriverPeer, InteriorMessageTests.Interior().Encode());
+            room.Send(DriverPeer, WorkshopMessageTests.Sheet().Encode());
+            room.Send(DriverPeer, (MessageTests.Snapshot(2, BusAt, sections: 1) with { DoorsOpenMask = 0 }).Encode());
+            room.Send(PassengerPeer, new PlayerWalkerState(0, WalkerFlags.Active, BusAt - new Vector3(0, 0, 9), 0f, 0f).Encode());
+
+            room.Send(PassengerPeer, new WalkerAboard(0, room.DriverId, WalkerFlags.Active, new Vector3(0, 1, 2), 0f, 1f).Encode());
+            room.Send(PassengerPeer, new RepairPart(0, room.DriverId, WorkshopMessageTests.Gearbox, 0).Encode());
+
+            Assert.Equal(RepairOutcome.TooFar, RepairAnswer.Decode(Assert.Single(room.Transport.OfType(PassengerPeer, MessageType.RepairAnswer))).Outcome);
+        }
+
+        [Fact]
+        public void RepairEndsQuietlyWhenOneOfTheTwoHasLeft()
+        {
+            using var room = new Room();
+            room.Send(DriverPeer, WorkshopMessageTests.Sheet().Encode());
+            room.Send(PassengerPeer, new RepairPart(0, OwnerId: 999, WorkshopMessageTests.Gearbox, 0).Encode());
+            Assert.Equal(RepairOutcome.NotAccepted, RepairAnswer.Decode(Assert.Single(room.Transport.OfType(PassengerPeer, MessageType.RepairAnswer))).Outcome);
+
+            room.Send(PassengerPeer, new RepairPart(0, room.DriverId, WorkshopMessageTests.Gearbox, 0).Encode());
+            room.Engine.OnPeerDisconnected(PassengerPeer);
+            room.Transport.ClearSent();
+            room.Send(DriverPeer, new RepairAnswer(room.PassengerId, 0, WorkshopMessageTests.Gearbox, 0, RepairOutcome.Done).Encode());
+
+            Assert.Empty(room.Transport.OfType(PassengerPeer, MessageType.RepairAnswer));
+        }
     }
 }

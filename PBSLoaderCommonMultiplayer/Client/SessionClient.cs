@@ -31,6 +31,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         readonly VehicleLayoutPublisher _layoutPublisher;
         readonly InteriorPublisher _interiorPublisher;
         readonly GuestBuses _guestBuses;
+        readonly WorkshopLink _workshops;
         readonly RoutePublisher _routePublisher;
         readonly SpawnProtectionState _localProtection = new();
         readonly Func<long> _clockMs;
@@ -64,6 +65,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             var rides = new RideRoster();
             Puppets = new PuppetDirector(Roster, rides, Anchor, content, contentRoot);
             _guestBuses = new GuestBuses(Roster, Puppets);
+            _workshops = new WorkshopLink(connection, Roster, Puppets);
             _walkers = new RemoteWalkerManager(connection, Roster, Anchor, _guestBuses, FrontSectionOf);
             _mapPlayers = new MapPlayers(Puppets, _walkers, Roster, rides);
             Seats = new SeatLocator(Roster, Puppets, _layoutPublisher, () => _capture.SectionTransforms);
@@ -108,6 +110,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         internal GuestBuses GuestBuses => _guestBuses;
 
         internal InteriorPublisher InteriorPublisher => _interiorPublisher;
+
+        internal WorkshopLink Workshops => _workshops;
 
         UnityEngine.Transform? FrontSectionOf(ushort playerId)
         {
@@ -186,6 +190,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _nativeTraffic?.Clear();
             _walkers.ResetScene();
             _guestBuses.ResetScene();
+            _workshops.ResetScene();
             _trafficLights.Reset();
             _capture.Reset();
             Anchor.Release();
@@ -298,6 +303,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                     Features = SessionFeatures.Decode(packet);
                     _layoutPublisher.Supported = Features.HasVehicleLayouts;
                     _interiorPublisher.Supported = Features.HasInteriors;
+                    _workshops.Supported = Features.HasWorkshops;
                     _routePublisher.Supported = Features.HasRoutes;
                 }
                 catch (MalformedPacketException)
@@ -310,7 +316,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 try { Puppets.ApplyLayout(VehicleLayout.Decode(packet)); } catch (MalformedPacketException) { }
                 return;
             }
-            if (ReceiveRide(type, packet) || ReceiveInterior(type, packet)) return;
+            if (ReceiveRide(type, packet) || ReceiveInterior(type, packet) || _workshops.Receive(type, packet)) return;
             if (type == MessageType.MapRandomSeed)
             {
                 try { MapRandomSync.Apply(MapRandomSeed.Decode(packet).Seed); } catch (MalformedPacketException) { }
@@ -447,6 +453,7 @@ namespace PBSLoaderCommonMultiplayer.Client
 
             Puppets.Tick(nowMs, localProtected, _walkers);
             _guestBuses.Tick();
+            _workshops.Tick();
             // Depois dos fantoches: quem está dentro de um ônibus acompanha a posição dele neste quadro.
             _walkers.Tick(time, UnityEngine.Time.unscaledDeltaTime);
             Rides.Tick(time);
@@ -472,6 +479,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _p2pVisuals?.Tick(_capture.Generation, sections > 0 && _capture.Generation == _announcedGeneration, time);
             _layoutPublisher.Tick(time, _capture.Generation, sections > 0 && _capture.Generation == _announcedGeneration, _capture.SectionTransforms);
             _interiorPublisher.Tick(time, sections > 0 && _capture.Generation == _announcedGeneration, _capture.SectionTransforms);
+            _workshops.Send(time, sections > 0 && _capture.Generation == _announcedGeneration, _capture.SectionTransforms);
             if (sections == 0) return;
             if (!_pacer.IsDue(nowMs)) return;
             LocalVehicleState? state = _capture.Read(nowMs);
@@ -506,6 +514,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             _announcedVehicle = choice;
             AnnouncedSections = sections;
             _connection.Send(new ChangeVehicle(choice).Encode(), reliable: true);
+            _workshops.VehicleAnnounced();
             MelonLogger.Msg($"[Multiplayer] ônibus anunciado com {sections} seção(ões)");
         }
 
@@ -522,6 +531,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             MapRandomSync.Clear();
             _mapPlayers.Dispose();
             _guestBuses.Dispose();
+            _workshops.Dispose();
             Puppets.Dispose();
             Roster.PlayerAdded -= OnPlayerAdded;
             Roster.PlayerRemoved -= OnPlayerRemoved;

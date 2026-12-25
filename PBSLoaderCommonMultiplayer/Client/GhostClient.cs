@@ -86,6 +86,8 @@ namespace PBSLoaderCommonMultiplayer.Client
                     case MessageType.RideOptions: Rides.Apply(RideOptions.Decode(packet)); return true;
                     case MessageType.RideRefused: LastRefusal = RideRefused.Decode(packet).Reason; return true;
                     case MessageType.WalkerAboard: LastAboard = WalkerAboard.Decode(packet); return true;
+                    case MessageType.RepairPart: AnswerRepair(RepairPart.Decode(packet)); return true;
+                    case MessageType.RepairAnswer: LastRepairAnswer = RepairAnswer.Decode(packet); return true;
                     case MessageType.TrafficBatch: LastTraffic = TrafficBatch.Decode(packet); return true;
                     default: return false;
                 }
@@ -94,6 +96,31 @@ namespace PBSLoaderCommonMultiplayer.Client
             {
                 return true;
             }
+        }
+
+        /// <summary>Último conserto que outro jogador fez no ônibus do fantasma.</summary>
+        internal RepairPart? LastRepair { get; private set; }
+
+        internal RepairAnswer? LastRepairAnswer { get; private set; }
+
+        internal BusSheet? Sheet { get; private set; }
+
+        internal void AnnounceSheet(BusSheet sheet)
+        {
+            Sheet = sheet with { PlayerId = 0 };
+            _connection.Send(Sheet.Encode(), reliable: true);
+        }
+
+        internal void RequestRepair(ushort ownerId, byte kind, byte index)
+        {
+            LastRepairAnswer = null;
+            _connection.Send(new RepairPart(0, ownerId, kind, index).Encode(), reliable: true);
+        }
+
+        void AnswerRepair(RepairPart repair)
+        {
+            LastRepair = repair;
+            _connection.Send(new RepairAnswer(repair.MechanicId, 0, repair.Kind, repair.Index, RepairOutcome.Done).Encode(), reliable: true);
         }
 
         internal void AnnounceSign(string sign) => _connection.Send(new SetSign(sign).Encode(), reliable: true);

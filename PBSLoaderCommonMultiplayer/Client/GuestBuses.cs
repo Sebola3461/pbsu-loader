@@ -37,6 +37,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             return null;
         }
 
+        internal WalkableBus? BusOf(ushort owner) => _open.TryGetValue(owner, out OpenBus? open) ? open.Bus : null;
+
         internal void Tick()
         {
             foreach (ushort owner in _open.Keys.ToList())

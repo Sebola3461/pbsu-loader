@@ -68,15 +68,10 @@ namespace PBSLoaderCommonMultiplayer.Client
             Vector3 from = GhostBus.position + GhostBus.rotation * outside;
             bool ground = Physics.Raycast(from, Vector3.down, out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore);
             Check(ground, "chão ao lado da porta do outro");
-            StandAt((ground ? hit.point : from) + Vector3.up * 0.1f);
+            Vector3 feet = (ground ? hit.point : from) + Vector3.up * 0.1f;
+            AndarAPe.Stand(null, feet, GhostBus.position);
             AndarAPe.ScriptedHeading = GhostBus.rotation * new Vector3(-side, 0f, 0f);
             Next();
-        }
-
-        static void StandAt(Vector3 feet)
-        {
-            System.Type walker = typeof(AndarAPe).Assembly.GetType("PBSLoaderCommonUtils.Partida.Pedestre")!;
-            walker.GetMethod("PorNoChao", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, new object[] { feet });
         }
 
         void ClimbTheSteps()

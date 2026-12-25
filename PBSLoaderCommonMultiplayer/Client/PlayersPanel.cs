@@ -202,6 +202,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 float? distance = puppet?.DistanceToCamera;
                 string where = distance == null ? UiText.Get("mp.players.locating") : FormatDistance(distance.Value);
                 string status = RideStatus(game, player.Id) ?? (game.IsPlayerWalking(player.Id) ? UiText.Get("mp.players.walking") : Status(puppet, p2p));
+                if (game.Workshops.NeedsMechanic(player.Id)) status = $"{status} · {UiText.Get("mp.players.needs_mechanic")}";
                 remotes.Add(new Row(player.Id, IsLocal: false, player.Name, $"{VehicleName(player.Vehicle.VehicleId)} · {where} · {status}", distance ?? float.MaxValue));
             }
             remotes.Sort((a, b) =>

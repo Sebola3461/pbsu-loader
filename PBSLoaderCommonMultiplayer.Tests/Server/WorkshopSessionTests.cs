@@ -37,7 +37,7 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
             FailureRules[] rules = new[] { _owner, _mechanic }.Select(p => FailureRules.Decode(Assert.Single(_harness.Transport.To(p, MessageType.FailureRules)))).ToArray();
 
             Assert.Equal(rules[0], rules[1]);
-            Assert.Equal((true, (byte)2, (ushort)0xFF, (ushort)100), (rules[0].Enabled, rules[0].Frequency, rules[0].Allowed, rules[0].RepairTimePercent));
+            Assert.Equal((false, (byte)2, (ushort)0xFF, (ushort)100), (rules[0].Enabled, rules[0].Frequency, rules[0].Allowed, rules[0].RepairTimePercent));
             Assert.True(SessionFeatures.Decode(Assert.Single(_harness.Transport.To(_owner, MessageType.SessionFeatures))).HasWorkshops);
         }
 
@@ -111,10 +111,10 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
         [Fact]
         public void ConfigSetsTheRulesOfTheSession()
         {
-            ServerConfig config = ServerConfigLoader.Parse(Map + "frequencia = \"rara\"\ndesligadas = [\"pneu\", \"limpador\"]\ntempo_de_reparo = 250", ".").Config!;
+            ServerConfig config = ServerConfigLoader.Parse(Map + "habilitado = true\nfrequencia = \"rara\"\ndesligadas = [\"pneu\", \"limpador\"]\ntempo_de_reparo = 250", ".").Config!;
 
             Assert.Equal(new FailureRules(5, true, 1, 0b0111_1101, 250), config.Failures.ToRules(5));
-            Assert.False(ServerConfigLoader.Parse(Map + "habilitado = false", ".").Config!.Failures.Enabled);
+            Assert.False(ServerConfigLoader.Parse(Map + "frequencia = \"normal\"", ".").Config!.Failures.Enabled);
             Assert.Equal(FailureConfig.Default, ServerConfigLoader.Parse("[mapa]\nnome = \"M\"", ".").Config!.Failures);
         }
 

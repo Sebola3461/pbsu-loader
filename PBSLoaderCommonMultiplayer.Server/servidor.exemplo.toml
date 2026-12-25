@@ -43,7 +43,8 @@ max_por_jogador = 24
 
 [falhas]
 # Falhas do ônibus (mod PBSLoaderCommonFailuresSimulation). Aqui valem para todos, no lugar da opção de cada jogador.
-habilitado = true
+# true = os ônibus gastam peças com a rodagem e podem quebrar.
+habilitado = false
 # "nunca", "rara", "normal" ou "frequente".
 frequencia = "normal"
 # Falhas que não acontecem neste servidor: "superaquecimento", "pneu", "motor", "vazamento_de_ar", "porta", "marcha",

@@ -75,7 +75,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Config
         /// <summary>A posição de cada nome é o valor da frequência no mod de falhas.</summary>
         internal static readonly IReadOnlyList<string> FrequencyNames = new[] { "nunca", "rara", "normal", "frequente" };
 
-        public static readonly FailureConfig Default = new(true, 2, (ushort)((1 << KindNames.Count) - 1), 100);
+        public static readonly FailureConfig Default = new(false, 2, (ushort)((1 << KindNames.Count) - 1), 100);
 
         public Protocol.Messages.FailureRules ToRules(ulong seed) => new(seed, Enabled, Frequency, Allowed, (ushort)RepairTimePercent);
     }

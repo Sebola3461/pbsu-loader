@@ -6,7 +6,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol
         public const uint Magic = 0x504D4250;
 
         /// <summary>Sobe a cada mudança incompatível no formato da rede.</summary>
-        public const ushort Version = 3;
+        public const ushort Version = 4;
 
         public const int MaxNameChars = 24;
 
@@ -42,8 +42,16 @@ namespace PBSLoaderCommonMultiplayer.Protocol
         /// <summary>SHA-256 do <c>catalogo.json</c> que o servidor serve, anunciado na consulta e no desafio.</summary>
         public const int CatalogDigestBytes = 32;
 
-        /// <summary>Chave pública ECDSA P-256 do servidor (X || Y).</summary>
+        /// <summary>Chave pública ECDSA P-256 do servidor ou do jogador (X || Y).</summary>
         public const int PublicKeyBytes = 64;
+
+        /// <summary>Código do aparelho do jogador (<see cref="Security.PlayerProof"/>).</summary>
+        public const int DeviceCodeBytes = 32;
+
+        public const int MaxModerationReasonChars = 80;
+
+        /// <summary>Bytes UTF-8 do motivo de uma expulsão ou banimento (80 caracteres de até 3 bytes).</summary>
+        public const int MaxModerationReasonBytes = 240;
 
         /// <summary>Assinatura ECDSA P-256 em formato IEEE P1363 (R || S).</summary>
         public const int SignatureBytes = 64;

@@ -66,6 +66,11 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         BusSheet = 38,
         RepairPart = 39,
         RepairAnswer = 40,
+        /// <summary>O servidor dedicado diz quem é moderador (<see cref="Messages.PlayerRole"/>).</summary>
+        PlayerRole = 41,
+        /// <summary>Um moderador expulsa ou bane pelo jogo (<see cref="Messages.ModerationRequest"/>).</summary>
+        ModerationRequest = 42,
+        ModerationAnswer = 43,
     }
 
     /// <summary>Só o código vai pela rede.</summary>
@@ -85,6 +90,10 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         Kicked = 9,
         ServerShutdown = 10,
         MalformedHello = 11,
+        /// <summary>O servidor dedicado exige a prova de identidade, que veio ausente ou falsa.</summary>
+        InvalidIdentity = 12,
+        /// <summary>Banido; o prazo e o motivo vão no <see cref="Rejected"/>.</summary>
+        Banned = 13,
     }
 
     /// <summary>

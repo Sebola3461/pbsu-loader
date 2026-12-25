@@ -69,25 +69,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Security
                     throw new InvalidDataException("arquivo de identidade é um link");
                 if (info.Length <= 0 || info.Length > MaxKeyFileBytes)
                     throw new InvalidDataException("arquivo de identidade com tamanho inválido");
-                byte[] der = File.ReadAllBytes(full);
-                ECDsa ecdsa = ECDsa.Create();
-                try
-                {
-                    ecdsa.ImportPkcs8PrivateKey(der, out int read);
-                    if (read != der.Length || ecdsa.KeySize != 256)
-                        throw new InvalidDataException("chave de identidade não é ECDSA P-256 válida");
-                    return new ServerIdentity(ecdsa, ExportRawPublicKey(ecdsa));
-                }
-                catch (CryptographicException e)
-                {
-                    ecdsa.Dispose();
-                    throw new InvalidDataException("chave de identidade corrompida: " + e.Message, e);
-                }
-                catch
-                {
-                    ecdsa.Dispose();
-                    throw;
-                }
+                return Import(File.ReadAllBytes(full));
             }
 
             Directory.CreateDirectory(dir);
@@ -97,7 +79,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Security
             string temp = full + ContentPaths.TemporarySuffix;
             try
             {
-                File.WriteAllBytes(temp, created._ecdsa.ExportPkcs8PrivateKey());
+                File.WriteAllBytes(temp, created.ExportPrivateKey());
                 File.Move(temp, full, overwrite: false);
                 return created;
             }
@@ -108,6 +90,31 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Security
                 throw;
             }
         }
+
+        /// <summary>Lê uma chave privada PKCS#8; <see cref="InvalidDataException"/> se não for ECDSA P-256.</summary>
+        internal static ServerIdentity Import(ReadOnlySpan<byte> privateKey)
+        {
+            ECDsa ecdsa = ECDsa.Create();
+            try
+            {
+                ecdsa.ImportPkcs8PrivateKey(privateKey, out int read);
+                if (read != privateKey.Length || ecdsa.KeySize != 256)
+                    throw new InvalidDataException("chave de identidade não é ECDSA P-256 válida");
+                return new ServerIdentity(ecdsa, ExportRawPublicKey(ecdsa));
+            }
+            catch (CryptographicException e)
+            {
+                ecdsa.Dispose();
+                throw new InvalidDataException("chave de identidade corrompida: " + e.Message, e);
+            }
+            catch
+            {
+                ecdsa.Dispose();
+                throw;
+            }
+        }
+
+        internal byte[] ExportPrivateKey() => _ecdsa.ExportPkcs8PrivateKey();
 
         public byte[] SignInfo(uint token, ushort protocolVersion, byte[]? catalogSha256) =>
             Sign(BuildInfoPayload(token, protocolVersion, catalogSha256));

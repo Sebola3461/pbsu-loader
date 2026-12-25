@@ -42,15 +42,18 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Joining
         readonly string? _password;
         readonly VehicleChoice _vehicle;
         readonly long _startedMs;
+        readonly PlayerIdentity? _player;
+        byte[] _nonce = Array.Empty<byte>();
 
         /// <summary>
         /// Prepara a entrada. <paramref name="catalogSha256"/> é o hash do catálogo de onde o conteúdo foi baixado;
         /// <paramref name="password"/> vazio ou null quer dizer sem senha. Quando <paramref name="expectedServerPublicKey"/> é
-        /// dada, o desafio precisa vir assinado exatamente por essa chave. Lança <see cref="ArgumentException"/> para nome de
+        /// dada, o desafio precisa vir assinado exatamente por essa chave. O servidor dedicado recusa quem entra sem
+        /// <paramref name="player"/>; a sala P2P não precisa. Lança <see cref="ArgumentException"/> para nome de
         /// jogador, veículo, chave ou hash inválidos.
         /// </summary>
         public JoinHandshake(string playerName, byte[] catalogSha256, string? password, VehicleChoice vehicle, long nowMs,
-            byte[]? expectedServerPublicKey = null)
+            byte[]? expectedServerPublicKey = null, PlayerIdentity? player = null)
         {
             string name = Validation.TextRules.NormalizePlayerName(playerName) ?? throw new ArgumentException("invalid player name", nameof(playerName));
             if (catalogSha256 == null || catalogSha256.Length != ProtocolLimits.CatalogDigestBytes) throw new ArgumentException("catalog digest", nameof(catalogSha256));
@@ -64,6 +67,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Joining
             _password = string.IsNullOrEmpty(password) ? null : password;
             _vehicle = vehicle;
             _startedMs = nowMs;
+            _player = player;
             HelloPacket = new Hello(ProtocolLimits.Version, name).Encode();
         }
 
@@ -82,8 +86,10 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Joining
         /// <summary>Chave pública verificada no desafio, ou null antes do desafio válido.</summary>
         public byte[]? ServerPublicKey { get; private set; }
 
-        /// <summary>Motivo dado pelo servidor; só existe em <see cref="JoinState.Rejected"/>.</summary>
-        public RejectReason? Reason { get; private set; }
+        /// <summary>A recusa do servidor; só existe em <see cref="JoinState.Rejected"/>.</summary>
+        public Rejected? Rejection { get; private set; }
+
+        public RejectReason? Reason => Rejection?.Reason;
 
         /// <summary>
         /// Entrega um pacote confiável do servidor. Devolve o Join a enviar pelo canal confiável e ordenado, ou null.
@@ -135,9 +141,15 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Joining
                 }
                 proof = PasswordProof.Compute(PasswordProof.DeriveKey(_password), challenge.Nonce);
             }
+            _nonce = challenge.Nonce;
             State = JoinState.AwaitingWelcome;
-            return new Join(proof, _vehicle).Encode();
+            return new Join(proof, _vehicle, _player?.Prove(challenge.Nonce, challenge.ServerPublicKey)).Encode();
         }
+
+        /// <summary>Assina um pedido desta sessão com a chave do jogador; lança <see cref="InvalidOperationException"/> sem chave ou antes do desafio.</summary>
+        public byte[] Sign(byte[] body) => _player != null && ServerPublicKey != null && _nonce.Length > 0
+            ? _player.SignRequest(body, _nonce, ServerPublicKey)
+            : throw new InvalidOperationException("no player identity in this session");
 
         byte[]? OnWelcome(ReadOnlySpan<byte> packet)
         {
@@ -162,7 +174,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Joining
             {
                 try
                 {
-                    Reason = Rejected.Decode(data).Reason;
+                    Rejection = Rejected.Decode(data);
                     State = JoinState.Rejected;
                     return;
                 }

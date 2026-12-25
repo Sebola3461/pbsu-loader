@@ -62,10 +62,16 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Validation
         /// Nome de linha pronto para a rede: espaços e quebras viram um espaço só e o texto é cortado (sem partir um
         /// caractere) até caber em <see cref="ProtocolLimits.MaxRouteBytes"/>. Null se ficar vazio ou tiver caractere invisível.
         /// </summary>
-        public static string? NormalizeRoute(string? route)
+        public static string? NormalizeRoute(string? route) => FitOnOneLine(route, ProtocolLimits.MaxRouteBytes, int.MaxValue);
+
+        /// <summary>Motivo de expulsão ou banimento, cortado do mesmo jeito; vazio quando não sobra nada para mostrar.</summary>
+        public static string NormalizeModerationReason(string? reason) =>
+            FitOnOneLine(reason, ProtocolLimits.MaxModerationReasonBytes, ProtocolLimits.MaxModerationReasonChars) ?? "";
+
+        static string? FitOnOneLine(string? text, int maxBytes, int maxChars)
         {
-            if (route == null) return null;
-            string cleaned = string.Join(" ", route.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            if (text == null) return null;
+            string cleaned = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             if (cleaned.Length == 0 || HasHiddenCharacters(cleaned)) return null;
             var elements = StringInfo.GetTextElementEnumerator(cleaned);
             var fitted = new StringBuilder();
@@ -74,7 +80,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Validation
             {
                 string element = elements.GetTextElement();
                 bytes += Encoding.UTF8.GetByteCount(element);
-                if (bytes > ProtocolLimits.MaxRouteBytes) break;
+                if (bytes > maxBytes || fitted.Length + element.Length > maxChars) break;
                 fitted.Append(element);
             }
             string result = fitted.ToString().TrimEnd();

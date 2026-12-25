@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PBSLoaderCommonMultiplayer.Protocol.Security;
 using PBSLoaderCommonMultiplayer.Protocol.Wire;
 
 namespace PBSLoaderCommonMultiplayer.Protocol.Messages
@@ -88,13 +89,18 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
             r.ReadByte());
     }
 
-    /// <summary>Prova de senha do cliente (vazia quando o servidor não tem senha) e veículo.</summary>
-    public sealed record Join(byte[] Proof, VehicleChoice Vehicle)
+    /// <summary>
+    /// Prova de senha do cliente (vazia quando o servidor não tem senha), veículo e quem é o jogador. A sala P2P não usa
+    /// <paramref name="Player"/>, e o cliente não manda.
+    /// </summary>
+    public sealed record Join(byte[] Proof, VehicleChoice Vehicle, PlayerProof? Player = null)
     {
         public byte[] Encode()
         {
             PacketWriter w = MessageCodec.Begin(MessageType.Join).WriteByte((byte)Proof.Length).WriteBytes(Proof);
             Vehicle.Write(w);
+            w.WriteByte(Player == null ? (byte)0 : (byte)1);
+            Player?.Write(w);
             return w.ToArray();
         }
 
@@ -104,7 +110,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
             PacketReader r = MessageCodec.Open(packet, MessageType.Join);
             int proofLength = r.ReadByte();
             if (proofLength != 0 && proofLength != ProtocolLimits.ProofBytes) throw new MalformedPacketException("proof size");
-            var join = new Join(r.ReadBytes(proofLength), VehicleChoice.Read(ref r));
+            var join = new Join(r.ReadBytes(proofLength), VehicleChoice.Read(ref r), r.ReadByte() == 0 ? null : PlayerProof.Read(ref r));
             r.EnsureEnd();
             return join;
         }
@@ -259,16 +265,29 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Messages
         }
     }
 
-    /// <summary>Recusa ou expulsão, levada nos dados da desconexão.</summary>
-    public sealed record Rejected(RejectReason Reason)
+    /// <summary>
+    /// Recusa ou expulsão, levada nos dados da desconexão. <paramref name="UntilUnixSeconds"/> é o fim do banimento, 0 para
+    /// permanente; <paramref name="Detail"/> é o motivo escrito pelo moderador. Os dois só vão em expulsão e banimento:
+    /// o mod de outro protocolo lê a recusa e só entende o código.
+    /// </summary>
+    public sealed record Rejected(RejectReason Reason, uint UntilUnixSeconds = 0, string Detail = "")
     {
-        public byte[] Encode() => MessageCodec.Begin(MessageType.Rejected).WriteByte((byte)Reason).ToArray();
+        bool HasDetails => Reason is RejectReason.Kicked or RejectReason.Banned;
+
+        public byte[] Encode()
+        {
+            PacketWriter w = MessageCodec.Begin(MessageType.Rejected).WriteByte((byte)Reason);
+            if (HasDetails) w.WriteUInt32(UntilUnixSeconds).WriteString(Detail, ProtocolLimits.MaxModerationReasonBytes);
+            return w.ToArray();
+        }
 
         /// <summary>Lê um Rejected; código desconhecido fica como número, para versões futuras do servidor.</summary>
         public static Rejected Decode(ReadOnlySpan<byte> packet)
         {
             PacketReader r = MessageCodec.Open(packet, MessageType.Rejected);
             var message = new Rejected((RejectReason)r.ReadByte());
+            if (message.HasDetails && r.Remaining > 0)
+                message = message with { UntilUnixSeconds = r.ReadUInt32(), Detail = r.ReadString(ProtocolLimits.MaxModerationReasonBytes) };
             r.EnsureEnd();
             return message;
         }

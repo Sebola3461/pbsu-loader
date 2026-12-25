@@ -54,6 +54,18 @@ habilitado = true
 # Cada motorista ainda pode recusar caronas e tirar passageiros no próprio jogo.
 habilitado = true
 
+[falhas]
+# true = os ônibus gastam peças com a rodagem e podem quebrar. Vale para todos, no lugar da escolha de cada jogador.
+# Cada jogador precisa do mod PBSLoaderCommonFailuresSimulation; quem não tem joga sem falhas.
+habilitado = false
+# "nunca", "rara", "normal" ou "frequente".
+frequencia = "normal"
+# Falhas que não acontecem neste servidor: "superaquecimento", "pneu", "motor", "vazamento_de_ar", "porta", "marcha",
+# "ar_condicionado", "limpador".
+desligadas = []
+# Tempo de cada passo do conserto, em %: 100 é o normal, 200 demora o dobro (de 10 a 1000).
+tempo_de_reparo = 100
+
 [diretorio]
 # true = anuncia automaticamente o servidor na Lista Pública dentro do jogo (heartbeat assinado a cada 45 s).
 publico = false

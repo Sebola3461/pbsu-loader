@@ -14,6 +14,10 @@ Você pode usar, alterar e redistribuir esses arquivos, inclusive em outros mods
 | `PBSLoaderCommonInterface/sons/menu_confirm.wav` | PBSLoaderCommonInterface |
 | `PBSLoaderCommonInterface/sons/menu_cancel.wav` | PBSLoaderCommonInterface |
 | `PBSLoaderCommonInterface/sons/musica_menu.ogg` | PBSLoaderCommonInterface |
+| `PBSLoaderCommonFailuresSimulation/Models/*` | PBSLoaderCommonFailuresSimulation |
+
+Os sons de `PBSLoaderCommonFailuresSimulation/Sounds/` vêm de uma biblioteca gratuita de efeitos sonoros, que permite a
+distribuição. Eles não estão sob a CC BY 4.0 acima.
 
 ## Conteúdo do jogo e de outros mods
 

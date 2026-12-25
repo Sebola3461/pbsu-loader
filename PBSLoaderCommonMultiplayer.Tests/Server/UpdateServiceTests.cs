@@ -174,6 +174,8 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
             ServerConfigLoader.Result loaded = ServerConfigLoader.Parse(text, Path.GetTempPath());
             Assert.Empty(loaded.Errors);
             Assert.Equal(UpdateConfig.Default, loaded.Config!.Update);
+            Assert.Equal(FailureConfig.Default, loaded.Config.Failures);
+            Assert.Contains("[falhas]", text);
         }
 
         // ---------- zip da release ----------

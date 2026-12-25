@@ -1,6 +1,6 @@
 # PBSLoader
 
-Modloader para o Proton Bus Simulator Urbano clássico. O repositório tem quatro coisas:
+Modloader para o Proton Bus Simulator Urbano clássico. O repositório tem estas coisas:
 
 - o instalador (`PbsuLoader.exe`), que instala o [MelonLoader](https://github.com/LavaGang/MelonLoader) na versão
   testada, instala e atualiza os mods do catálogo e se atualiza sozinho;
@@ -9,6 +9,9 @@ Modloader para o Proton Bus Simulator Urbano clássico. O repositório tem quatr
   e [PBSLoaderCommonUtils/SDK.md](PBSLoaderCommonUtils/SDK.md));
 - a PBSLoaderCommonInterface, a interface comum: menus e telas redesenhados, o menu de mods com as opções e os atalhos de
   cada um, os avisos do veículo e o painel de condução (veja [PBSLoaderCommonInterface/README.md](PBSLoaderCommonInterface/README.md));
+- o PBSLoaderCommonFailuresSimulation, mod opcional de falhas do veículo: as peças gastam com a rodagem, podem quebrar e são
+  medidas e trocadas a pé. Vem desligado; o jogador liga na tela de linha, quem abre a sala P2P liga ao criá-la e o dono de
+  servidor dedicado liga no `servidor.toml`;
 - o [catalogo.json](catalogo.json), a lista de mods que o instalador oferece. Cada mod fica no repositório do próprio
   autor e entra no catálogo por pull request.
 

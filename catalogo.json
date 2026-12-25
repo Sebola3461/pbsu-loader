@@ -82,6 +82,19 @@
       "obrigatorio": true,
       "dependencias": ["PBSLoaderCommonUtils", "PBSLoaderCommonInterface"],
       "versoesDoJogo": ["307"]
+    },
+    {
+      "id": "PBSLoaderCommonFailuresSimulation",
+      "nome": "PBSLoaderCommonFailuresSimulation",
+      "autor": "nzrn",
+      "descricao": "Falhas do veículo: pneu, motor, câmbio, ar e outras peças gastam com a rodagem e podem quebrar. Desça do ônibus para medir e trocar a peça. Vem desligado; a escolha fica na tela de linha.",
+      "estado": "testado",
+      "repo": "Sebola3461/pbsu-loader",
+      "tag": "pbsloadercommonfailuressimulation-v",
+      "arquivo": "PBSLoaderCommonFailuresSimulation.zip",
+      "obrigatorio": false,
+      "dependencias": ["PBSLoaderCommonUtils", "PBSLoaderCommonInterface"],
+      "versoesDoJogo": ["307"]
     }
   ]
 }

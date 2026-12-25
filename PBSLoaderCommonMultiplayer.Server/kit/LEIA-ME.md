@@ -54,6 +54,7 @@ Se o servidor for acessível pela internet, libere **UDP e TCP** nessa porta no 
 - Na seção `[trafego]` (opcional), você pode ligar/desligar ou ajustar o tráfego AI simulado pelo servidor (`habilitado = true`, `max_veiculos = 40`, `raio_metros = 220`, `max_por_jogador = 24`).
 - Na seção `[estacionados]` (opcional), `habilitado = true` (padrão) faz todos os jogadores verem os mesmos carros parados e outros objetos sorteados do mapa (`_rand_` nos tiles); com `false`, cada jogador sorteia os seus.
 - Na seção `[carona]` (opcional), `habilitado = true` (padrão) deixa quem está a pé subir no ônibus de outro jogador com a porta aberta e viajar sentado; cada motorista pode recusar caronas e tirar passageiros no próprio jogo. Com `false`, ninguém pega carona.
+- Na seção `[falhas]` (opcional), `habilitado = true` faz os ônibus quebrarem com o uso. Vem desligado. Veja a seção 8.
 - Na seção `[diretorio]` (opcional), defina `publico = true` para aparecer automaticamente na **Lista Pública de Servidores** dentro do jogo (o `mp-servidor` envia heartbeats assinados com `identidade.key` para `https://diretorio.pbs-loader.tech` a cada 45 s). Se tiver domínio próprio, preencha `endereco_publico = "jogar.meuservidor.com"`.
 - Se algum ônibus usar modelo protegido (`.3ds.protonbus.c1`), o console avisa que ele ficou sem pacote visual automático. Nesse caso opcional, você pode exportá-lo no seu PC com o jogo:
   ```powershell
@@ -111,7 +112,26 @@ Digite os comandos no próprio console do servidor:
 
 ---
 
-## 8. Logs e operação
+## 8. Falhas do veículo
+
+Vêm desligadas. Para ligar, abra o `servidor.toml`, deixe a seção assim e reinicie o servidor (se ela não existir, acrescente no fim do arquivo):
+
+```toml
+[falhas]
+habilitado = true
+frequencia = "normal"      # "nunca", "rara", "normal" ou "frequente"
+desligadas = []            # por exemplo: ["pneu", "motor"]
+tempo_de_reparo = 100      # em %: 200 faz cada passo do conserto demorar o dobro
+```
+
+- Mudar só a `frequencia` não liga nada: quem liga é `habilitado = true`.
+- Nomes aceitos em `desligadas`: `superaquecimento`, `pneu`, `motor`, `vazamento_de_ar`, `porta`, `marcha`, `ar_condicionado` e `limpador`.
+- A regra do servidor vale para todos, no lugar da escolha de cada um. Cada jogador precisa do mod **PBSLoaderCommonFailuresSimulation**, no Modo avançado do launcher; quem não tem joga sem falhas.
+- Um jogador só conserta o ônibus de outro se o dono ligar "Aceitar mecânico" no jogo.
+
+---
+
+## 9. Logs e operação
 
 - Logs de sessão ficam em `logs/sessao-AAAAMMDD.jsonl` (JSON Lines, apenas acréscimo, com IP mascarado).
 - A cada minuto o console imprime jogadores conectados, banda UDP de entrada/saída e estatísticas do HTTP.
@@ -120,7 +140,7 @@ Digite os comandos no próprio console do servidor:
 
 ---
 
-## 9. Atualização automática
+## 10. Atualização automática
 
 A partir da versão 0.8.0, o servidor se atualiza sozinho pelas releases do projeto no GitHub. Quem está na 0.7.1 ou antes precisa baixar esta versão à mão uma última vez.
 
@@ -149,6 +169,6 @@ O usuário que roda o servidor precisa poder gravar na pasta de instalação.
 
 ---
 
-## 10. Licença e responsabilidade pelo conteúdo
+## 11. Licença e responsabilidade pelo conteúdo
 
 O `mp-servidor` apenas hospeda e distribui os mods de mapas e ônibus que **quem administra o servidor** escolheu preparar. Os créditos e links originais informados nos mods aparecem ao jogador na tela de Conteúdo do Servidor, mas **a responsabilidade por respeitar as licenças e autorizações dos criadores ao redistribuir mods é inteiramente de quem monta e opera o servidor**.

@@ -2,6 +2,40 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## Falhas do veículo e moderação (2026-12-24)
+
+Multiplayer 0.16.0 e mp-servidor 0.11.0 só conversam entre si: quem joga junto precisa atualizar junto. O Multiplayer e as falhas precisam da Utils 2.7.1 e da Interface 0.19.0.
+
+**PBSLoaderCommonFailuresSimulation 0.1.0** (novo, opcional)
+
+- **Oito falhas:** superaquecimento, pneu, motor, vazamento de ar, porta, câmbio, ar-condicionado e limpador. As peças gastam com a rodagem de cada ônibus. Só funciona em ônibus com física VPP.
+- **Vem desligado:** o jogador escolhe na tela de linha entre Desligadas, Raras, Normais e Frequentes. Na sala privada, quem cria a sala escolhe por todos. No servidor dedicado, quem decide é o `servidor.toml`.
+- **O motorista não sabe o que quebrou:** ele vê a temperatura do motor, uma luz de manutenção e sente o defeito dirigindo.
+- **Mecânico a pé:** a tecla V mostra as peças. Segure E para medir e trocar, com ferramentas, animação e som. Trocar roda pede macaco. Radiador, roda, motor, câmbio e ar só são trocados com o ônibus parado, desligado e com o freio de estacionamento puxado.
+- **Conserto entre jogadores:** quem liga "Aceitar mecânico" deixa os outros medirem e trocarem as peças do seu ônibus.
+
+**PBSLoaderCommonMultiplayer 0.16.0**
+
+- **Entrar a pé no ônibus dos outros:** com a porta aberta, dá para andar no corredor e ir junto na viagem.
+- **Moderação no servidor dedicado:** quem o dono do servidor nomeou moderador expulsa e bane pelo painel de jogadores (Ctrl+Alt+J). Quem é tirado vê o motivo e o prazo.
+- **Falhas na sala privada:** a escolha fica na tela de criar sala.
+
+**mp-servidor 0.11.0**
+
+- **Moderadores e banimento:** o console aceita `jogadores`, `op`, `deop`, `ops`, `expulsar`, `banir`, `desbanir` e `banidos`. O cargo e o banimento seguem a pessoa, mesmo se ela trocar de nome. Tudo fica em `moderacao.jsonl`.
+- **Falhas do veículo:** seção `[falhas]` no `servidor.toml`, desligada por padrão.
+- **Carros param para os ônibus** também no servidor dedicado, inclusive articulado ou atravessado na pista.
+
+**PBSLoaderCommonInterface 0.19.0**
+
+- **Painel de condução:** com as falhas ligadas, fica mais largo e mostra a temperatura do motor e a luz de manutenção. Sem elas, nada muda.
+- **`Selecao.TripChoices` e `DrivingPanel`:** um mod pode pôr escolhas na tela de linha e informar a temperatura e a luz do painel.
+
+**PBSLoaderCommonUtils 2.7.1**
+
+- **`Comandos.Motor(false)`** desliga o motor de ônibus com física VPP; antes ele pegava de novo.
+- **`BusWorkshop`:** liga o mod de falhas ao multiplayer sem um depender do outro.
+
 ## PBSLoaderCommonMultiplayer 0.15.0 / PBSLoaderCommonInterface 0.18.0 (2026-12-24)
 
 Atualize os dois juntos: os jogadores no mapa e os textos do tráfego dependem da Interface nova.

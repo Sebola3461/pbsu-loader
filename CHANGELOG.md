@@ -6,7 +6,7 @@ Cada componente tem versão e release próprios no GitHub, com a tag `<component
 
 Multiplayer 0.16.0 e mp-servidor 0.11.0 só conversam entre si: quem joga junto precisa atualizar junto. O Multiplayer e as falhas precisam da Utils 2.7.1 e da Interface 0.19.0.
 
-**PBSLoaderCommonFailuresSimulation 0.1.0** (novo, opcional)
+**PBSLoaderCommonFailuresSimulation 0.1.0** (novo, instalado pelo launcher junto com os outros)
 
 - **Oito falhas:** superaquecimento, pneu, motor, vazamento de ar, porta, câmbio, ar-condicionado e limpador. As peças gastam com a rodagem de cada ônibus. Só funciona em ônibus com física VPP.
 - **Vem desligado:** o jogador escolhe na tela de linha entre Desligadas, Raras, Normais e Frequentes. Na sala privada, quem cria a sala escolhe por todos. No servidor dedicado, quem decide é o `servidor.toml`.

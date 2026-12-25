@@ -126,7 +126,7 @@ tempo_de_reparo = 100      # em %: 200 faz cada passo do conserto demorar o dobr
 
 - Mudar só a `frequencia` não liga nada: quem liga é `habilitado = true`.
 - Nomes aceitos em `desligadas`: `superaquecimento`, `pneu`, `motor`, `vazamento_de_ar`, `porta`, `marcha`, `ar_condicionado` e `limpador`.
-- A regra do servidor vale para todos, no lugar da escolha de cada um. Cada jogador precisa do mod **PBSLoaderCommonFailuresSimulation**, no Modo avançado do launcher; quem não tem joga sem falhas.
+- A regra do servidor vale para todos, no lugar da escolha de cada um. Cada jogador precisa do mod **PBSLoaderCommonFailuresSimulation**, que o launcher instala; quem não tem joga sem falhas.
 - Um jogador só conserta o ônibus de outro se o dono ligar "Aceitar mecânico" no jogo.
 
 ---

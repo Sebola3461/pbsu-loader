@@ -92,7 +92,7 @@
       "repo": "Sebola3461/pbsu-loader",
       "tag": "pbsloadercommonfailuressimulation-v",
       "arquivo": "PBSLoaderCommonFailuresSimulation.zip",
-      "obrigatorio": false,
+      "obrigatorio": true,
       "dependencias": ["PBSLoaderCommonUtils", "PBSLoaderCommonInterface"],
       "versoesDoJogo": ["307"]
     }

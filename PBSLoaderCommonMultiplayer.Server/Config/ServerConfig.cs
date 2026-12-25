@@ -46,6 +46,9 @@ namespace PBSLoaderCommonMultiplayer.Server.Config
         public FailureConfig Failures { get; init; } = FailureConfig.Default;
 
         public string IdentityFile { get; init; } = "";
+
+        /// <summary>Moderadores e banidos (ADR-MP12), na mesma pasta da identidade: os dois precisam do mesmo cuidado e backup.</summary>
+        public string ModerationFile => Path.Combine(Path.GetDirectoryName(IdentityFile) ?? "", "moderacao.jsonl");
     }
 
     /// <summary>Como o servidor volta depois de trocar de versão; <see cref="Automatic"/> decide pelo ambiente (ADR-MP9).</summary>

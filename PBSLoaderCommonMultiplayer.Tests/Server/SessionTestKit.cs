@@ -7,6 +7,7 @@ using PBSLoaderCommonMultiplayer.Protocol.Messages;
 using PBSLoaderCommonMultiplayer.Protocol.Security;
 using PBSLoaderCommonMultiplayer.Server.Config;
 using PBSLoaderCommonMultiplayer.Server.Logging;
+using PBSLoaderCommonMultiplayer.Server.Moderation;
 using PBSLoaderCommonMultiplayer.Server.Session;
 using PBSLoaderCommonMultiplayer.Tests.Protocol;
 
@@ -16,10 +17,15 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
     {
         public readonly List<(int Peer, byte[] Packet, Delivery Delivery)> Sent = new();
         public readonly List<(int Peer, RejectReason Reason)> Disconnected = new();
+        public readonly List<Rejected> Notices = new();
 
         public void Send(int peerId, byte[] packet, Delivery delivery) => Sent.Add((peerId, packet, delivery));
 
-        public void Disconnect(int peerId, byte[] reason) => Disconnected.Add((peerId, Rejected.Decode(reason).Reason));
+        public void Disconnect(int peerId, byte[] reason)
+        {
+            Notices.Add(Rejected.Decode(reason));
+            Disconnected.Add((peerId, Notices[^1].Reason));
+        }
 
         public int MaxUnreliableBytesValue = 1000;
 
@@ -51,12 +57,14 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
         public readonly GameSession Session;
         public readonly ServerConfig Config;
         public long Now = 1_000;
+        public TimeSpan Elapsed;
         int _nextPeer = 1;
 
-        public SessionHarness(string password = "", int maxPlayers = 32, int maxPerAddress = 4, bool sharedMapRandom = true, bool rides = true)
+        public SessionHarness(string password = "", int maxPlayers = 32, int maxPerAddress = 4, bool sharedMapRandom = true, bool rides = true,
+            ModerationBook? moderation = null, ServerIdentity? identity = null)
         {
             Config = new ServerConfig("Teste", 7777, maxPlayers, maxPerAddress, password, "GraficosLab", "logs") { SharedMapRandom = sharedMapRandom, Rides = rides };
-            Session = new GameSession(Config, Transport, Log, () => new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc), Now);
+            Session = new GameSession(Config, Transport, Log, () => new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc) + Elapsed, Now, identity, moderation);
         }
 
         public static IPAddress Address(int last) => IPAddress.Parse($"10.0.0.{last}");
@@ -74,12 +82,20 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
 
         public byte[] NonceOf(int peer) => Challenge.Decode(Transport.To(peer, MessageType.Challenge).Last()).Nonce;
 
-        public int Join(string name = "Ana", string password = "", VehicleChoice? vehicle = null, IPAddress? address = null)
+        public int Join(string name = "Ana", string password = "", VehicleChoice? vehicle = null, IPAddress? address = null, PlayerIdentity? player = null)
         {
             int peer = Connect(name, address);
             byte[] proof = password.Length == 0 ? Array.Empty<byte>() : PasswordProof.Compute(PasswordProof.DeriveKey(password), NonceOf(peer));
-            Session.OnPacket(peer, new Join(proof, vehicle ?? MessageTests.Bus).Encode(), Now);
+            Session.OnPacket(peer, new Join(proof, vehicle ?? MessageTests.Bus, Prove(peer, player)).Encode(), Now);
             return peer;
+        }
+
+        /// <summary>A prova que o mod do jogador mandaria neste desafio; sem <paramref name="player"/>, de uma pessoa nova.</summary>
+        public PlayerProof Prove(int peer, PlayerIdentity? player = null)
+        {
+            if (player != null) return player.Prove(NonceOf(peer), Session.Identity.PublicKey);
+            using PlayerIdentity fresh = PlayerIdentity.Create(machineId: null);
+            return fresh.Prove(NonceOf(peer), Session.Identity.PublicKey);
         }
 
         public ushort IdOf(int peer) => Welcome.Decode(Transport.To(peer, MessageType.Welcome).Last()).PlayerId;

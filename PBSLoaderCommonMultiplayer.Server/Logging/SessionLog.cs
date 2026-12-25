@@ -16,7 +16,8 @@ namespace PBSLoaderCommonMultiplayer.Server.Logging
         [property: JsonPropertyName("address")] string? Address = null,
         [property: JsonPropertyName("vehicle")] string? Vehicle = null,
         [property: JsonPropertyName("reason")] string? Reason = null,
-        [property: JsonPropertyName("route")] string? Route = null);
+        [property: JsonPropertyName("route")] string? Route = null,
+        [property: JsonPropertyName("player_key")] string? PlayerKey = null);
 
     internal interface ISessionLog
     {

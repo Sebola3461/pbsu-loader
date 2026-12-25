@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using PBSLoaderCommonMultiplayer.Protocol.Messages;
+using PBSLoaderCommonMultiplayer.Server.Bots;
 using PBSLoaderCommonMultiplayer.Server.Config;
+using PBSLoaderCommonMultiplayer.Server.Moderation;
 using PBSLoaderCommonMultiplayer.Server.Transport;
 using Xunit;
 using ServerProgram = PBSLoaderCommonMultiplayer.Server.Program;
@@ -124,6 +128,77 @@ namespace PBSLoaderCommonMultiplayer.Tests.Server
             {
                 Directory.Delete(folder, true);
             }
+        }
+
+        [Fact]
+        public void OwnerCommandsActOnAConnectedPlayerAndSurviveARestart()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "mp-console-" + Guid.NewGuid());
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, "servidor.toml");
+            int port = FreeUdpPort();
+            File.WriteAllText(path, $"[servidor]\nporta = {port}\n[mapa]\nnome = \"GraficosLab\"");
+            var options = new Dictionary<string, string> { ["config"] = path };
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var typed = new BlockingCollection<string>();
+            var typedAfterRestart = new BlockingCollection<string>();
+            try
+            {
+                (int code, string output) = Capture(() =>
+                {
+                    Task player = Task.Run(async () =>
+                    {
+                        using var bot = new BotClient(1, "", System.Numerics.Vector3.Zero, 10);
+                        bot.Connect(new IPEndPoint(IPAddress.Loopback, port));
+                        await PollUntil(bot, () => bot.PlayerId != null, stop.Token);
+                        typed.Add("op robo01");
+                        typed.Add("banir robo01 7d batendo");
+                        await PollUntil(bot, () => bot.RejectedWith == RejectReason.Banned, stop.Token);
+                        stop.Cancel();
+                    });
+                    int result = ServerProgram.Serve(options, stop.Token, 60_000, input: new ConsoleInput(new TypedReader(typed), lineWaiting: null));
+                    player.Wait(5000);
+                    return result;
+                });
+                Assert.Equal(0, code);
+                Assert.Contains("robo01 agora é moderador", output);
+                Assert.Contains("robo01 banido, até", output);
+
+                using var again = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+                typedAfterRestart.Add("banidos");
+                (code, output) = Capture(() => ServerProgram.Serve(options, again.Token, 60_000, input: new ConsoleInput(new TypedReader(typedAfterRestart), lineWaiting: null)));
+                Assert.Equal(0, code);
+                Assert.Contains("batendo", output);
+
+                File.AppendAllText(Path.Combine(folder, "moderacao.jsonl"), "lixo\n");
+                (code, output) = Capture(() => ServerProgram.Serve(options, CancellationToken.None, 60_000));
+                Assert.Equal(1, code);
+                Assert.Contains("linha 4", output);
+            }
+            finally
+            {
+                typed.CompleteAdding();
+                typedAfterRestart.CompleteAdding();
+                Directory.Delete(folder, true);
+            }
+        }
+
+        static async Task PollUntil(BotClient bot, Func<bool> done, CancellationToken stop)
+        {
+            while (!done() && !stop.IsCancellationRequested)
+            {
+                bot.Update(Environment.TickCount64);
+                await Task.Delay(10, CancellationToken.None);
+            }
+        }
+
+        sealed class TypedReader : TextReader
+        {
+            readonly BlockingCollection<string> _typed;
+
+            public TypedReader(BlockingCollection<string> typed) => _typed = typed;
+
+            public override string? ReadLine() => _typed.TryTake(out string? line, Timeout.Infinite) ? line : null;
         }
 
         [Fact]

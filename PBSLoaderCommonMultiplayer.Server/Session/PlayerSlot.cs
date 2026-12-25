@@ -48,6 +48,11 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
         public byte[] Nonce { get; }
         public long ConnectedAtMs { get; }
         public SlotState State { get; set; } = SlotState.Pending;
+
+        /// <summary>Existe desde a entrada: ninguém entra sem provar a própria chave.</summary>
+        public KnownPlayer? Known { get; set; }
+        public byte[] PublicKey { get; set; } = System.Array.Empty<byte>();
+        public uint LastModerationSequence { get; set; }
         public VehicleChoice? Vehicle { get; set; }
         public string Sign { get; set; } = "";
 

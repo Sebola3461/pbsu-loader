@@ -16,7 +16,9 @@ namespace PBSLoaderCommonMultiplayer.Tests.Joining
         static readonly VehicleChoice Bus = new("Onibus A.ini", "Base.txt", 1);
 
         static JoinHandshake Handshake(string? password = null, byte[]? digest = null, long now = 0) =>
-            new("Ana", digest ?? Digest, password, Bus, now);
+            new("Ana", digest ?? Digest, password, Bus, now, player: Player);
+
+        static readonly PlayerIdentity Player = PlayerIdentity.Create(machineId: null);
 
         /// <summary>Conecta o handshake à sessão real e entrega o desafio; devolve o par e o que o cliente respondeu.</summary>
         static (int Peer, byte[]? Reply) Connect(SessionHarness h, JoinHandshake handshake)
@@ -44,6 +46,10 @@ namespace PBSLoaderCommonMultiplayer.Tests.Joining
             Assert.True(handshake.Finished);
             Assert.Equal("Bia", Assert.Single(handshake.Welcome!.Players).Name);
             Assert.Equal(2, h.Session.JoinedCount);
+            byte[] body = { 1, 2, 3 };
+            Assert.True(PlayerIdentity.VerifyRequest(Player.Prove(h.NonceOf(peer), h.Session.Identity.PublicKey).PublicKey, body, handshake.Sign(body),
+                h.NonceOf(peer), h.Session.Identity.PublicKey));
+            Assert.Throws<InvalidOperationException>(() => Handshake().Sign(body));
         }
 
         [Fact]

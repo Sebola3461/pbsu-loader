@@ -10,6 +10,7 @@ using PBSLoaderCommonMultiplayer.Protocol.Validation;
 using PBSLoaderCommonMultiplayer.Protocol.Wire;
 using PBSLoaderCommonMultiplayer.Server.Config;
 using PBSLoaderCommonMultiplayer.Server.Logging;
+using PBSLoaderCommonMultiplayer.Server.Moderation;
 using PBSLoaderCommonMultiplayer.Protocol.Traffic;
 
 namespace PBSLoaderCommonMultiplayer.Server.Session
@@ -54,12 +55,13 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
         bool _shutdown;
 
         public GameSession(ServerConfig config, ISessionTransport transport, ISessionLog log, Func<DateTime> utcNow, long nowMs,
-            ServerIdentity? identity = null)
+            ServerIdentity? identity = null, ModerationBook? moderation = null)
         {
             _config = config;
             _transport = transport;
             _log = log;
             _utcNow = utcNow;
+            _moderation = moderation ?? new ModerationBook(null, utcNow);
             _passwordKey = config.PasswordRequired ? PasswordProof.DeriveKey(config.Password) : Array.Empty<byte>();
             _ownsIdentity = identity == null;
             _identity = identity ?? ServerIdentity.Create();
@@ -137,12 +139,14 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
         }
 
         /// <summary>Tira o jogador com um código de motivo; o evento de desconexão que vem depois não acha mais o slot.</summary>
-        public bool Kick(int peerId, RejectReason reason)
+        public bool Kick(int peerId, RejectReason reason) => Kick(peerId, new Rejected(reason));
+
+        bool Kick(int peerId, Rejected notice)
         {
             if (!_slots.TryGetValue(peerId, out PlayerSlot? slot)) return false;
             Stats.Kicked++;
-            Log("kicked", slot, reason: reason.ToString());
-            _transport.Disconnect(peerId, new Rejected(reason).Encode());
+            Log("kicked", slot, reason: notice.Reason.ToString());
+            _transport.Disconnect(peerId, notice.Encode());
             Remove(slot);
             return true;
         }
@@ -163,6 +167,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
         {
             _slots.Remove(slot.PeerId);
             if (slot.State != SlotState.Joined) return;
+            RememberWhoLeft(slot);
             foreach (PlayerSlot other in _slots.Values) other.Relays.Remove(slot.PlayerId);
             AnnounceRideEnds(_rides.RemovePlayer(slot.PlayerId), actor: slot);
             _interiors.Forget(slot.PlayerId);
@@ -251,6 +256,10 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
                 case MessageType.WalkerAboard:
                     if (AdmitStream(slot, slot.WalkerBucket, nowMs)) HandleWalkerAboard(slot, WalkerAboard.Decode(packet));
                     break;
+                case MessageType.ModerationRequest:
+                    if (slot.ControlBucket.TryTake(nowMs)) HandleModerationRequest(slot, ModerationRequest.Decode(packet), IsSignedBy(slot, packet));
+                    else Fault(slot, nowMs, invalid: false);
+                    break;
                 case MessageType.ChatSend:
                     HandleChat(slot, ChatSend.Decode(packet), nowMs);
                     break;
@@ -287,8 +296,10 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
                 Kick(slot.PeerId, RejectReason.InvalidVehicle);
                 return;
             }
+            if (!AdmitIdentity(slot, join)) return;
 
             slot.PlayerId = AllocatePlayerId();
+            slot.Known = slot.Known! with { PlayerId = slot.PlayerId };
             slot.Vehicle = join.Vehicle;
             slot.State = SlotState.Joined;
             List<PlayerDescriptor> others = Joined().Where(s => s != slot).Select(s => s.Describe()).ToList();
@@ -304,6 +315,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             SendRidesTo(slot);
             SendWorkshopsTo(slot);
             Broadcast(new PlayerJoined(slot.Describe()).Encode(), except: slot);
+            SendRolesTo(slot);
             Log("joined", slot);
         }
 
@@ -601,7 +613,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Session
             _log.Write(new SessionEvent(
                 _utcNow(), operation, playerId, slot?.Name,
                 where == null ? null : AddressMasking.Mask(where),
-                slot?.Vehicle?.VehicleId, reason, slot?.Route));
+                slot?.Vehicle?.VehicleId, reason, slot?.Route, slot?.Known?.Key));
         }
     }
 }

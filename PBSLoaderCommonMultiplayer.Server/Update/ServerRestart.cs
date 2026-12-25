@@ -63,7 +63,8 @@ namespace PBSLoaderCommonMultiplayer.Server.Update
         /// devolve os arquivos da versão anterior pelo <paramref name="rollBack"/> e relança.
         /// </summary>
         public static int Supervise(Func<ProcessStartInfo> startInfo, CancellationToken stop, Action<string> info,
-            Func<bool> hasPendingSwap, Func<bool> rollBack, int childShutdownGraceMs = ChildShutdownGraceMs)
+            Func<bool> hasPendingSwap, Func<bool> rollBack, int childShutdownGraceMs = ChildShutdownGraceMs,
+            Action<Process>? started = null)
         {
             int failedStarts = 0;
             while (true)
@@ -71,7 +72,10 @@ namespace PBSLoaderCommonMultiplayer.Server.Update
                 info("[Atualização] reiniciando o servidor.");
                 int code;
                 using (Process child = Process.Start(startInfo()) ?? throw new InvalidOperationException("o processo do servidor não iniciou"))
+                {
+                    started?.Invoke(child);
                     code = WaitForChild(child, stop, childShutdownGraceMs);
+                }
                 if (stop.IsCancellationRequested) return code;
                 if (code == ExitCode)
                 {

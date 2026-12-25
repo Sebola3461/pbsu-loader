@@ -13,6 +13,7 @@ using PBSLoaderCommonMultiplayer.Server.Config;
 using PBSLoaderCommonMultiplayer.Server.Content;
 using PBSLoaderCommonMultiplayer.Server.Listing;
 using PBSLoaderCommonMultiplayer.Server.Logging;
+using PBSLoaderCommonMultiplayer.Server.Moderation;
 using PBSLoaderCommonMultiplayer.Protocol.Traffic;
 using PBSLoaderCommonMultiplayer.Server.Transport;
 using PBSLoaderCommonMultiplayer.Server.Update;
@@ -89,21 +90,24 @@ namespace PBSLoaderCommonMultiplayer.Server
                 stop.Cancel();
             });
             UpdateEnvironment updates = UpdateEnvironment.Detect();
-            int code = Serve(options, stop.Token, PeriodicReport.EveryMinuteMs, updates);
+            ConsoleInput input = ConsoleInput.Start();
+            int code = Serve(options, stop.Token, PeriodicReport.EveryMinuteMs, updates, input);
             if (code != ServerRestart.ExitCode || updates.RestartRequested != RestartMode.Relaunch || stop.IsCancellationRequested) return code;
             string processPath = Environment.ProcessPath ?? "dotnet";
             UpdateInstaller supervisor = NewInstaller(updates);
-            return ServerRestart.Supervise(() => ServerRestart.ChildStartInfo(processPath, typeof(Program).Assembly.Location, args),
+            return ServerRestart.Supervise(() => input.HandOver(ServerRestart.ChildStartInfo(processPath, typeof(Program).Assembly.Location, args)),
                 stop.Token, Console.WriteLine,
                 () => supervisor.HasPendingSwap,
-                () => Guarded(() => supervisor.RollBackPending("caiu antes de abrir a porta"), false));
+                () => Guarded(() => supervisor.RollBackPending("caiu antes de abrir a porta"), false),
+                started: input.ForwardTo);
         }
 
         /// <summary>
         /// Sem <paramref name="updates"/> o atualizador fica de fora (testes e ferramentas). Devolve
         /// <see cref="ServerRestart.ExitCode"/> quando sai para trocar de versão.
         /// </summary>
-        internal static int Serve(Dictionary<string, string> options, CancellationToken stop, long reportEveryMs, UpdateEnvironment? updates = null)
+        internal static int Serve(Dictionary<string, string> options, CancellationToken stop, long reportEveryMs, UpdateEnvironment? updates = null,
+            ConsoleInput? input = null)
         {
             // A subida da versão pendente conta antes de ler o servidor.toml: uma versão que recusa a config também volta atrás.
             UpdateInstaller? installer = updates == null ? null : NewInstaller(updates);
@@ -139,6 +143,11 @@ namespace PBSLoaderCommonMultiplayer.Server
                 Console.Error.WriteLine($"Não deu para carregar a identidade do servidor ({config.IdentityFile}): {e.Message}");
                 return 1;
             }
+            if (LoadModeration(config) is not { } moderation)
+            {
+                identity.Dispose();
+                return 1;
+            }
             Version? swapTo = null;
             using (identity)
             {
@@ -146,7 +155,9 @@ namespace PBSLoaderCommonMultiplayer.Server
                 if (!TryStartContent(config, catalog, out ContentHttpHost? http)) return 1;
                 try
                 {
-                    using var host = new RelayHost(config, log, identity);
+                    using var host = new RelayHost(config, log, identity, moderation);
+                    host.Session.ModerationNotice = Console.WriteLine;
+                    var console = new ServerConsole(host.Session, Console.WriteLine);
                     if (config.Traffic.Enabled && config.Content.MapFolder.Length > 0 && config.MapName.Length > 0)
                     {
                         MapTrafficGraph graph = MapTrafficLoader.Load(config.Content.MapFolder, config.MapName);
@@ -168,7 +179,7 @@ namespace PBSLoaderCommonMultiplayer.Server
                         Console.Error.WriteLine($"Não deu para abrir o servidor: {e.Message} (outro servidor na mesma porta?).");
                         return 1;
                     }
-                    Console.WriteLine($"Servidor \"{config.ServerName}\" na porta UDP {host.Port}, mapa {config.MapName}, até {config.MaxPlayers} jogadores. Identidade: {identity.ShortFingerprint}. Ctrl+C encerra.");
+                    Console.WriteLine($"Servidor \"{config.ServerName}\" na porta UDP {host.Port}, mapa {config.MapName}, até {config.MaxPlayers} jogadores. Identidade: {identity.ShortFingerprint}. Ctrl+C encerra; \"ajuda\" mostra os comandos.");
                     using DirectoryAnnouncer? announcer = config.Directory.Public
                         ? new DirectoryAnnouncer(config, host.Port, identity, () => host.Session.JoinedCount, () => catalog.Latest?.Digest,
                             Console.WriteLine, Console.Error.WriteLine)
@@ -181,6 +192,7 @@ namespace PBSLoaderCommonMultiplayer.Server
                     var activity = new ConnectionActivity(host, http?.Stats);
                     host.Run(loopStop.Token, nowMs =>
                     {
+                        while (input != null && input.TryRead(out string command)) console.Execute(command);
                         report.MaybePrint(nowMs);
                         if (updateService?.ShouldRestart(activity.Count(), nowMs) != true) return;
                         swapTo = updateService.ReadyVersion;
@@ -201,6 +213,23 @@ namespace PBSLoaderCommonMultiplayer.Server
             }
             Console.WriteLine("Encerrando.");
             return 0;
+        }
+
+        /// <summary>Null impede a subida: sem o histórico, os banidos entrariam e os moderadores perderiam o cargo.</summary>
+        static ModerationBook? LoadModeration(ServerConfig config)
+        {
+            try
+            {
+                ModerationHistory history = ModerationHistory.Open(config.ModerationFile);
+                if (history.DroppedLine != null)
+                    Console.WriteLine($"AVISO: a última linha de {config.ModerationFile} estava pela metade e foi descartada: {history.DroppedLine}");
+                return new ModerationBook(history, () => DateTime.UtcNow);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                Console.Error.WriteLine($"Não deu para ler os moderadores e banidos ({config.ModerationFile}): {e.Message}. Corrija a linha ou volte o backup.");
+                return null;
+            }
         }
 
         static UpdateInstaller NewInstaller(UpdateEnvironment updates) =>

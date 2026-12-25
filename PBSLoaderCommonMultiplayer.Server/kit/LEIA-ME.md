@@ -88,7 +88,30 @@ Na primeira execução, o servidor gera uma chave criptográfica própria (**ECD
 
 ---
 
-## 7. Logs e operação
+## 7. Moderadores e banimento
+
+Digite os comandos no próprio console do servidor:
+
+| Comando | O que faz |
+|---|---|
+| `jogadores` | mostra quem está no servidor e quem saiu há pouco, com um número para cada um |
+| `op <nome>` / `deop <nome>` | dá ou tira o cargo de moderador |
+| `ops` | lista os moderadores |
+| `expulsar <nome> [motivo]` | tira o jogador, que pode entrar de novo |
+| `banir <nome> [30m\|12h\|7d] [motivo]` | bane pelo prazo; sem prazo, é permanente |
+| `desbanir <nome>` | desfaz um banimento |
+| `banidos` | lista os banidos, com prazo e motivo |
+
+- No lugar do nome vale o número da lista: `banir #3 7d batendo nos outros`. Quem já saiu só pode ser banido pelo número.
+- **O moderador expulsa e bane pelo jogo**, no painel de jogadores (`Ctrl+Alt+J`), clicando no nome. Ele não mexe em outro moderador nem desfaz banimento; isso é só pelo console.
+- **O cargo e o banimento seguem a pessoa, não o nome.** O mod do jogador tem uma chave própria e prova que é dele a cada entrada, então trocar de nome não muda nada. Quem formata o PC ou troca de computador vira outra pessoa para o servidor, e você precisa dar o cargo de novo.
+- O banimento também reconhece o computador, para quem apaga a chave. Um mod adulterado consegue escapar dele.
+- Tudo fica em `moderacao.jsonl`, na mesma pasta da `identidade.key`: quem fez, quando, com quem e por quê. **Faça backup dos dois juntos.** Se o arquivo estragar, o servidor não sobe e diz qual linha corrigir.
+- Sem console (systemd, Docker sem `-i`), o servidor funciona, mas não recebe comandos. Quem já é moderador continua agindo pelo jogo.
+
+---
+
+## 8. Logs e operação
 
 - Logs de sessão ficam em `logs/sessao-AAAAMMDD.jsonl` (JSON Lines, apenas acréscimo, com IP mascarado).
 - A cada minuto o console imprime jogadores conectados, banda UDP de entrada/saída e estatísticas do HTTP.
@@ -97,7 +120,7 @@ Na primeira execução, o servidor gera uma chave criptográfica própria (**ECD
 
 ---
 
-## 8. Atualização automática
+## 9. Atualização automática
 
 A partir da versão 0.8.0, o servidor se atualiza sozinho pelas releases do projeto no GitHub. Quem está na 0.7.1 ou antes precisa baixar esta versão à mão uma última vez.
 
@@ -105,7 +128,7 @@ A partir da versão 0.8.0, o servidor se atualiza sozinho pelas releases do proj
 - A troca acontece quando o servidor fica **10 minutos sem ninguém conectado nem baixando conteúdo**, ou na próxima vez que você subir o servidor. Os arquivos da versão anterior ficam em `anterior/`.
 - Se a versão nova não chegar a abrir a porta, o servidor volta sozinho para a anterior e não tenta mais aquela versão.
 - Cada troca fica registrada em `atualizacao/historico.jsonl`.
-- `servidor.toml`, `identidade.key`, `mods/`, `conteudo/` e `logs/` nunca são tocados.
+- `servidor.toml`, `identidade.key`, `moderacao.jsonl`, `mods/`, `conteudo/` e `logs/` nunca são tocados.
 
 Configure na seção `[atualizacao]` do `servidor.toml`: `habilitado = false` desliga, `verificar_a_cada_horas` e `minutos_vazio` ajustam os tempos, e `reinicio` diz como o servidor volta depois da troca:
 
@@ -126,6 +149,6 @@ O usuário que roda o servidor precisa poder gravar na pasta de instalação.
 
 ---
 
-## 9. Licença e responsabilidade pelo conteúdo
+## 10. Licença e responsabilidade pelo conteúdo
 
 O `mp-servidor` apenas hospeda e distribui os mods de mapas e ônibus que **quem administra o servidor** escolheu preparar. Os créditos e links originais informados nos mods aparecem ao jogador na tela de Conteúdo do Servidor, mas **a responsabilidade por respeitar as licenças e autorizações dos criadores ao redistribuir mods é inteiramente de quem monta e opera o servidor**.

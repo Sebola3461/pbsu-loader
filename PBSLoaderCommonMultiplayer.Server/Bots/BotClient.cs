@@ -14,6 +14,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Bots
         readonly EventBasedNetListener _listener = new();
         readonly NetManager _net;
         readonly string _password;
+        readonly PlayerIdentity _player;
         readonly Vector3 _center;
         readonly float _radius;
         readonly float _phase;
@@ -25,6 +26,7 @@ namespace PBSLoaderCommonMultiplayer.Server.Bots
         {
             Index = index;
             _password = password;
+            _player = PlayerIdentity.Create(machineId: null);
             _center = center;
             _radius = radius;
             _phase = index * 0.7f;
@@ -82,7 +84,8 @@ namespace PBSLoaderCommonMultiplayer.Server.Bots
                     byte[] proof = challenge.PasswordRequired
                         ? PasswordProof.Compute(PasswordProof.DeriveKey(_password), challenge.Nonce)
                         : Array.Empty<byte>();
-                    _server!.Send(new Join(proof, new VehicleChoice("robo.ini", "robo.txt", 2)).Encode(), DeliveryMethod.ReliableOrdered);
+                    _server!.Send(new Join(proof, new VehicleChoice("robo.ini", "robo.txt", 2),
+                        _player.Prove(challenge.Nonce, challenge.ServerPublicKey)).Encode(), DeliveryMethod.ReliableOrdered);
                     break;
                 case MessageType.Welcome:
                     PlayerId = Welcome.Decode(packet).PlayerId;
@@ -104,6 +107,10 @@ namespace PBSLoaderCommonMultiplayer.Server.Bots
                 RejectedWith = Rejected.Decode(info.AdditionalData.GetRemainingBytesSpan()).Reason;
         }
 
-        public void Dispose() => _net.Stop(true);
+        public void Dispose()
+        {
+            _net.Stop(true);
+            _player.Dispose();
+        }
     }
 }

@@ -489,6 +489,25 @@ namespace PBSLoaderCommonUtils.Partida
             _ultimoChao = pe;
         }
 
+        internal static void PorEm(WalkableBus bus, Vector3 pe, Vector3 olharPara)
+        {
+            if (!Andando) return;
+            var mira = olharPara - (pe + Vector3.up * AndarAPe.AlturaOlhos.Value);
+            float yaw = Mathf.Atan2(mira.x, mira.z) * Mathf.Rad2Deg;
+            if (bus == null)
+            {
+                PorNoChao(pe);
+                _yaw = yaw;
+            }
+            else
+            {
+                _cc.enabled = false;
+                _vy = 0f;
+                (_bus, _local, _velLocal, _yawLocal) = (bus, pe, Vector3.zero, yaw);
+            }
+            _pitch = -Mathf.Asin(mira.normalized.y) * Mathf.Rad2Deg;
+        }
+
         // Pela porta mais perto em que haja lugar, aberta ou não: o dono pode ter fechado tudo com alguém dentro.
         static void SairDoOutroOnibus()
         {

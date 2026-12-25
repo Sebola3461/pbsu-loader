@@ -42,6 +42,9 @@ namespace PBSLoaderCommonUtils.Partida
         /// <summary>Para onde se olha em relação à frente do ônibus, em graus; só vale dentro de um.</summary>
         public static float LocalYawDegrees => Pedestre.LocalYaw;
 
+        /// <summary>O ônibus do jogador, ou null sem ônibus.</summary>
+        public static WalkableBus OwnBus => Interior.Local;
+
         /// <summary>Por onde dá para andar no ônibus do jogador, ou null sem ônibus. Muda de instância quando o ônibus muda.</summary>
         public static InteriorMap OwnInterior => Interior.Map;
 
@@ -81,6 +84,12 @@ namespace PBSLoaderCommonUtils.Partida
 
         /// <summary>Direção no mundo em que se anda sem teclado, para os autotestes. Null devolve o controle ao jogador.</summary>
         public static Vector3? ScriptedHeading { get; set; }
+
+        /// <summary>
+        /// Põe quem está a pé em <paramref name="feet"/>, olhando para <paramref name="lookAt"/>, para os autotestes. Com
+        /// <paramref name="bus"/>, dentro dele e em coordenadas dele; sem, na rua e em coordenadas do mundo.
+        /// </summary>
+        public static void Stand(WalkableBus bus, Vector3 feet, Vector3 lookAt) => Pedestre.PorEm(bus, feet, lookAt);
 
         /// <summary>Alterna entre dirigir e andar a pé (mesma ação do atalho configurado).</summary>
         public static void Alternar()

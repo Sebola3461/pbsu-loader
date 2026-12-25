@@ -333,6 +333,14 @@ if (AndarAPe.InteractHeld) progresso += Time.deltaTime / 5f;
 raiz do ônibus, um `InteriorMap` (carroceria, caminhos dos passageiros e portas) e a função que diz se a porta está aberta.
 `AndarAPe.GuestBus` diz em qual deles o jogador está. Tire com `RemoveGuestBus` antes de destruir o objeto.
 
+`BusWorkshop` liga o mod de falhas ao Multiplayer sem um depender do outro:
+
+- o de falhas preenche `OwnSheet` (a ficha do ônibus do jogador) e `RepairOwn` (outro jogador trocou uma peça);
+- o Multiplayer publica um `GuestWorkshop` por ônibus com `Add`/`Remove` e põe em `SessionRules` as regras da sala.
+
+A `WorkshopSheet` leva a leitura de cada peça, nunca qual delas quebrou. `GuestWorkshop.Repair(tipo, índice)` pede a troca ao
+dono, e a resposta chega no evento `Answered`. Sem um dos dois mods, o lado dele fica vazio e o outro continua funcionando.
+
 ## Mídia: texturas, sons e modelos
 
 `Midia.Carregar` usa os mesmos carregadores que o jogo usa nos mods de ônibus e mapa, então os formatos e a cache de

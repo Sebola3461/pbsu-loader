@@ -27,6 +27,8 @@ namespace PBSLoaderCommonFailuresSimulation.Core.Repair
             return new PartReading(low + (high - low) * random.NextDouble(), scale.Normal);
         }
 
+        public static double NormalOf(PartKind kind) => ScaleOf(kind).Normal;
+
         static Scale ScaleOf(PartKind kind) => kind switch
         {
             // Vazão do radiador, L/min.

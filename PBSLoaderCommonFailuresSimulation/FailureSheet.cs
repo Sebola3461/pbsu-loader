@@ -6,6 +6,7 @@ using PBSLoaderCommonInterface;
 using PBSLoaderCommonInterface.Localization;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Interface;
+using PBSLoaderCommonUtils.Partida;
 using PBSLoaderCommonUtils.Simulacao;
 
 namespace PBSLoaderCommonFailuresSimulation
@@ -62,12 +63,18 @@ namespace PBSLoaderCommonFailuresSimulation
                 panel.Valor(FailureTexts.SystemName(kind), () => KmSinceService(failure));
             }
             panel.Secao(UiText.Get("failures.sheet.history")).Texto(History)
+                .Secao(UiText.Get("failures.sheet.multiplayer")).Preferencia(_settings.AcceptsMechanicEntry)
                 .Secao(UiText.Get("failures.pref.frequency"))
+                .Se(() => BusWorkshop.SessionRules != null)
+                .Alerta(SessionRules, NivelAlerta.Info)
+                .FimSe()
+                .Se(() => BusWorkshop.SessionRules == null)
                 .Valor(UiText.Get("failures.sheet.frequency_now"), () => FailureTexts.FrequencyName(_settings.Frequency))
                 .Botoes(
                     (FailureTexts.FrequencyName(FailureFrequency.Rare), () => _settings.Frequency = FailureFrequency.Rare),
                     (FailureTexts.FrequencyName(FailureFrequency.Normal), () => _settings.Frequency = FailureFrequency.Normal),
-                    (FailureTexts.FrequencyName(FailureFrequency.Frequent), () => _settings.Frequency = FailureFrequency.Frequent));
+                    (FailureTexts.FrequencyName(FailureFrequency.Frequent), () => _settings.Frequency = FailureFrequency.Frequent))
+                .FimSe();
             if (!testButtons) return;
             panel.Secao(UiText.Get("failures.sheet.test"));
             foreach (FailureKind kind in FailureKinds.All)
@@ -85,7 +92,19 @@ namespace PBSLoaderCommonFailuresSimulation
         string History()
         {
             if (_session.History.Count == 0) return UiText.Get("failures.sheet.no_history");
-            return string.Join("\n", _session.History.Reverse().Take(HistoryLines).Select(r => $"{r.At.LocalDateTime:g}   {FailureTexts.PartName(new VehiclePart(r.Part, r.Index))}"));
+            return string.Join("\n", _session.History.Reverse().Take(HistoryLines).Select(HistoryLine));
+        }
+
+        static string HistoryLine(ServiceRecord record)
+        {
+            string line = $"{record.At.LocalDateTime:g}   {FailureTexts.PartName(new VehiclePart(record.Part, record.Index))}";
+            return record.Author == FailureSession.LocalAuthor ? line : $"{line} ({record.Author})";
+        }
+
+        string SessionRules()
+        {
+            FailureRules rules = _settings.Rules;
+            return rules.IsActive ? UiText.Format("failures.sheet.session_rules", FailureTexts.FrequencyName(rules.Frequency)) : UiText.Get("failures.sheet.session_off");
         }
 
         void Frame()

@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using MelonLoader;
 using MelonLoader.Utils;
@@ -28,7 +27,7 @@ namespace PBSLoaderCommonFailuresSimulation
     {
         const string Flag = "--pbsloadercommonfailuressimulation-autoteste";
         const string Owner = PBSLoaderCommonFailuresSimulationMod.ModName + ".Teste";
-        const float DriveSeconds = 6f, StopSeconds = 4f, DriveThrottle = 0.5f, ClutchSeconds = 1f, WorkTimeMultiplier = 0.2f, EyeHeight = 1.55f, WorkingMetres = 1.3f;
+        const float DriveSeconds = 6f, StopSeconds = 4f, DriveThrottle = 0.5f, ClutchSeconds = 1f, WorkTimeMultiplier = 0.2f, WorkingMetres = 1.3f;
 
         readonly FailureSession _session;
         readonly MechanicView _mechanic;
@@ -171,15 +170,15 @@ namespace PBSLoaderCommonFailuresSimulation
             float full = Ar.Pressao;
             if (!Provoke(FailureKind.AirLeak)) yield break;
             yield return new WaitForSeconds(13f);
-            Check(!_mechanic.LeakPlaying, "do banco não se ouve o vazamento");
+            Check(!_mechanic.LeakPlaying(Veiculo.Raiz), "do banco não se ouve o vazamento");
             AndarAPe.Descer();
             yield return new WaitForSeconds(2f);
             float leaking = Ar.Pressao;
-            Check(_mechanic.LeakPlaying, "a pé se ouve o vazamento");
+            Check(_mechanic.LeakPlaying(Veiculo.Raiz), "a pé se ouve o vazamento");
             Check(leaking < full - 0.2f, $"pressão cai com o vazamento ({full:0.00} -> {leaking:0.00} bar em 15 s)");
             _session.Repair(FailureKind.AirLeak);
             yield return new WaitForSeconds(0.5f);
-            Check(!_mechanic.LeakPlaying, "o chiado para no conserto");
+            Check(!_mechanic.LeakPlaying(Veiculo.Raiz), "o chiado para no conserto");
             AndarAPe.Subir(true);
             yield return new WaitForSeconds(8f);
             Check(Ar.Pressao > leaking, $"pressão sobe depois do conserto ({Ar.Pressao:0.00} bar)");
@@ -446,44 +445,25 @@ namespace PBSLoaderCommonFailuresSimulation
 
         PartSpot SpotOf(VehiclePart part) => _mechanic.Bus!.Spots.First(s => s.Part == part);
 
-        /// <summary>
-        /// Põe o jogador do lado de fora, de frente para a peça. O andar a pé não tem comando público de posição, então o
-        /// teste escreve nos campos internos dele.
-        /// </summary>
+        /// <summary>Põe o jogador de frente para a peça, dentro ou fora do ônibus conforme o lado dela.</summary>
         void Look(PartSpot spot, float metres = WorkingMetres, float sideways = 0f)
         {
             Transform root = _mechanic.Bus!.Root;
             Bounds body = AndarAPe.BodyBounds;
             Vector3 center = spot.Box.Center.ToUnity();
-            Type walker = typeof(AndarAPe).Assembly.GetType("PBSLoaderCommonUtils.Partida.Pedestre")!;
-            PropertyInfo ownBus = typeof(AndarAPe).Assembly.GetType("PBSLoaderCommonUtils.Partida.Interior")!.GetProperty("Local", BindingFlags.Static | BindingFlags.NonPublic)!;
-            FieldInfo Field(string name) => walker.GetField(name, BindingFlags.Static | BindingFlags.NonPublic)!;
-            bool inside = _hasAisle && PartLayout.OutwardOf(spot.Box, body.center.ToNumerics()).Y != 0f;
-            var controller = (CharacterController)Field("_cc").GetValue(null)!;
-            controller.enabled = false;
-            Field("_bus").SetValue(null, inside ? ownBus.GetValue(null) : null);
-            if (inside)
+            Vector3 outward = PartLayout.OutwardOf(spot.Box, body.center.ToNumerics()).ToUnity();
+            if (_hasAisle && outward.y != 0f)
             {
-                Vector3 floor = root.InverseTransformPoint(AndarAPe.PosicaoPe);
+                float floor = root.InverseTransformPoint(AndarAPe.PosicaoPe).y;
                 float ahead = center.z > body.center.z ? 1f : -1f, away = center.y > body.center.y ? 0.9f : 1.3f;
-                var stand = new Vector3(center.x, floor.y, center.z - ahead * away);
-                Field("_local").SetValue(null, stand);
-                Field("_yawLocal").SetValue(null, ahead > 0f ? 0f : 180f);
-                Field("_pitch").SetValue(null, -Mathf.Atan2(center.y - floor.y - EyeHeight, away) * Mathf.Rad2Deg);
+                AndarAPe.Stand(AndarAPe.OwnBus, new Vector3(center.x, floor, center.z - ahead * away), center);
                 return;
             }
             bool atTheEnds = Mathf.Abs(center.z - body.min.z) < 0.3f || Mathf.Abs(center.z - body.max.z) < 0.3f;
-            Vector3 outward = atTheEnds ? new Vector3(0f, 0f, Mathf.Sign(center.z - body.center.z)) : new Vector3(Mathf.Sign(center.x - body.center.x), 0f, 0f);
+            outward = atTheEnds ? new Vector3(0f, 0f, Mathf.Sign(center.z - body.center.z)) : new Vector3(Mathf.Sign(center.x - body.center.x), 0f, 0f);
             Vector3 feet = center + outward * metres + Vector3.Cross(Vector3.up, outward) * sideways;
             feet.y = 0.05f;
-            Vector3 world = root.TransformPoint(feet);
-            Vector3 gaze = root.TransformPoint(center) - (world + Vector3.up * EyeHeight);
-
-            ((GameObject)Field("_corpo").GetValue(null)!).transform.position = world;
-            controller.enabled = true;
-            Field("_vel").SetValue(null, Vector3.zero);
-            Field("_yaw").SetValue(null, Mathf.Atan2(gaze.x, gaze.z) * Mathf.Rad2Deg);
-            Field("_pitch").SetValue(null, -Mathf.Asin(gaze.normalized.y) * Mathf.Rad2Deg);
+            AndarAPe.Stand(null, root.TransformPoint(feet), root.TransformPoint(center));
         }
 
         IEnumerator Screenshot(string name)

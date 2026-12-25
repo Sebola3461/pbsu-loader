@@ -1370,3 +1370,18 @@ native.pause_help	Continue segurando ALT para o menu.\nPara dirigir: E, M, . (po
 native.vsync_description	O Vsync tenta estabilizar os fps em 30/60/90 quando possível. Para uma melhor experiência, recomendamos completo com vsync. Para testes de desempenho, completo sem vsync e sem limite de fps (999+).		Vsync tries to hold the fps at 30/60/90 when possible. For the best experience, we recommend Full with vsync. For performance tests, Full without vsync and no fps limit (999+).	El Vsync intenta estabilizar los fps en 30/60/90 cuando es posible. Para una mejor experiencia, recomendamos Completo con vsync. Para pruebas de rendimiento, Completo sin vsync y sin límite de fps (999+).
 native.map_loaded_in	Mapa carregado em {0}s ({1} minutos).	Map loaded in {0}s ({1} minutes).	Map loaded in {0}s ({1} minutes).	Mapa cargado en {0}s ({1} minutos).
 native.skins_folder	Pasta das skins: {0}		Skins folder: {0}	Carpeta de las skins: {0}
+failures.pref.accepts_mechanic	Aceitar mecânico		Accept mechanics	Aceptar mecánico
+failures.pref.accepts_mechanic_hint	No multiplayer, outros jogadores podem medir e trocar as peças do seu ônibus.		In multiplayer, other players can measure and replace the parts of your bus.	En el multijugador, otros jugadores pueden medir y cambiar las piezas de tu autobús.
+failures.sheet.multiplayer	Multiplayer		Multiplayer	Multijugador
+failures.sheet.session_rules	O servidor define as falhas desta sessão. Frequência: {0}.		The server sets the failures of this session. Frequency: {0}.	El servidor define las fallas de esta sesión. Frecuencia: {0}.
+failures.sheet.session_off	O servidor desligou as falhas nesta sessão.		The server turned failures off for this session.	El servidor desactivó las fallas en esta sesión.
+failures.notice.visitor	{0} trocou uma peça do seu ônibus		{0} replaced a part of your bus	{0} cambió una pieza de tu autobús
+failures.notice.visitor_detail	A ficha do veículo mostra qual foi.		The vehicle sheet shows which one.	La ficha del vehículo muestra cuál fue.
+failures.mechanic.not_accepted	{0} não está aceitando mecânico		{0} is not accepting mechanics	{0} no está aceptando mecánicos
+failures.mechanic.not_accepted_hint	Quem dirige liga "Aceitar mecânico" na ficha do veículo.		The driver turns on "Accept mechanics" in the vehicle sheet.	Quien conduce activa "Aceptar mecánico" en la ficha del vehículo.
+failures.mechanic.refused	Peça não trocada: {0}		Part not replaced: {0}	Pieza no cambiada: {0}
+failures.mechanic.refused_unsecured	O ônibus precisa ficar parado, com motor desligado e freio de mão puxado.		The bus must stay stopped, with the engine off and the parking brake on.	El autobús debe quedar parado, con el motor apagado y el freno de mano puesto.
+failures.mechanic.refused_far	Você estava longe da peça.		You were too far from the part.	Estabas lejos de la pieza.
+failures.mechanic.refused_soon	Espere alguns segundos entre um conserto e outro.		Wait a few seconds between repairs.	Espera unos segundos entre una reparación y otra.
+failures.mechanic.refused_owner	O dono do ônibus não aceita mais mecânico.		The owner of the bus no longer accepts mechanics.	El dueño del autobús ya no acepta mecánicos.
+mp.players.needs_mechanic	precisa de mecânico		needs a mechanic	necesita un mecánico

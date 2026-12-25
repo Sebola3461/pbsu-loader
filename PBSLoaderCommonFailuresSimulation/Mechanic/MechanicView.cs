@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using PBSLoaderCommonFailuresSimulation.Core.Repair;
 using PBSLoaderCommonInterface.Localization;
 using PBSLoaderCommonUtils;
 using PBSLoaderCommonUtils.Entrada;
 using PBSLoaderCommonUtils.Interface;
 using PBSLoaderCommonUtils.Partida;
+using PBSLoaderCommonUtils.Veiculos;
 using UnityEngine;
 
 namespace PBSLoaderCommonFailuresSimulation.Mechanic
@@ -15,8 +17,10 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
     /// </summary>
     internal sealed class MechanicView : IDisposable
     {
+        static readonly VehiclePart AirSystem = new(PartKind.AirSystem, 0);
         const string NoticeId = "mechanic";
         const float NoticeSeconds = 8f;
+        const float OpenMetres = 8f, CloseMetres = 14f;
 
         readonly FailureSession _session;
         readonly Atalho _toggleKey;
@@ -24,9 +28,12 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         readonly PartAnimator _animator = new();
         readonly RepairSounds _sounds = new();
         readonly ToolView _tools = new();
-        readonly LeakSound _leak = new();
-        IServicedBus? _bus, _leakingBus;
+        readonly LeakSounds _leaks = new();
+        IServicedBus? _bus;
+        Transform? _lastWorkedOn;
+        Vector3? _ownTank;
         PartMarkers? _markers;
+        readonly List<(Transform Root, Vector3 Tank, float Loudness)> _leakingNow = new();
         bool _walking;
 
         public MechanicView(FailureSession session)
@@ -37,7 +44,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             Sdk.Quadro += Frame;
         }
 
-        /// <summary>Stretches every step; the dedicated server will set it (D7).</summary>
+        /// <summary>Stretches every step, on top of what the session asks for (<see cref="WorkshopRules.RepairTime"/>).</summary>
         public double TimeMultiplier { get; set; } = 1;
 
         internal Func<bool> HoldingKey { get; set; } = () => AndarAPe.InteractHeld;
@@ -52,7 +59,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
         internal RepairTool ToolShowing => _tools.Showing;
 
-        internal bool LeakPlaying => _leak.IsPlaying;
+        internal bool LeakPlaying(Transform root) => _leaks.IsPlaying(root);
 
         internal bool SoundPlaying => _sounds.IsPlaying;
 
@@ -60,7 +67,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         {
             Sdk.Quadro -= Frame;
             Close();
-            _leak.Stop();
+            _leaks.Stop();
         }
 
         public void Toggle()
@@ -71,9 +78,34 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
         void Open()
         {
-            _bus = AndarAPe.Andando ? LocalBus.Of(_session) : null;
+            _bus = AndarAPe.Andando ? BusAtHand() : null;
             if (_bus == null) return;
+            if (_bus.Root != _lastWorkedOn) _bench.Clear();
+            _lastWorkedOn = _bus.Root;
             _markers = new PartMarkers(_bus);
+        }
+
+        /// <summary>The bus the player stands in, or else the closest one.</summary>
+        IServicedBus? BusAtHand()
+        {
+            LocalBus? own = _session.Engine != null ? LocalBus.Of(_session) : null;
+            if (AndarAPe.DentroDoOnibus) return own;
+            Vector3 feet = AndarAPe.PosicaoPe;
+            GuestWorkshop? guest = null;
+            float closest = own != null ? own.DistanceTo(feet) : float.MaxValue;
+            foreach (GuestWorkshop candidate in BusWorkshop.Guests)
+            {
+                if (!candidate.Exists) continue;
+                using var bus = new RemoteBus(candidate);
+                float distance = candidate.Root == AndarAPe.GuestBus?.Root ? -1f : bus.DistanceTo(feet);
+                if (distance > OpenMetres || distance >= closest) continue;
+                (guest, closest) = (candidate, distance);
+            }
+            if (guest == null) return own;
+            if (guest.Sheet.AcceptsMechanic) return new RemoteBus(guest);
+            Avisos.Notificar(FailureSettings.Category, NoticeId, Gravidade.Info, UiText.Format("failures.mechanic.not_accepted", guest.OwnerName),
+                UiText.Get("failures.mechanic.not_accepted_hint"), NoticeSeconds);
+            return null;
         }
 
         void Close()
@@ -83,6 +115,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             _tools.Clear();
             _markers?.Destroy();
             _markers = null;
+            (_bus as IDisposable)?.Dispose();
             _bus = null;
             Aimed = null;
         }
@@ -94,29 +127,44 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             if (!_walking) return;
             if (_toggleKey.Apertou) Toggle();
             if (_bus == null) return;
-            if (_session.Engine == null || _bus.Root == null || _bus.Root.WasCollected) Close();
+            if (!_bus.Exists || _bus is RemoteBus && _bus.DistanceTo(AndarAPe.PosicaoPe) > CloseMetres) Close();
             else Work(_bus);
         }
 
         // Só para quem está a pé: do banco, o chiado contaria ao motorista qual é o defeito.
         void HissWhileLeaking()
         {
-            bool leaking = _walking && _session.IsLeakingAir && _bench.Stage(new VehiclePart(PartKind.AirSystem, 0)) == 0;
-            if (leaking) _leakingBus ??= LocalBus.Of(_session);
-            else _leakingBus = null;
-            if (_leakingBus != null) _leak.Play(_leakingBus);
-            else _leak.Stop();
+            _leakingNow.Clear();
+            if (_walking)
+            {
+                if (_session.IsLeakingAir && Veiculo.Raiz is { } own && !IsBleeding(own) && (_ownTank ??= OwnTank()) is Vector3 tank) _leakingNow.Add((own, tank, OwnWorkshop.LeakLoudness(_session)));
+                foreach (GuestWorkshop guest in BusWorkshop.Guests)
+                    if (guest.Exists && guest.Sheet.LeakLoudness > 0f && !IsBleeding(guest.Root) && TankOf(guest.Sheet) is Vector3 place) _leakingNow.Add((guest.Root, place, guest.Sheet.LeakLoudness));
+            }
+            _leaks.Frame(_leakingNow);
+        }
+
+        bool IsBleeding(Transform root) => root == _lastWorkedOn && _bench.Stage(AirSystem) > 0;
+
+        Vector3? OwnTank() => BusWorkshop.OwnSheet?.Invoke() is { } sheet ? TankOf(sheet) : null;
+
+        static Vector3? TankOf(WorkshopSheet sheet)
+        {
+            foreach (WorkshopPart part in sheet.Parts)
+                if (part.Kind == (byte)PartKind.AirSystem) return part.Center;
+            return null;
         }
 
         void WalkingChanged(bool walking)
         {
             _walking = walking;
+            _ownTank = null;
             if (!walking)
             {
                 Close();
                 _bench.Clear();
             }
-            else if (_session.Engine != null)
+            else if (_session.Engine != null || BusWorkshop.Guests.Count > 0)
                 Avisos.Notificar(FailureSettings.Category, NoticeId, Gravidade.Info, UiText.Get("failures.mechanic.title"),
                     UiText.Format("failures.mechanic.open_hint", _toggleKey.Combinacao), NoticeSeconds);
         }
@@ -133,7 +181,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
             bool allowed = Aimed is not VehiclePart part || CanWorkOn(bus, part);
             RepairStep? step = Aimed is VehiclePart target ? _bench.NextStep(target) : null;
-            BenchOutcome outcome = _bench.Work(Aimed, allowed && HoldingKey(), Time.deltaTime, TimeMultiplier);
+            BenchOutcome outcome = _bench.Work(Aimed, allowed && HoldingKey(), Time.deltaTime, TimeMultiplier * (BusWorkshop.SessionRules?.RepairTime ?? 1f));
             if (outcome == BenchOutcome.Replaced) _animator.Finish(Aimed!.Value);
             _animator.Frame(bus, _bench, Time.deltaTime);
             _sounds.Frame(bus.Root, aimed, _bench.Progress > 0 ? step : null, outcome is BenchOutcome.StepDone or BenchOutcome.Replaced ? step : null, Time.deltaTime);
@@ -141,11 +189,25 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             if (aimed is not PartSpot spot) return;
             if (outcome == BenchOutcome.Replaced)
             {
-                bus.Replace(spot.Part);
-                Avisos.Notificar(FailureSettings.Category, NoticeId, Gravidade.Info, UiText.Format("failures.mechanic.replaced", FailureTexts.PartName(spot.Part)),
-                    UiText.Get("failures.mechanic.replaced_hint"), NoticeSeconds);
+                string name = bus.NameOf(spot.Part);
+                bus.Replace(spot.Part, verdict => Tell(verdict, name));
             }
             AndarAPe.Offer(Prompt(bus, spot, allowed));
+        }
+
+        static void Tell(RepairVerdict verdict, string part)
+        {
+            bool done = verdict == RepairVerdict.Done;
+            string detail = verdict switch
+            {
+                RepairVerdict.Done => "failures.mechanic.replaced_hint",
+                RepairVerdict.NotSecured => "failures.mechanic.refused_unsecured",
+                RepairVerdict.TooFar => "failures.mechanic.refused_far",
+                RepairVerdict.TooSoon => "failures.mechanic.refused_soon",
+                _ => "failures.mechanic.refused_owner",
+            };
+            Avisos.Notificar(FailureSettings.Category, NoticeId, done ? Gravidade.Info : Gravidade.Aviso,
+                UiText.Format(done ? "failures.mechanic.replaced" : "failures.mechanic.refused", part), UiText.Get(detail), NoticeSeconds);
         }
 
         static ToolUse ToolFor(IServicedBus bus, VehiclePart part, RepairStep? step) => step?.Tool ?? ToolMotion.MeterOf(part.Kind, bus.Read(part));
@@ -155,7 +217,7 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
         WalkPrompt Prompt(IServicedBus bus, PartSpot spot, bool allowed)
         {
             Vector3 anchor = bus.Root.TransformPoint(spot.Box.Center.ToUnity());
-            string name = FailureTexts.PartName(spot.Part);
+            string name = bus.NameOf(spot.Part);
             RepairStep? step = _bench.NextStep(spot.Part);
             if (step == null) return new WalkPrompt(anchor, UiText.Format("failures.mechanic.measure", name), null, (float)_bench.Progress);
 

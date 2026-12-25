@@ -22,6 +22,7 @@ namespace PBSLoaderCommonFailuresSimulation
         FailureSession? _session;
         FailureSheet? _sheet;
         MechanicView? _mechanic;
+        OwnWorkshop? _workshop;
 
         public override void OnInitializeMelon()
         {
@@ -37,15 +38,18 @@ namespace PBSLoaderCommonFailuresSimulation
             bool testButtons = Environment.GetCommandLineArgs().Contains(TestFlag, StringComparer.OrdinalIgnoreCase);
             _sheet = new FailureSheet(_session, _settings, testButtons);
             _mechanic = new MechanicView(_session);
+            _workshop = new OwnWorkshop(_session, _settings);
             FailureSelfTest.StartIfRequested(_session, _mechanic);
         }
 
         public override void OnDeinitializeMelon()
         {
             _mechanic?.Dispose();
+            _workshop?.Dispose();
             _sheet?.Dispose();
             _session?.Dispose();
             _mechanic = null;
+            _workshop = null;
             _sheet = null;
             _session = null;
         }

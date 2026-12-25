@@ -1,6 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using PBSLoaderCommonFailuresSimulation.Core.Repair;
 using PBSLoaderCommonUtils.Midia;
-using PBSLoaderCommonUtils.Simulacao;
 using UnityEngine;
 
 namespace PBSLoaderCommonFailuresSimulation.Mechanic
@@ -14,10 +16,12 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
 
         public bool IsPlaying => _hiss is { Tocando: true, Volume: > 0f };
 
-        public void Play(IServicedBus bus)
+        /// <param name="tank">Middle of the air tank, in coordinates of <paramref name="root"/>.</param>
+        public void Play(Transform root, Vector3 tank, float loudness)
         {
-            if (_hiss == null || _hiss.Fonte == null || _hiss.Fonte.WasCollected) _hiss = Start(bus);
-            if (_hiss != null) _hiss.Volume = LoudestVolume * LeakHiss.Volume(Ar.Pressao, Ar.PressaoCorte);
+            if (_hiss == null || _hiss.Fonte == null || _hiss.Fonte.WasCollected)
+                _hiss = RepairSounds.ClipOf(RepairSound.Gas) is { } clip ? Sons.Tocar(clip, root, tank, 0f, loop: true, FullVolumeMetres, ReachMetres) : null;
+            if (_hiss != null) _hiss.Volume = LoudestVolume * loudness;
         }
 
         public void Stop()
@@ -25,13 +29,30 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             _hiss?.Parar();
             _hiss = null;
         }
+    }
 
-        static Som3D? Start(IServicedBus bus)
+    /// <summary>One hiss per leaking bus around, whoever owns it.</summary>
+    internal sealed class LeakSounds
+    {
+        readonly Dictionary<int, LeakSound> _playing = new();
+
+        public bool IsPlaying(Transform root) => _playing.TryGetValue(root.GetInstanceID(), out LeakSound? sound) && sound.IsPlaying;
+
+        public void Frame(IReadOnlyList<(Transform Root, Vector3 Tank, float Loudness)> leaks)
         {
-            foreach (PartSpot spot in bus.Spots)
-                if (spot.Part.Kind == PartKind.AirSystem && RepairSounds.ClipOf(RepairSound.Gas) is { } clip)
-                    return Sons.Tocar(clip, bus.Root, spot.Box.Center.ToUnity(), 0f, loop: true, FullVolumeMetres, ReachMetres);
-            return null;
+            foreach (int silent in _playing.Keys.Where(id => !leaks.Any(l => l.Root.GetInstanceID() == id)).ToList())
+            {
+                _playing[silent].Stop();
+                _playing.Remove(silent);
+            }
+            foreach (var (root, tank, loudness) in leaks)
+            {
+                int id = root.GetInstanceID();
+                if (!_playing.TryGetValue(id, out LeakSound? sound)) _playing[id] = sound = new LeakSound();
+                sound.Play(root, tank, loudness);
+            }
         }
+
+        public void Stop() => Frame(Array.Empty<(Transform, Vector3, float)>());
     }
 }

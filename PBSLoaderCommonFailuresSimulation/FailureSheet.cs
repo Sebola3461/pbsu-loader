@@ -31,6 +31,8 @@ namespace PBSLoaderCommonFailuresSimulation
             Sdk.Quadro += Frame;
         }
 
+        bool IsSimulating => _session.Engine != null;
+
         bool IsHot => _session.Engine is { } engine && engine.Thermal.Celsius >= FailureTuning.Default.WarningCelsius;
 
         bool MustCheckVehicle => _session.Engine is { Active.Count: > 0 };
@@ -43,14 +45,16 @@ namespace PBSLoaderCommonFailuresSimulation
         }
 
         EngineGauge? Gauge() =>
-            _session.Engine is { } engine && _settings.Rules.IsActive ? new EngineGauge((float)engine.Thermal.Celsius, IsHot, MustCheckVehicle) : null;
+            _session.Engine is { } engine ? new EngineGauge((float)engine.Thermal.Celsius, IsHot, MustCheckVehicle) : null;
 
         void BuildPanel(bool testButtons)
         {
             Painel panel = Paineis.Criar(FailureSettings.Category, "ficha", UiText.Get("failures.sheet.title"))
-                .Se(() => _session.Engine == null)
-                .Alerta(() => UiText.Get("failures.sheet.not_running"), NivelAlerta.Info)
+                .Se(() => !IsSimulating)
+                .Alerta(WhyNothingFails, NivelAlerta.Info)
                 .FimSe()
+                .Secao(UiText.Get("failures.sheet.multiplayer")).Preferencia(_settings.AcceptsMechanicEntry)
+                .Se(() => IsSimulating)
                 .Secao(UiText.Get("failures.sheet.dashboard"))
                 .Valor(UiText.Get("failures.sheet.light"), () => UiText.Get(MustCheckVehicle ? "failures.sheet.light_on" : "failures.sheet.light_off"),
                     UiText.Get("failures.sheet.light_hint"))
@@ -63,18 +67,11 @@ namespace PBSLoaderCommonFailuresSimulation
                 panel.Valor(FailureTexts.SystemName(kind), () => KmSinceService(failure));
             }
             panel.Secao(UiText.Get("failures.sheet.history")).Texto(History)
-                .Secao(UiText.Get("failures.sheet.multiplayer")).Preferencia(_settings.AcceptsMechanicEntry)
-                .Secao(UiText.Get("failures.pref.frequency"))
-                .Se(() => BusWorkshop.SessionRules != null)
-                .Alerta(SessionRules, NivelAlerta.Info)
-                .FimSe()
-                .Se(() => BusWorkshop.SessionRules == null)
-                .Valor(UiText.Get("failures.sheet.frequency_now"), () => FailureTexts.FrequencyName(_settings.Frequency))
-                .Botoes(
-                    (FailureTexts.FrequencyName(FailureFrequency.Rare), () => _settings.Frequency = FailureFrequency.Rare),
-                    (FailureTexts.FrequencyName(FailureFrequency.Normal), () => _settings.Frequency = FailureFrequency.Normal),
-                    (FailureTexts.FrequencyName(FailureFrequency.Frequent), () => _settings.Frequency = FailureFrequency.Frequent))
-                .FimSe();
+                .Se(() => IsSimulating && BusWorkshop.SessionRules != null)
+                .Alerta(() => UiText.Format("failures.sheet.session_rules", FailureTexts.FrequencyName(_settings.Rules.Frequency)), NivelAlerta.Info)
+                .Se(() => IsSimulating && BusWorkshop.SessionRules == null)
+                .Valor(UiText.Get("failures.pref.frequency"), () => FailureTexts.FrequencyName(_settings.Frequency), UiText.Get("failures.sheet.trip_choice"))
+                .Se(() => IsSimulating);
             if (!testButtons) return;
             panel.Secao(UiText.Get("failures.sheet.test"));
             foreach (FailureKind kind in FailureKinds.All)
@@ -101,10 +98,10 @@ namespace PBSLoaderCommonFailuresSimulation
             return record.Author == FailureSession.LocalAuthor ? line : $"{line} ({record.Author})";
         }
 
-        string SessionRules()
+        string WhyNothingFails()
         {
-            FailureRules rules = _settings.Rules;
-            return rules.IsActive ? UiText.Format("failures.sheet.session_rules", FailureTexts.FrequencyName(rules.Frequency)) : UiText.Get("failures.sheet.session_off");
+            if (_settings.Rules.IsActive) return UiText.Get("failures.sheet.not_running");
+            return UiText.Get(BusWorkshop.SessionRules != null ? "failures.sheet.session_off" : "failures.sheet.trip_off");
         }
 
         void Frame()

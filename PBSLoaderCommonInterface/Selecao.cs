@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 
 namespace PBSLoaderCommonInterface
 {
     /// <summary>
-    /// Ganchos nas telas de seleção do jogo para o fluxo de outro mod. Hoje só a tela de linha: com um fluxo ativo, o
-    /// "Iniciar viagem" vira o rótulo do mod e passa por ele antes de o jogo seguir (por exemplo, conectar a um servidor).
+    /// Ganchos nas telas de seleção do jogo para outro mod. Hoje só a tela de linha: com um fluxo ativo, o "Iniciar viagem"
+    /// vira o rótulo do mod e passa por ele antes de o jogo seguir (por exemplo, conectar a um servidor); sem fluxo, ela mostra
+    /// as escolhas de viagem dos mods (<see cref="TripChoices"/>).
     /// </summary>
     public static class Selecao
     {
@@ -37,6 +39,25 @@ namespace PBSLoaderCommonInterface
                 Mod = mod, Rotulo = string.IsNullOrWhiteSpace(rotuloAvancar) ? null : rotuloAvancar, AoAvancar = aoAvancar,
                 AoVoltar = aoVoltar, Etapas = etapas is { Length: > 0 } ? (string[])etapas.Clone() : null, Etapa = etapa,
             };
+        }
+
+        static readonly List<Painel> _tripChoices = new();
+
+        internal static IReadOnlyList<Painel> AllTripChoices => _tripChoices;
+
+        /// <summary>
+        /// O que <paramref name="mod"/> deixa o jogador escolher antes de "Iniciar viagem": o mod acrescenta os itens ao painel
+        /// devolvido, e eles aparecem na coluna de detalhes da tela de linha a partir da próxima montagem dela. Durante um
+        /// <see cref="FluxoDaLinha"/> ficam escondidos, porque numa sessão quem define as regras é ela.
+        /// </summary>
+        public static Painel TripChoices(string mod)
+        {
+            if (string.IsNullOrWhiteSpace(mod)) throw new ArgumentException("mod vazio", nameof(mod));
+            Painel choices = _tripChoices.Find(p => p.Mod == mod);
+            if (choices != null) return choices;
+            choices = new Painel(mod, "viagem", mod);
+            _tripChoices.Add(choices);
+            return choices;
         }
 
         /// <summary>Devolve a tela de linha ao normal, se o fluxo ativo for de <paramref name="mod"/>.</summary>

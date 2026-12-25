@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using PBSLoaderCommonInterface;
 using PBSLoaderCommonMultiplayer.Protocol.Content;
 using PBSLoaderCommonMultiplayer.Protocol.Host;
+using PBSLoaderCommonMultiplayer.Protocol.Messages;
 using PBSLoaderCommonMultiplayer.Protocol.Servers;
 using PBSLoaderCommonUtils.Partida;
 using UnityEngine;
@@ -63,6 +64,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         string _roomPassword = "";
         int _maxPlayersIndex = 1; // 8 jogadores
         RoomTrafficLevel _trafficLevel = RoomTrafficLevel.Normal;
+        byte _failureFrequency;
         string _portText = ServerAddress.DefaultPort.ToString(CultureInfo.InvariantCulture);
         string? _enterError;
 
@@ -267,6 +269,11 @@ namespace PBSLoaderCommonMultiplayer.Client
                 ? UiText.Format("mp.room.traffic_note", config.MaxVehicles)
                 : UiText.Get("mp.room.traffic_off_note");
 
+        FailureRules RoomFailures() =>
+            _failureFrequency > 0 && BusWorkshop.AllowedFailures is { } allowed
+                ? new FailureRules((ulong)System.Random.Shared.NextInt64(), true, _failureFrequency, allowed(), 100)
+                : FailureRules.Off;
+
         TelaCheia BuildCreateRoom()
         {
             TelaCheia screen = Telas.Criar(PBSLoaderCommonMultiplayerMod.ModName, "criar-sala", UiText.Get("mp.room.create_title"));
@@ -308,6 +315,13 @@ namespace PBSLoaderCommonMultiplayer.Client
                     () => UiText.Get("mp.room.traffic_off"), () => UiText.Get("mp.room.traffic_light"),
                     () => UiText.Get("mp.room.traffic_normal"), () => UiText.Get("mp.room.traffic_heavy"))
                 .Alerta(TrafficNote, NivelAlerta.Info)
+                .Se(() => BusWorkshop.AllowedFailures != null)
+                .Secao(UiText.Get("failures.title"))
+                .Abas(() => _failureFrequency, i => _failureFrequency = (byte)Math.Clamp(i, 0, FailureRules.MaxFrequency),
+                    () => UiText.Get("failures.frequency.off"), () => UiText.Get("failures.frequency.rare"),
+                    () => UiText.Get("failures.frequency.normal"), () => UiText.Get("failures.frequency.frequent"))
+                .Alerta(() => UiText.Get(_failureFrequency == 0 ? "mp.room.failures_off_note" : "mp.room.failures_note"), NivelAlerta.Info)
+                .FimSe()
                 .Secao(UiText.Get("mp.room.invite"))
                 .Alerta(NetworkAlertBody, NetworkAlertLevel, NetworkAlertTitle)
                 .Valor(UiText.Get("mp.room.your_address"), () => _shareAddresses.Count > 0 ? $"{_shareAddresses[0].AddressText} ({_shareAddresses[0].Label})" : UiText.Get("mp.room.no_ipv4"))
@@ -468,7 +482,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 ? new PrivateRoomTarget(
                     IsHost: true,
                     HostConfig: new PrivateRoomConfig(_roomName.Trim(), _selectedMap.Name, MaxPlayerOptions[_maxPlayersIndex], string.IsNullOrEmpty(_roomPassword) ? null : _roomPassword,
-                        Traffic: _trafficLevel),
+                        Traffic: _trafficLevel, Failures: RoomFailures()),
                     HostPort: ParsedPort(),
                     GuestEndPoint: null,
                     ExpectedPublicKey: null,

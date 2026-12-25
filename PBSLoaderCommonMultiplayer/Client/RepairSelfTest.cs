@@ -31,6 +31,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
         }
 
+        protected override FailureRules? Failures => new(1, true, Frequency: 1, Allowed: 0xFF, RepairTimePercent: 100);
+
         MechanicProbe Mechanic => _probe ??= new MechanicProbe();
 
         static MelonPreferences_Entry<bool> AcceptsMechanic => MelonPreferences.GetEntry<bool>(MechanicProbe.ModName, "AcceptsMechanic");

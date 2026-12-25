@@ -1231,6 +1231,19 @@ namespace PBSLoaderCommonInterface
         {
             ChaveExplicadaF(pai, P("tgDicaDoDia"), UiText.Get("select.loading_tips"),
                 UiText.Get("select.loading_tips_hint"));
+            foreach (Painel choices in Selecao.AllTripChoices) MountTripChoices(pai, choices);
+        }
+
+        void MountTripChoices(Transform column, Painel choices)
+        {
+            var block = Kit.Novo("EscolhasDaViagem", column);
+            Kit.Coluna(block, 0);
+            Paineis.MountItems(block, choices);
+            Sync(() =>
+            {
+                bool visible = Selecao.Linha == null;
+                if (block.gameObject.activeSelf != visible) block.gameObject.SetActive(visible);
+            });
         }
     }
 

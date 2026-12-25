@@ -26,12 +26,14 @@ namespace PBSLoaderCommonFailuresSimulation.Mechanic
             (_session, _settings) = (session, settings);
             BusWorkshop.OwnSheet = Sheet;
             BusWorkshop.RepairOwn = Repair;
+            BusWorkshop.AllowedFailures = () => (ushort)_settings.Allowed;
         }
 
         public void Dispose()
         {
             BusWorkshop.OwnSheet = null;
             BusWorkshop.RepairOwn = null;
+            BusWorkshop.AllowedFailures = null;
         }
 
         /// <summary>0 to 1, 0 with no leak.</summary>

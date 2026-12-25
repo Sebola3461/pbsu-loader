@@ -11,7 +11,7 @@ namespace PBSLoaderCommonInterface
     //   linha 1   velocidade grande, marcha numa caixa e o limitador quando ativo
     //   linha 2   barra de rotação (vermelha perto do corte) e o número
     //   linha 3   luzes de painel: setas (no ritmo do pisca do jogo), farol, freio de mão, porta, parada solicitada, ar
-    //   linha 4   temperatura do motor e luz de manutenção, só quando um mod as informa (DrivingPanel)
+    // Quando um mod informa a temperatura do motor e a luz de manutenção (DrivingPanel), o painel alarga e elas entram na linha 3.
     // Luzes apagadas ficam quase invisíveis; a parada solicitada pulsa ao acender. Nada recebe clique.
     internal static class HudPainel
     {
@@ -35,12 +35,15 @@ namespace PBSLoaderCommonInterface
         static readonly Color Azul = new(0.30f, 0.64f, 1f, 1f);
         internal static readonly Color Apagada = new(1f, 1f, 1f, 0.13f);
 
+        /// <summary>Valor que o painel sempre mostra, sem chamar atenção.</summary>
+        internal static Color Medida => Theme.Alfa(Theme.TextoMudo, 0.6f);
+
         static GameObject _canvas;
         static RectTransform _raiz, _rpmEnche;
         static Image _rpmCor;
         static Text _vel, _marcha, _limite, _rpm;
         static Text _setaE, _setaD, _farol, _mao, _porta, _parada, _ar;
-        static EngineGaugeRow _engineRow;
+        static EngineLights _engineLights;
         static int _velMostrada = -1, _rpmMostrada = -1;
         static string _marchaMostrada, _arMostrado;
         static float _paradaDesde = -10f;
@@ -113,10 +116,10 @@ namespace PBSLoaderCommonInterface
             _porta = Luz(l3, "PORTA", false, 42);
             _parada = Luz(l3, "PARADA", false, 50);
             _ar = Luz(l3, "AR", false, 58);
+            _engineLights = new EngineLights(l3);
             Kit.Espaco(l3, -1, -1, true);
             _setaD = Luz(l3, Ico.SetaDir, true, 18);
 
-            _engineRow = new EngineGaugeRow(_raiz);
             _canvas.SetActive(false);
         }
 
@@ -146,9 +149,9 @@ namespace PBSLoaderCommonInterface
             _deslocX = Mathf.Lerp(_deslocX, alvoX, 1f - Mathf.Exp(-Anim.Dt / 0.08f));
             if (Mathf.Abs(_deslocX - alvoX) < 0.25f) _deslocX = alvoX;
             _raiz.anchoredPosition = new Vector2(-24f - _deslocX, margem); // desliza para a esquerda do painel da carroceria, se aberto
-            float height = Altura + (_engineRow.Update(DrivingPanel.Read()) ? EngineGaugeRow.HeightWithGap : 0f);
-            if (!Mathf.Approximately(_raiz.sizeDelta.y, height)) _raiz.sizeDelta = new Vector2(Largura, height);
-            Ocupa = height + 8f;
+            float width = Largura + (_engineLights.Update(DrivingPanel.Read()) ? EngineLights.ExtraWidth : 0f);
+            if (!Mathf.Approximately(_raiz.sizeDelta.x, width)) _raiz.sizeDelta = new Vector2(width, Altura);
+            Ocupa = Altura + 8f;
 
             int vel = Mathf.RoundToInt(Mathf.Abs(Veiculo.VelocidadeKmh));
             if (vel != _velMostrada) { _velMostrada = vel; _vel.text = vel.ToString(); }
@@ -188,7 +191,7 @@ namespace PBSLoaderCommonInterface
             {
                 string ar = $"AR {Ar.Pressao:0.0}";
                 if (ar != _arMostrado) { _arMostrado = ar; _ar.text = ar; }
-                _ar.color = Ar.Alarme ? Theme.Perigo : Theme.Alfa(Theme.TextoMudo, 0.6f);
+                _ar.color = Ar.Alarme ? Theme.Perigo : Medida;
             }
             else if (_arMostrado != "") { _arMostrado = ""; _ar.text = ""; }
         }

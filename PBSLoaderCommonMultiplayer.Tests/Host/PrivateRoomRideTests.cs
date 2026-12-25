@@ -24,9 +24,9 @@ namespace PBSLoaderCommonMultiplayer.Tests.Host
             public readonly ushort DriverId;
             public readonly ushort PassengerId;
 
-            public Room()
+            public Room(FailureRules? failures = null)
             {
-                Engine = new PrivateRoomEngine(Transport, _identity, new PrivateRoomConfig("Sala", "Mapa"), nowMs: 100);
+                Engine = new PrivateRoomEngine(Transport, _identity, new PrivateRoomConfig("Sala", "Mapa", Failures: failures), nowMs: 100);
                 DriverId = JoinPeer(Engine, Transport, DriverPeer, "Host", "", new VehicleChoice("a.ini", "s.txt", 1), 110);
                 PassengerId = JoinPeer(Engine, Transport, PassengerPeer, "Amigo", "", new VehicleChoice("b.ini", "s.txt", 1), 120);
                 Send(DriverPeer, MessageTests.Snapshot(1, BusAt, sections: 1).Encode());
@@ -50,6 +50,28 @@ namespace PBSLoaderCommonMultiplayer.Tests.Host
 
             SessionFeatures features = SessionFeatures.Decode(Assert.Single(room.Transport.OfType(WatcherPeer, MessageType.SessionFeatures)));
             Assert.True(features.HasRides && features.HasVehicleLayouts);
+        }
+
+        [Fact]
+        public void RoomWithoutAChoiceTurnsFailuresOffForEveryone()
+        {
+            using var room = new Room();
+
+            JoinPeer(room.Engine, room.Transport, WatcherPeer, "Plateia", "", new VehicleChoice("c.ini", "s.txt", 1), 200);
+
+            Assert.Equal(FailureRules.Off, FailureRules.Decode(Assert.Single(room.Transport.OfType(WatcherPeer, MessageType.FailureRules))));
+            Assert.False(FailureRules.Off.Enabled);
+        }
+
+        [Fact]
+        public void FailuresChosenByTheHostReachWhoeverJoins()
+        {
+            var chosen = new FailureRules(77, true, 2, 0b1011, 100);
+            using var room = new Room(chosen);
+
+            JoinPeer(room.Engine, room.Transport, WatcherPeer, "Plateia", "", new VehicleChoice("c.ini", "s.txt", 1), 200);
+
+            Assert.Equal(chosen, FailureRules.Decode(Assert.Single(room.Transport.OfType(WatcherPeer, MessageType.FailureRules))));
         }
 
         [Fact]

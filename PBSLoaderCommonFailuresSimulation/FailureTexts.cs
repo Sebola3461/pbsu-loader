@@ -13,6 +13,7 @@ namespace PBSLoaderCommonFailuresSimulation
 
         public static string FrequencyName(FailureFrequency frequency) => UiText.Get("failures.frequency." + frequency switch
         {
+            FailureFrequency.Off => "off",
             FailureFrequency.Rare => "rare",
             FailureFrequency.Frequent => "frequent",
             _ => "normal",

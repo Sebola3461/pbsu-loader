@@ -25,7 +25,8 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
         byte MaxPlayers = 8,
         string? Password = null,
         byte SnapshotRateHz = 20,
-        RoomTrafficLevel Traffic = RoomTrafficLevel.Off);
+        RoomTrafficLevel Traffic = RoomTrafficLevel.Off,
+        FailureRules? Failures = null);
 
     /// <summary>
     /// Núcleo autoritativo e leve de uma sala privada P2P (2–16 jogadores) sem catálogo HTTP nem lista estática de mods.

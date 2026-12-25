@@ -12,7 +12,10 @@ using UnityEngine;
 
 namespace PBSLoaderCommonFailuresSimulation
 {
-    /// <summary>Active failures end with the bus (D4).</summary>
+    /// <summary>
+    /// Exists as a simulation only while the rules let something fail: off, there is no engine, and with it no gauge, no light and
+    /// no workshop. Active failures end with the bus (D4).
+    /// </summary>
     internal sealed class FailureSession : IDisposable
     {
         public const string LocalAuthor = "local";
@@ -25,6 +28,7 @@ namespace PBSLoaderCommonFailuresSimulation
         readonly FailureSettings _settings;
         readonly UsageSampler _sampler = new();
         readonly EffectApplier _effects = new();
+        FailureRules _rules;
         FailureEngine? _engine;
         WearLedger? _wear;
         Gaveta? _drawer;
@@ -37,12 +41,14 @@ namespace PBSLoaderCommonFailuresSimulation
         public FailureSession(FailureSettings settings)
         {
             _settings = settings;
+            _rules = settings.Rules;
             _settings.Changed += ApplyRules;
             Sdk.Quadro += Frame;
             Sdk.PassoFisico += PhysicsStep;
             Ganchos.PortaPedida += DoorRequested;
         }
 
+        /// <summary>null while no bus is being simulated.</summary>
         public FailureEngine? Engine => _engine;
 
         /// <summary>null while no bus is being simulated.</summary>
@@ -122,7 +128,7 @@ namespace PBSLoaderCommonFailuresSimulation
 
         bool TryBegin()
         {
-            if (Sdk.ModoSeguro || Sdk.Fase != Fase.Dirigindo || !Veiculo.Existe || Veiculo.Fisica != FisicaVeiculo.Vpp || Time.time < _readyAt) return false;
+            if (!_rules.IsActive || Sdk.ModoSeguro || Sdk.Fase != Fase.Dirigindo || !Veiculo.Existe || Veiculo.Fisica != FisicaVeiculo.Vpp || Time.time < _readyAt) return false;
             VehicleProfile profile = ReadProfile();
             _drawer = Salvos.DoOnibus(PBSLoaderCommonFailuresSimulationMod.ModName);
             _wear = WearLedger.FromArray(_drawer.Ler<double[]?>(WearKey, null));
@@ -131,12 +137,12 @@ namespace PBSLoaderCommonFailuresSimulation
             ulong sessionSeed = session?.Seed ?? (_settings.Seed != 0 ? (ulong)(uint)_settings.Seed : NewSeed());
             Profile = profile;
             _meterSeed = SeededRandom.Mix(sessionSeed, session?.PlayerId ?? 0, profile.VehicleId);
-            _engine = new FailureEngine(_meterSeed, _settings.Rules, FailureTuning.Default, profile, _wear, UsageSampler.AmbientCelsius());
+            _engine = new FailureEngine(_meterSeed, _rules, FailureTuning.Default, profile, _wear, UsageSampler.AmbientCelsius());
             _body = Avancado.Vpp != null ? Avancado.Vpp.GetComponent<Rigidbody>() : null;
             _sampler.Reset();
             _saveAt = Time.time + SaveEverySeconds;
             MelonLogger.Msg($"[Falhas] {profile.VehicleId}: {profile.WheelCount} rodas, {profile.DoorCount} portas, AC {profile.HasAirConditioning}, " +
-                $"manual {profile.ManualGearbox} ({profile.ForwardGears} marchas), ar {profile.HasAirSystem}; regras {_settings.Rules}");
+                $"manual {profile.ManualGearbox} ({profile.ForwardGears} marchas), ar {profile.HasAirSystem}; regras {_rules}");
             FailuresChanged?.Invoke();
             return true;
         }
@@ -158,8 +164,14 @@ namespace PBSLoaderCommonFailuresSimulation
 
         void ApplyRules()
         {
+            _rules = _settings.Rules;
             if (_engine == null) return;
-            if (_engine.ApplyRules(_settings.Rules).Count == 0) return;
+            if (!_rules.IsActive)
+            {
+                End(vehicleStillHere: Veiculo.Existe && Veiculo.Geracao == _generation);
+                return;
+            }
+            if (_engine.ApplyRules(_rules).Count == 0) return;
             _effects.Apply(_engine.Effects());
             FailuresChanged?.Invoke();
         }

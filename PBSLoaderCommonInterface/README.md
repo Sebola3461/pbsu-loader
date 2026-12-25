@@ -143,12 +143,24 @@ O jogador desliga todos os cartões com `WidgetsNaTela`.
 
 ### Temperatura do motor e luz de manutenção: `DrivingPanel`
 
-Um mod que simula o motor pode pôr uma linha a mais no painel do canto inferior direito. Ela existe enquanto a função
-devolver um valor:
+Um mod que simula o motor pode pôr a temperatura e a luz de manutenção na linha das luzes do painel do canto inferior
+direito. O painel alarga para elas e volta ao tamanho normal quando a função devolve null:
 
 ```csharp
 DrivingPanel.Engine = () => _simulando ? new EngineGauge(_celsius, Overheating: _celsius > 105, CheckVehicle: _temDefeito) : null;
 ```
+
+### Escolha antes da viagem: `Selecao.TripChoices`
+
+O que o jogador decide a cada viagem vai na tela de linha, acima de "Iniciar viagem", com os mesmos itens dos painéis:
+
+```csharp
+Selecao.TripChoices("MeuMod")
+    .Secao("Neblina")
+    .Abas(() => _nivel, i => _nivel = i, () => "Sem", () => "Fraca", () => "Forte");
+```
+
+Chame no `OnLateInitializeMelon`. Ao entrar numa sala ou num servidor o bloco não aparece: a regra vem da sessão.
 
 ### Botão na partida: `TripButtons`
 

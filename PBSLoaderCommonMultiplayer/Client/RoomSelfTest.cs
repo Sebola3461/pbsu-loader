@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using PBSLoaderCommonInterface;
 using PBSLoaderCommonMultiplayer.Protocol.Content;
 using PBSLoaderCommonMultiplayer.Protocol.Host;
 using PBSLoaderCommonMultiplayer.Protocol.Messages;
@@ -35,6 +36,9 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         protected RoomTrafficLevel Level { get; }
 
+        /// <summary>O que o anfitrião escolheu ao criar a sala; null é desligadas.</summary>
+        protected virtual FailureRules? Failures => null;
+
         protected GhostClient? Ghost { get; private set; }
 
         protected GameObject? Observer { get; set; }
@@ -60,12 +64,12 @@ namespace PBSLoaderCommonMultiplayer.Client
             }
             switch (step)
             {
-                case 0: Flow.PrivateRooms.OpenCreateRoom(); Next(); break;
+                case 0: Flow.PrivateRooms.OpenCreateRoom(); HideNotice(); break;
                 case 1: WaitFor(() => Flow.PrivateRooms.CreateRoom.Aberta && StepSeconds > 3, 20, "tela de criar sala aberta", OpenLine, _capturePrefix + "tela"); break;
                 case 2: WaitFor(() => LineScreen() != null && Settled(), 60, "tela de linha aberta", Enter, null); break;
                 case 3: WaitFor(() => Flow.Join.Joined, 15, "sala criada", Next, null); break;
                 case 4: WaitFor(() => Sdk.Fase == Fase.Dirigindo && StepSeconds > 5, 400, "mapa e ônibus carregados", HideNotice, null); break;
-                case 5: WaitFor(() => Game is { AnnouncedSections: > 0, SnapshotsSent: > 10 }, 30, "ônibus anunciado", StartGhost, null); break;
+                case 5: WaitFor(() => Game is { AnnouncedSections: > 0, SnapshotsSent: > 10 }, 30, "ônibus anunciado", CheckFailureRules, null); break;
                 case 6: WaitFor(() => Ghost!.Joined && Game?.LocalVisualOffer != null && Game.LocalLayout != null, 90, "segundo jogador entrou na sala", ShareGhostBus, null); break;
                 case 7: WaitFor(() => GhostPuppet is { ActiveDisplay: DisplayLod.Lod0 } && RoomIsReady, 90, "ônibus do segundo jogador com o modelo na tela", Next, null); break;
                 default: RunRoomStep(step); break;
@@ -80,7 +84,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             LocalMapInfo? map = LocalModCatalog.ScanMaps(Caminhos.ModsDeMapas).FirstOrDefault(m => m.Name.Contains(_mapFilter, StringComparison.OrdinalIgnoreCase));
             LocalBusInfo? bus = LocalModCatalog.ScanBuses(Caminhos.ModsDeOnibus).FirstOrDefault(b => b.Id.Contains(_busFilter, StringComparison.OrdinalIgnoreCase));
             if (!Check(map != null && bus != null, $"mapa '{map?.Name}' e ônibus '{bus?.Id}'")) { Finish(); return; }
-            var target = new PrivateRoomTarget(IsHost: true, new PrivateRoomConfig("Autoteste", map!.Name, Traffic: Level), RoomPort,
+            var target = new PrivateRoomTarget(IsHost: true, new PrivateRoomConfig("Autoteste", map!.Name, Traffic: Level, Failures: Failures), RoomPort,
                 GuestEndPoint: null, ExpectedPublicKey: null, Password: null, DisplayName: "Autoteste", MapsFolder: map.MapsFolder);
             MapChosen(map);
             string? error = Flow.Join.OpenPrivateLineScreen(target, map, bus!);
@@ -104,6 +108,14 @@ namespace PBSLoaderCommonMultiplayer.Client
             GameObject? notice = GameObject.Find("PBSLoaderCommonInterface_AvisoComunidade");
             if (notice != null) notice.SetActive(false);
             Next();
+        }
+
+        void CheckFailureRules()
+        {
+            Check(BusWorkshop.SessionRules is { } rules && rules.Enabled == (Failures != null) && rules.Frequency == (Failures?.Frequency ?? 0),
+                $"regras de falha da sala: {BusWorkshop.SessionRules}");
+            if (Failures == null) Check(DrivingPanel.Engine?.Invoke() == null && BusWorkshop.OwnSheet?.Invoke() == null, "sala sem falhas: nada de manutenção no painel nem na oficina");
+            StartGhost();
         }
 
         void StartGhost()

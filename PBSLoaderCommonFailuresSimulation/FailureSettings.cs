@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MelonLoader;
 using PBSLoaderCommonFailuresSimulation.Core;
 using PBSLoaderCommonInterface;
@@ -12,7 +13,6 @@ namespace PBSLoaderCommonFailuresSimulation
     {
         internal const string Category = PBSLoaderCommonFailuresSimulationMod.ModName;
 
-        readonly MelonPreferences_Entry<bool> _enabled;
         readonly MelonPreferences_Entry<int> _frequency;
         readonly MelonPreferences_Entry<int> _seed;
         readonly MelonPreferences_Entry<bool> _acceptsMechanic;
@@ -21,9 +21,7 @@ namespace PBSLoaderCommonFailuresSimulation
         public FailureSettings()
         {
             MelonPreferences_Category category = MelonPreferences.CreateCategory(Category, UiText.Get("failures.title"));
-            _enabled = category.CreateEntry("Enabled", true, UiText.Get("failures.pref.enabled"), UiText.Get("failures.pref.enabled_hint"));
-            // Guardada como número porque o menu Mods mostra o nome cru de um enum; a escolha traduzida fica na ficha.
-            _frequency = category.CreateEntry("Frequency", (int)FailureFrequency.Normal, UiText.Get("failures.pref.frequency"));
+            _frequency = category.CreateEntry("TripFrequency", (int)FailureFrequency.Off, UiText.Get("failures.pref.frequency"));
             _seed = category.CreateEntry("Seed", 0, UiText.Get("failures.pref.seed"), UiText.Get("failures.pref.seed_hint"));
             _acceptsMechanic = category.CreateEntry("AcceptsMechanic", false, UiText.Get("failures.pref.accepts_mechanic"), UiText.Get("failures.pref.accepts_mechanic_hint"));
             foreach (FailureKind kind in FailureKinds.All)
@@ -33,12 +31,13 @@ namespace PBSLoaderCommonFailuresSimulation
 
         public event Action? Changed;
 
+        /// <summary>What the player chose for the trip, on the line screen.</summary>
         public FailureFrequency Frequency
         {
-            get => ClampFrequency(_frequency.Value);
+            get => (FailureFrequency)Math.Clamp(_frequency.Value, (int)FailureFrequency.Off, (int)FailureFrequency.Frequent);
             set
             {
-                _frequency.Value = (int)ClampFrequency((int)value);
+                _frequency.Value = (int)value;
                 MelonPreferences.Save();
                 Changed?.Invoke();
             }
@@ -59,9 +58,17 @@ namespace PBSLoaderCommonFailuresSimulation
             {
                 if (BusWorkshop.SessionRules is { } session)
                     return new FailureRules(session.Enabled, (FailureFrequency)Math.Min(session.Frequency, (byte)FailureFrequency.Frequent), (FailureKindMask)session.Allowed & FailureKindMask.All);
+                return new FailureRules(Frequency != FailureFrequency.Off, Frequency, Allowed);
+            }
+        }
+
+        public FailureKindMask Allowed
+        {
+            get
+            {
                 var allowed = FailureKindMask.None;
                 foreach (var kind in _kinds) if (kind.Value.Value) allowed |= kind.Key.ToMask();
-                return new FailureRules(_enabled.Value, Frequency, allowed);
+                return allowed;
             }
         }
 
@@ -70,14 +77,15 @@ namespace PBSLoaderCommonFailuresSimulation
         {
             PainelMods.Nome(Category, UiText.Get("failures.title"));
             PainelMods.Ocultar(Category, _frequency.Identifier);
-            _enabled.OnEntryValueChanged.Subscribe((_, _) => Changed?.Invoke());
             BusWorkshop.SessionRulesChanged += () => Changed?.Invoke();
             foreach (var entry in _kinds.Values) entry.OnEntryValueChanged.Subscribe((_, _) => Changed?.Invoke());
+            AddTripChoice();
         }
 
-        static FailureFrequency ClampFrequency(int value) =>
-            value <= (int)FailureFrequency.Rare ? FailureFrequency.Rare
-            : value >= (int)FailureFrequency.Frequent ? FailureFrequency.Frequent
-            : FailureFrequency.Normal;
+        void AddTripChoice() => Selecao.TripChoices(Category)
+            .Secao(UiText.Get("failures.title"))
+            .Abas(() => (int)Frequency, i => Frequency = (FailureFrequency)i,
+                Enum.GetValues<FailureFrequency>().Select(f => (Func<string>)(() => FailureTexts.FrequencyName(f))).ToArray())
+            .Texto(() => UiText.Get(Frequency == FailureFrequency.Off ? "failures.trip.off_note" : "failures.trip.on_note"));
     }
 }

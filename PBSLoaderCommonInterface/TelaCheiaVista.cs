@@ -258,44 +258,11 @@ namespace PBSLoaderCommonInterface
             });
         }
 
-        // Os itens seguidos com a mesma condição dividem um grupo ligado e desligado a cada quadro, como no Paineis.
         internal void MontarDetalhes()
         {
             if (_detalhes == null || _detalhes.WasCollected) return;
             for (int i = _detalhes.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(_detalhes.GetChild(i).gameObject);
-            var painel = _tela.Detalhes;
-            RectTransform grupo = null;
-            Func<bool> condicaoDoGrupo = null;
-            foreach (var it in painel.Itens)
-            {
-                if (it.Visivel == null)
-                {
-                    grupo = null;
-                    condicaoDoGrupo = null;
-                    Paineis.Item(_detalhes, painel, it);
-                    continue;
-                }
-                if (grupo == null || it.Visivel != condicaoDoGrupo) grupo = GrupoCondicional(painel, it.Visivel, out condicaoDoGrupo);
-                Paineis.Item(grupo, painel, it);
-            }
-        }
-
-        RectTransform GrupoCondicional(Painel painel, Func<bool> condicao, out Func<bool> condicaoDoGrupo)
-        {
-            var grupo = Kit.Novo("Grupo", _detalhes);
-            Kit.Coluna(grupo, 0);
-            condicaoDoGrupo = condicao;
-            var g = grupo.gameObject;
-            g.SetActive(Paineis.LerCondicao(painel, condicao));
-            // O dono da atualização é um marcador sempre ativo, que some na próxima montagem junto com o grupo.
-            var marcador = Kit.Novo("Condicao", _detalhes);
-            marcador.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            Kit.AoQuadro(marcador.gameObject, () =>
-            {
-                bool v = Paineis.LerCondicao(painel, condicao);
-                if (g.activeSelf != v) g.SetActive(v);
-            });
-            return grupo;
+            Paineis.MountItems(_detalhes, _tela.Detalhes);
         }
 
         ResumoCentral _ultimoResumo;

@@ -464,6 +464,42 @@ namespace PBSLoaderCommonInterface
             return ctrl;
         }
 
+        /// <summary>
+        /// Os itens de um painel dentro de outra tela. Os seguidos com a mesma condição dividem um grupo, ligado e desligado a
+        /// cada quadro.
+        /// </summary>
+        internal static void MountItems(RectTransform container, Painel panel)
+        {
+            RectTransform group = null;
+            Func<bool> groupCondition = null;
+            foreach (var item in panel.Itens)
+            {
+                if (item.Visivel != groupCondition || group == null)
+                {
+                    groupCondition = item.Visivel;
+                    group = groupCondition == null ? container : ConditionalGroup(container, panel, groupCondition);
+                }
+                Item(group, panel, item);
+            }
+        }
+
+        static RectTransform ConditionalGroup(RectTransform container, Painel panel, Func<bool> condition)
+        {
+            var group = Kit.Novo("Grupo", container);
+            Kit.Coluna(group, 0);
+            var target = group.gameObject;
+            target.SetActive(LerCondicao(panel, condition));
+            // Quem atualiza é um marcador sempre ativo, que some junto com o grupo quando o contêiner é remontado.
+            var marker = Kit.Novo("Condicao", container);
+            marker.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Kit.AoQuadro(marker.gameObject, () =>
+            {
+                bool visible = LerCondicao(panel, condition);
+                if (target.activeSelf != visible) target.SetActive(visible);
+            });
+            return group;
+        }
+
         internal static void Item(Transform j, Painel p, Painel.Item it)
         {
             switch (it.Tipo)

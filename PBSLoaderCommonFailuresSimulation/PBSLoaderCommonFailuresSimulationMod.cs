@@ -39,7 +39,7 @@ namespace PBSLoaderCommonFailuresSimulation
             _sheet = new FailureSheet(_session, _settings, testButtons);
             _mechanic = new MechanicView(_session);
             _workshop = new OwnWorkshop(_session, _settings);
-            FailureSelfTest.StartIfRequested(_session, _mechanic);
+            FailureSelfTest.StartIfRequested(_session, _settings, _mechanic);
         }
 
         public override void OnDeinitializeMelon()

@@ -30,6 +30,7 @@ namespace PBSLoaderCommonFailuresSimulation
         const float DriveSeconds = 6f, StopSeconds = 4f, DriveThrottle = 0.5f, ClutchSeconds = 1f, WorkTimeMultiplier = 0.2f, WorkingMetres = 1.3f;
 
         readonly FailureSession _session;
+        readonly FailureSettings _settings;
         readonly MechanicView _mechanic;
         readonly string _folder = Path.Combine(MelonEnvironment.UserDataDirectory, PBSLoaderCommonFailuresSimulationMod.ModName);
         readonly StringBuilder _report = new();
@@ -38,15 +39,14 @@ namespace PBSLoaderCommonFailuresSimulation
         int _topGear;
         bool _holding, _hasAisle;
 
-        FailureSelfTest(FailureSession session, MechanicView mechanic) => (_session, _mechanic) = (session, mechanic);
+        FailureSelfTest(FailureSession session, FailureSettings settings, MechanicView mechanic) => (_session, _settings, _mechanic) = (session, settings, mechanic);
 
-        internal static void StartIfRequested(FailureSession session, MechanicView mechanic)
+        internal static void StartIfRequested(FailureSession session, FailureSettings settings, MechanicView mechanic)
         {
             string? argument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(Flag, StringComparison.OrdinalIgnoreCase));
             if (argument == null) return;
-            Application.runInBackground = true;
             string[] chosen = argument[Flag.Length..].TrimStart('=').Split(',', StringSplitOptions.RemoveEmptyEntries);
-            MelonCoroutines.Start(new FailureSelfTest(session, mechanic).Run(chosen));
+            MelonCoroutines.Start(new FailureSelfTest(session, settings, mechanic).Run(chosen));
         }
 
         (string Name, Func<IEnumerator> Run)[] Parts => new (string, Func<IEnumerator>)[]
@@ -61,12 +61,19 @@ namespace PBSLoaderCommonFailuresSimulation
         // Quem escreve em outra janela quando o jogo abre acaba mandando teclas para ele, e elas mexem no ônibus.
         int _keysReceived;
 
-        void CountKeys()
+        void WatchFrame()
         {
+            // O jogo desfaz isto ao carregar o mapa, e sem foco o teste congelaria.
+            Application.runInBackground = true;
             if (Input.anyKeyDown) _keysReceived++;
         }
 
         FailureEngine Engine => _session.Engine!;
+
+        /// <summary>Regras de sessão valem no lugar das opções de quem roda o teste, que ficam como estavam.</summary>
+        static readonly WorkshopRules TestRules = new(0, 0, true, (byte)FailureFrequency.Normal, (ushort)FailureKindMask.All, 1f);
+
+        bool NothingIsShown => _session.Engine == null && DrivingPanel.Engine?.Invoke() == null && BusWorkshop.OwnSheet?.Invoke() == null;
 
         static bool LightIsOn => DrivingPanel.Engine?.Invoke() is { CheckVehicle: true };
 
@@ -74,8 +81,8 @@ namespace PBSLoaderCommonFailuresSimulation
         {
             _filmed = chosen.Where(c => Enum.TryParse(c, true, out PartKind _)).Select(c => Enum.Parse<PartKind>(c, true)).ToHashSet();
             Directory.CreateDirectory(_folder);
-            Sdk.Quadro += CountKeys;
-            while (Sdk.Fase != Fase.Dirigindo || _session.Engine == null) yield return null;
+            Sdk.Quadro += WatchFrame;
+            yield return Guarded("escolha", PlayerChoice());
             yield return new WaitForSeconds(3f);
             Note($"{Veiculo.Nome}: {Veiculo.Rodas.Todas.Count} rodas, portas [{string.Join(", ", Veiculo.Portas.Todas)}], AC {Veiculo.Cabine.TemArCondicionado}, ar {Ar.Simulando}");
             Comandos.Eletrica(true);
@@ -111,6 +118,25 @@ namespace PBSLoaderCommonFailuresSimulation
                 else if (running.Peek().Current is IEnumerator inner) running.Push(inner);
                 else yield return running.Peek().Current;
             }
+        }
+
+        IEnumerator PlayerChoice()
+        {
+            FailureFrequency before = _settings.Frequency;
+            _settings.Frequency = FailureFrequency.Off;
+            while (UnityEngine.Object.FindObjectOfType<Il2Cpp.cenaEscolhaLinha>() == null) yield return new WaitForSeconds(0.1f);
+            yield return new WaitForSeconds(0.7f);
+            yield return Screenshot("linha");
+            while (Sdk.Fase != Fase.Dirigindo) yield return null;
+            yield return new WaitForSeconds(8f);
+            Check(NothingIsShown, "falhas desligadas: sem simulação, sem temperatura e luz no painel e sem ficha");
+            yield return Screenshot("painel-desligadas");
+            _settings.Frequency = FailureFrequency.Normal;
+            for (float limit = Time.time + 10f; Time.time < limit && _session.Engine == null;) yield return null;
+            Check(_session.Engine != null && DrivingPanel.Engine?.Invoke() != null, "falhas escolhidas pelo jogador começam a ser simuladas");
+            yield return Screenshot("painel-ligadas");
+            BusWorkshop.SessionRules = TestRules;
+            _settings.Frequency = before;
         }
 
         IEnumerator StuckDoor()
@@ -251,15 +277,15 @@ namespace PBSLoaderCommonFailuresSimulation
 
         IEnumerator TurnedOff()
         {
-            MelonPreferences_Entry<bool> enabled = MelonPreferences.GetEntry<bool>(FailureSettings.Category, "Enabled");
             Provoke(FailureKind.Wipers);
             Provoke(FailureKind.StuckDoor);
+            yield return Screenshot("painel-luz");
+            BusWorkshop.SessionRules = TestRules with { Enabled = false };
             yield return null;
-            enabled.Value = false;
-            yield return null;
-            bool cleared = Engine.Active.Count == 0 && !EffectGate.WipersBroken && EffectGate.LockedDoor == null;
-            enabled.Value = true;
-            Check(cleared, "desligar as falhas limpa as que estavam ativas");
+            Check(NothingIsShown && !EffectGate.WipersBroken && EffectGate.LockedDoor == null, "desligar as falhas limpa as que estavam ativas");
+            BusWorkshop.SessionRules = TestRules;
+            for (float limit = Time.time + 5f; Time.time < limit && _session.Engine == null;) yield return null;
+            Check(_session.Engine is { Active.Count: 0 }, "ligadas de novo, começam sem defeito");
         }
 
         IEnumerator MechanicWork()

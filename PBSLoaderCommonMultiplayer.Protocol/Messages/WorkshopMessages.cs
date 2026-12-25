@@ -7,13 +7,16 @@ using PBSLoaderCommonMultiplayer.Protocol.Wire;
 namespace PBSLoaderCommonMultiplayer.Protocol.Messages
 {
     /// <summary>
-    /// Regras de falha do servidor dedicado, para a sessão inteira. Os valores são os do mod de falhas, que é quem os entende.
+    /// Regras de falha do servidor dedicado ou de quem abriu a sala, para a sessão inteira. Os valores são os do mod de falhas,
+    /// que é quem os entende.
     /// <see cref="RepairTimePercent"/> estica cada passo do conserto; 100 é o normal.
     /// </summary>
     public sealed record FailureRules(ulong Seed, bool Enabled, byte Frequency, ushort Allowed, ushort RepairTimePercent)
     {
         public const byte MaxFrequency = 3;
         public const ushort MinRepairTimePercent = 10, MaxRepairTimePercent = 1000;
+
+        public static FailureRules Off { get; } = new(0, false, 0, 0, 100);
 
         public byte[] Encode() => MessageCodec.Begin(MessageType.FailureRules)
             .WriteUInt32((uint)Seed).WriteUInt32((uint)(Seed >> 32))

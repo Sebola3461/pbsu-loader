@@ -61,6 +61,12 @@ namespace PBSLoaderCommonUtils.Partida
         /// <summary>Outro jogador trocou uma peça do ônibus do jogador: tipo, índice e nome do mecânico.</summary>
         public static Func<byte, byte, string, RepairVerdict> RepairOwn { get; set; }
 
+        /// <summary>
+        /// As falhas que o jogador permite (um bit por falha do mod de falhas), para a sala que ele abrir. Null sem o mod de
+        /// falhas instalado.
+        /// </summary>
+        public static Func<ushort> AllowedFailures { get; set; }
+
         /// <summary>Null fora de uma sessão com regras próprias.</summary>
         public static WorkshopRules SessionRules
         {

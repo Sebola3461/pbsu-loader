@@ -12,8 +12,8 @@ namespace PBSLoaderCommonInterface
     public static class DrivingPanel
     {
         /// <summary>
-        /// Lida a cada quadro da partida. A linha da temperatura e da luz de manutenção só existe enquanto ela devolver um
-        /// valor. Um mod só: o último que atribuir vale.
+        /// Lida a cada quadro da partida. A temperatura e a luz de manutenção só existem enquanto ela devolver um valor. Um mod
+        /// só: o último que atribuir vale.
         /// </summary>
         public static Func<EngineGauge?> Engine { get; set; }
 

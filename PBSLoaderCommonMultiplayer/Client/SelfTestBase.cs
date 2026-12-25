@@ -51,6 +51,8 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal void Tick()
         {
+            // O jogo desfaz isto ao carregar o mapa, e sem foco o teste congelaria.
+            Application.runInBackground = true;
             if (Step == 0 && _clock.Elapsed.TotalSeconds < StartAfterSeconds) return;
             if (!_stepClock.IsRunning) _stepClock.Start();
             if (_pending != null)

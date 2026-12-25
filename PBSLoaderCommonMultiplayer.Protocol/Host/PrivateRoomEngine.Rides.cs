@@ -45,6 +45,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Host
         void SendRidesTo(Slot slot)
         {
             _transport.Send(slot.PeerId, new SessionFeatures(RoomFeatures).Encode(), reliable: true);
+            _transport.Send(slot.PeerId, (_config.Failures ?? FailureRules.Off).Encode(), reliable: true);
             foreach (VehicleLayout layout in _rides.Layouts) _transport.Send(slot.PeerId, layout.Encode(), reliable: true);
             foreach (VehicleInterior interior in _interiors.Interiors) _transport.Send(slot.PeerId, interior.Encode(), reliable: true);
             foreach (BusSheet sheet in _workshops.Sheets) _transport.Send(slot.PeerId, sheet.Encode(), reliable: true);

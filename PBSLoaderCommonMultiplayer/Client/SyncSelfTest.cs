@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using PBSLoaderCommonMultiplayer.Protocol.Content;
 using PBSLoaderCommonMultiplayer.Protocol.Messages;
+using PBSLoaderCommonMultiplayer.Protocol.Security;
 using PBSLoaderCommonMultiplayer.Protocol.Sync;
 using PBSLoaderCommonMultiplayer.Protocol.Visual;
 using UnityEngine;
@@ -29,6 +30,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         static readonly System.Numerics.Vector3 WalkerOffset = new(0f, 0f, 6f);
         static readonly Vector3 ForcedShift = new(-300f, 0f, -300f);
 
+        readonly PlayerIdentity _ghostIdentity = PlayerIdentity.Create(machineId: null);
         GhostClient? _ghost;
         GameObject? _observer;
         System.Numerics.Vector3 _mapBeforeShift;
@@ -132,7 +134,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 ?? hostVehicle.Skin;
             VehicleChoice vehicle = hostVehicle with { Skin = ghostSkin, SectionCount = (byte)Game!.AnnouncedSections };
             Note($"seções anunciadas: {Game.AnnouncedSections}; snapshots enviados: {Game.SnapshotsSent}; skin do fantasma: {ghostSkin}");
-            _ghost = new GhostClient(session.EndPoint, session.CatalogDigest.ToArray(), session.ServerPublicKey.ToArray(), vehicle, JoinFlow.NowMs);
+            _ghost = new GhostClient(session.EndPoint, session.CatalogDigest.ToArray(), session.ServerPublicKey.ToArray(), vehicle, JoinFlow.NowMs, _ghostIdentity);
             Game.Puppets.HoldPlaceholders = true;
             Next();
         }

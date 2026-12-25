@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using MelonLoader;
 using PBSLoaderCommonInterface;
 using PBSLoaderCommonMultiplayer.Protocol.Messages;
 using PBSLoaderCommonMultiplayer.Protocol.Sync;
+using PBSLoaderCommonMultiplayer.Protocol.Validation;
 using UnityEngine;
 using PBSLoaderCommonInterface.Localization;
 
@@ -23,6 +25,11 @@ namespace PBSLoaderCommonMultiplayer.Client
         readonly Action _leaveToMenu;
         readonly Painel _panel;
 
+        static readonly uint[] BanMinutes = { 60, 24 * 60, 7 * 24 * 60, 0 };
+
+        ushort? _moderated;
+        string _reason = "";
+        int _duration;
         int _tab;
         bool _showDiagnostics;
 
@@ -70,6 +77,18 @@ namespace PBSLoaderCommonMultiplayer.Client
                 .Secao(UiText.Get("mp.players.on_road"))
                 .Texto(Summary)
                 .Lista(Rows, r => r.Name, OnRowClicked, detalhe: r => r.Detail, altura: 0f, vazio: UiText.Get("mp.players.none"))
+                .FimSe()
+                .Se(() => _tab == 0 && Moderated() != null)
+                .Secao(UiText.Get("mp.moderation.title"))
+                .Valor(UiText.Get("mp.moderation.player"), () => Moderated()?.Name ?? "—")
+                .Campo(UiText.Get("mp.moderation.reason"), () => _reason, v => _reason = TextRules.NormalizeModerationReason(v), UiText.Get("mp.moderation.reason_hint"))
+                .BotaoAcao(UiText.Get("mp.players.kick"), () => Punish(ModerationAction.Kick), icone: Icones.Desligar)
+                .Texto(() => UiText.Get("mp.moderation.duration"))
+                .Abas(() => _duration, i => _duration = Math.Clamp(i, 0, BanMinutes.Length - 1), Enumerable.Range(0, BanMinutes.Length).Select(i => (Func<string>)(() => DurationName(i))).ToArray())
+                .BotaoAcao(UiText.Get("mp.moderation.ban"), () => Punish(ModerationAction.Ban), perigo: true, icone: Icones.Fechar)
+                .BotaoAcao(UiText.Get("mp.moderation.close"), () => _moderated = null)
+                .FimSe()
+                .Se(() => _tab == 0 && _game() != null)
                 .Secao(UiText.Get("mods.actions"))
                 .BotaoAcao(UiText.Get("mp.menu.switch"), () =>
                 {
@@ -143,6 +162,11 @@ namespace PBSLoaderCommonMultiplayer.Client
                     () => game.Rides.Eject(row.PlayerId));
                 return;
             }
+            if (game?.Moderation.CanModerate(row.PlayerId) == true)
+            {
+                OpenModeration(row.PlayerId);
+                return;
+            }
             PrivateRoomHost? host = _activeHost();
             if (host == null) return;
             Telas.Confirmar(
@@ -150,6 +174,37 @@ namespace PBSLoaderCommonMultiplayer.Client
                 UiText.Format("mp.players.kick_body", row.Name),
                 UiText.Get("mp.players.kick"),
                 () => host.Kick(row.PlayerId));
+        }
+
+        internal void OpenModeration(ushort playerId, string reason = "", int duration = 0) => (_moderated, _reason, _duration) = (playerId, reason, duration);
+
+        /// <summary>O jogador aberto na seção de moderação; null quando ele sai ou quando um dos dois muda de cargo.</summary>
+        RemotePlayer? Moderated() =>
+            _moderated is { } id && _game() is { } game && game.Moderation.CanModerate(id) && game.Roster.TryGet(id, out RemotePlayer player) ? player : null;
+
+        static string DurationName(int index) => UiText.Get(index switch
+        {
+            0 => "mp.moderation.one_hour",
+            1 => "mp.moderation.one_day",
+            2 => "mp.moderation.seven_days",
+            _ => "mp.moderation.forever",
+        });
+
+        internal void Punish(ModerationAction action)
+        {
+            if (Moderated() is not { } target || _game() is not { } game) return;
+            bool ban = action == ModerationAction.Ban;
+            (uint minutes, string reason) = (ban ? BanMinutes[_duration] : 0, _reason);
+            Telas.Confirmar(
+                UiText.Get(ban ? "mp.moderation.ban_title" : "mp.players.kick_title"),
+                ban ? UiText.Format("mp.moderation.ban_body", target.Name, DurationName(_duration)) : UiText.Format("mp.moderation.kick_body", target.Name),
+                UiText.Get(ban ? "mp.moderation.ban" : "mp.players.kick"),
+                () =>
+                {
+                    if (_game() != game || !game.Moderation.CanModerate(target.Id)) return;
+                    game.Moderation.Request(action, target.Id, minutes, reason);
+                    _moderated = null;
+                });
         }
 
         void ConfirmLeave()
@@ -178,7 +233,9 @@ namespace PBSLoaderCommonMultiplayer.Client
                 string hint = _activeHost() != null ? UiText.Get("mp.players.click_to_kick") : "";
                 return others == 1 ? UiText.Format("mp.players.one_friend", hint) : UiText.Format("mp.players.n_friends", others, hint);
             }
-            return others == 0 ? UiText.Get("mp.players.alone_server") : (others == 1 ? UiText.Get("mp.players.one_player") : UiText.Format("mp.players.n_players", others));
+            string count = others == 1 ? UiText.Get("mp.players.one_player") : UiText.Format("mp.players.n_players", others);
+            if (others == 0) return UiText.Get("mp.players.alone_server");
+            return game.Moderation.IsOwnModerator ? count + UiText.Get("mp.moderation.click_name") : count;
         }
 
         IReadOnlyList<Row> Rows()
@@ -193,7 +250,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             string localBase = rawLocal.Length > 0 ? rawLocal : UiText.Get("mp.players.you");
             string localName = isHost ? UiText.Format("mp.players.you_host", localBase) : UiText.Format("mp.players.you_suffix", localBase);
             string localState = RideStatus(game, game.Roster.OwnId ?? 0) ?? (game.IsLocalWalking ? UiText.Get("mp.players.walking") : UiText.Get("mp.players.driving"));
-            rows.Add(new Row(game.Roster.OwnId ?? 0, IsLocal: true, localName, $"{VehicleName(game.LocalVehicle.VehicleId)} · {localState}", -1f));
+            rows.Add(new Row(game.Roster.OwnId ?? 0, IsLocal: true, localName, $"{VehicleName(game.LocalVehicle.VehicleId)} · {localState}{ModeratorMark(game, game.Roster.OwnId ?? 0)}", -1f));
 
             var remotes = new List<Row>(game.Roster.Players.Count);
             foreach (RemotePlayer player in game.Roster.Players)
@@ -203,7 +260,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 string where = distance == null ? UiText.Get("mp.players.locating") : FormatDistance(distance.Value);
                 string status = RideStatus(game, player.Id) ?? (game.IsPlayerWalking(player.Id) ? UiText.Get("mp.players.walking") : Status(puppet, p2p));
                 if (game.Workshops.NeedsMechanic(player.Id)) status = $"{status} · {UiText.Get("mp.players.needs_mechanic")}";
-                remotes.Add(new Row(player.Id, IsLocal: false, player.Name, $"{VehicleName(player.Vehicle.VehicleId)} · {where} · {status}", distance ?? float.MaxValue));
+                remotes.Add(new Row(player.Id, IsLocal: false, player.Name, $"{VehicleName(player.Vehicle.VehicleId)} · {where} · {status}{ModeratorMark(game, player.Id)}", distance ?? float.MaxValue));
             }
             remotes.Sort((a, b) =>
             {
@@ -213,6 +270,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             rows.AddRange(remotes);
             return rows;
         }
+
+        static string ModeratorMark(SessionClient game, ushort playerId) => game.Moderation.IsModerator(playerId) ? $" · {UiText.Get("mp.moderation.mark")}" : "";
 
         static string? RideStatus(SessionClient game, ushort playerId)
         {

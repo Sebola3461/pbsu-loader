@@ -3,6 +3,7 @@ using System.Linq;
 using System.Net;
 using PBSLoaderCommonMultiplayer.Protocol.Joining;
 using PBSLoaderCommonMultiplayer.Protocol.Messages;
+using PBSLoaderCommonMultiplayer.Protocol.Security;
 using PBSLoaderCommonMultiplayer.Protocol.Sync;
 using PBSLoaderCommonMultiplayer.Protocol.Wire;
 
@@ -20,8 +21,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         readonly ServerConnection _connection;
         SnapshotPacer? _pacer;
 
-        internal GhostClient(IPEndPoint server, byte[] catalogSha256, byte[] serverPublicKey, VehicleChoice vehicle, long nowMs) =>
-            _connection = new ServerConnection(server, new JoinHandshake(PlayerName, catalogSha256, null, vehicle, nowMs, serverPublicKey));
+        internal GhostClient(IPEndPoint server, byte[] catalogSha256, byte[] serverPublicKey, VehicleChoice vehicle, long nowMs, PlayerIdentity? identity = null) =>
+            _connection = new ServerConnection(server, new JoinHandshake(PlayerName, catalogSha256, null, vehicle, nowMs, serverPublicKey, identity));
 
         internal RemoteRoster Roster { get; } = new();
 
@@ -40,6 +41,9 @@ namespace PBSLoaderCommonMultiplayer.Client
         bool _sentWalking;
 
         internal bool Joined => _pacer != null && !_connection.Lost;
+
+        /// <summary>Por que o servidor recusou ou tirou o fantasma.</summary>
+        internal Rejected? Refusal => _connection.LostNotice ?? _connection.Handshake.Rejection;
 
         internal void Tick(long nowMs, LocalVehicleState? mirror)
         {

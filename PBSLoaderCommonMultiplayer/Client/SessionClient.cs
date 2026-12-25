@@ -66,6 +66,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             Puppets = new PuppetDirector(Roster, rides, Anchor, content, contentRoot);
             _guestBuses = new GuestBuses(Roster, Puppets);
             _workshops = new WorkshopLink(connection, Roster, Puppets);
+            Moderation = new ModerationLink(connection, Roster);
             _walkers = new RemoteWalkerManager(connection, Roster, Anchor, _guestBuses, FrontSectionOf);
             _mapPlayers = new MapPlayers(Puppets, _walkers, Roster, rides);
             Seats = new SeatLocator(Roster, Puppets, _layoutPublisher, () => _capture.SectionTransforms);
@@ -112,6 +113,8 @@ namespace PBSLoaderCommonMultiplayer.Client
         internal InteriorPublisher InteriorPublisher => _interiorPublisher;
 
         internal WorkshopLink Workshops => _workshops;
+
+        internal ModerationLink Moderation { get; }
 
         UnityEngine.Transform? FrontSectionOf(ushort playerId)
         {
@@ -316,7 +319,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 try { Puppets.ApplyLayout(VehicleLayout.Decode(packet)); } catch (MalformedPacketException) { }
                 return;
             }
-            if (ReceiveRide(type, packet) || ReceiveInterior(type, packet) || _workshops.Receive(type, packet)) return;
+            if (ReceiveRide(type, packet) || ReceiveInterior(type, packet) || _workshops.Receive(type, packet) || Moderation.Receive(type, packet)) return;
             if (type == MessageType.MapRandomSeed)
             {
                 try { MapRandomSync.Apply(MapRandomSeed.Decode(packet).Seed); } catch (MalformedPacketException) { }

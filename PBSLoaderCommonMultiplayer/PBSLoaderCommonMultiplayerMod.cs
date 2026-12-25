@@ -22,6 +22,7 @@ namespace PBSLoaderCommonMultiplayer
         const string TrafficTestFlag = "--pbsloadercommonmultiplayer-teste-trafego=";
         const string WalkInsideTestFlag = "--pbsloadercommonmultiplayer-teste-dentro=";
         const string RepairTestFlag = "--pbsloadercommonmultiplayer-teste-conserto=";
+        const string ModerationTestFlag = "--pbsloadercommonmultiplayer-teste-moderacao=";
         const string ScreenTestNoCopyFlag = "--pbsloadercommonmultiplayer-teste-sem-copia";
         const string InterfaceName = "PBSLoaderCommonInterface";
         static readonly Version MinimumInterface = new(0, 16, 0);
@@ -55,6 +56,7 @@ namespace PBSLoaderCommonMultiplayer
             else if (trafficTest != null) _selfTest = new TrafficSelfTest(_flow, trafficTest);
             else if (walkInsideTest != null) _selfTest = new WalkInsideSelfTest(_flow, walkInsideTest);
             else if (ArgumentValue(RepairTestFlag) is { } repairTest) _selfTest = new RepairSelfTest(_flow, repairTest);
+            else if (ArgumentValue(ModerationTestFlag) is { } moderationTest) _selfTest = new ModerationSelfTest(_flow, moderationTest);
             if (_selfTest == null) return;
             _flow.Community.SuppressAuto = true;
             _flow.CopyFromPlayerMods = !Environment.GetCommandLineArgs().Contains(ScreenTestNoCopyFlag, StringComparer.OrdinalIgnoreCase);

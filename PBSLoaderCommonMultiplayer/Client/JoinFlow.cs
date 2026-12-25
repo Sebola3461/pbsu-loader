@@ -1,12 +1,15 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using MelonLoader;
 using PBSLoaderCommonInterface;
 using PBSLoaderCommonMultiplayer.Protocol.Content;
 using PBSLoaderCommonMultiplayer.Protocol.Joining;
 using PBSLoaderCommonMultiplayer.Protocol.Messages;
+using PBSLoaderCommonMultiplayer.Protocol.Security;
 using PBSLoaderCommonMultiplayer.Protocol.Servers;
+using PBSLoaderCommonMultiplayer.Protocol.Validation;
 using PBSLoaderCommonUtils;
 using UnityEngine.SceneManagement;
 using PBSLoaderCommonInterface.Localization;
@@ -37,6 +40,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         LocalMapInfo? _privateMap;
         PrivateRoomHost? _activeHost;
         ServerConnection? _connection;
+        PlayerIdentity? _identity;
         SessionClient? _game;
         Action<bool>? _respond;
         bool _reopenOnMenu;
@@ -231,6 +235,7 @@ namespace PBSLoaderCommonMultiplayer.Client
                 byte[]? expectedKey;
                 string? password;
                 string logTarget;
+                PlayerIdentity? identity = null;
 
                 if (privateTarget != null)
                 {
@@ -258,9 +263,10 @@ namespace PBSLoaderCommonMultiplayer.Client
                     expectedKey = session.ServerPublicKey.ToArray();
                     password = _password();
                     logTarget = session.Server.Address.ToString();
+                    identity = _identity ??= PlayerIdentityStore.LoadOrCreate();
                 }
 
-                var handshake = new JoinHandshake(_playerName(), digest, password, selection.Vehicle, Clock.ElapsedMilliseconds, expectedKey);
+                var handshake = new JoinHandshake(_playerName(), digest, password, selection.Vehicle, Clock.ElapsedMilliseconds, expectedKey, identity);
                 _connection = new ServerConnection(endPoint, handshake);
                 _respond = respond;
                 MelonLogger.Msg($"[Multiplayer] entrando em {logTarget}");
@@ -354,8 +360,8 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         void LoseConnection(ServerConnection connection)
         {
-            string message = connection.LostReason is RejectReason reason ? Describe(reason) : UiText.Get("mp.join.connection_lost");
-            MelonLogger.Msg($"[Multiplayer] saiu ({connection.LostReason?.ToString() ?? "queda"})");
+            string message = connection.LostNotice is { } notice ? Describe(notice) : UiText.Get("mp.join.connection_lost");
+            MelonLogger.Msg($"[Multiplayer] saiu ({connection.LostNotice?.Reason.ToString() ?? "queda"})");
             Notify(UiText.Get("mp.join.disconnected"), message);
             ErrorModal.Show(UiText.Get("mp.join.disconnected"), message);
             Leave(message);
@@ -415,12 +421,25 @@ namespace PBSLoaderCommonMultiplayer.Client
             JoinState.ContentChanged => UiText.Get("mp.join.content_changed"),
             JoinState.IdentityMismatch => UiText.Get("mp.join.identity_mismatch"),
             JoinState.PasswordRequired => UiText.Get("mp.join.password_required"),
-            JoinState.Rejected when handshake.Reason is RejectReason reason => Describe(reason),
+            JoinState.Rejected when handshake.Rejection is { } notice => Describe(notice),
             JoinState.TimedOut => UiText.Get("mp.join.timed_out"),
             _ => UiText.Get("mp.join.failed"),
         };
 
-        internal static string Describe(RejectReason reason) => reason switch
+        internal static string Describe(Rejected notice)
+        {
+            string text = notice.Reason == RejectReason.Banned && notice.UntilUnixSeconds > 0
+                ? UiText.Format("mp.join.banned_until", LocalDate(notice.UntilUnixSeconds))
+                : Describe(notice.Reason);
+            string detail = TextRules.NormalizeModerationReason(notice.Detail);
+            return detail.Length == 0 ? text : UiText.Format("mp.join.with_reason", text, detail);
+        }
+
+        static string LocalDate(uint unixSeconds) =>
+            DateTimeOffset.FromUnixTimeSeconds(unixSeconds).ToLocalTime().ToString(UiText.Current == UiLanguage.English ? "yyyy-MM-dd HH:mm" : "dd/MM/yyyy HH:mm",
+                CultureInfo.InvariantCulture);
+
+        static string Describe(RejectReason reason) => reason switch
         {
             RejectReason.ProtocolMismatch => UiText.Get("mp.join.protocol"),
             RejectReason.ServerFull => UiText.Get("mp.join.full"),
@@ -431,6 +450,8 @@ namespace PBSLoaderCommonMultiplayer.Client
             RejectReason.Flooding => UiText.Get("mp.join.flooding"),
             RejectReason.AuthTimeout => UiText.Get("mp.join.auth_timeout"),
             RejectReason.Kicked => UiText.Get("mp.join.kicked"),
+            RejectReason.Banned => UiText.Get("mp.join.banned"),
+            RejectReason.InvalidIdentity => UiText.Get("mp.join.invalid_identity"),
             RejectReason.ServerShutdown => UiText.Get("mp.join.shutdown"),
             RejectReason.MalformedHello => UiText.Get("mp.join.malformed"),
             _ => UiText.Format("mp.join.refused_code", (byte)reason),
@@ -440,6 +461,7 @@ namespace PBSLoaderCommonMultiplayer.Client
         {
             Sdk.FaseMudou -= OnPhaseChanged;
             Leave(null);
+            _identity?.Dispose();
         }
     }
 }

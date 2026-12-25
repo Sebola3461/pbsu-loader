@@ -1385,3 +1385,34 @@ failures.mechanic.refused_far	Você estava longe da peça.		You were too far fro
 failures.mechanic.refused_soon	Espere alguns segundos entre um conserto e outro.		Wait a few seconds between repairs.	Espera unos segundos entre una reparación y otra.
 failures.mechanic.refused_owner	O dono do ônibus não aceita mais mecânico.		The owner of the bus no longer accepts mechanics.	El dueño del autobús ya no acepta mecánicos.
 mp.players.needs_mechanic	precisa de mecânico		needs a mechanic	necesita un mecánico
+# Moderação do servidor dedicado
+mp.join.banned	Você foi banido deste servidor.		You are banned from this server.	Tienes prohibida la entrada a este servidor.
+mp.join.banned_until	Você está banido deste servidor até {0}.		You are banned from this server until {0}.	Tienes prohibida la entrada a este servidor hasta el {0}.
+mp.join.with_reason	{0} Motivo: {1}		{0} Reason: {1}	{0} Motivo: {1}
+mp.join.invalid_identity	O servidor não conseguiu confirmar quem você é. Reinicie o jogo e tente de novo.		The server could not confirm who you are. Restart the game and try again.	El servidor no pudo confirmar quién eres. Reinicia el juego e inténtalo de nuevo.
+mp.moderation.title	Moderação		Moderation	Moderación
+mp.moderation.mark	moderador		moderator	moderador
+mp.moderation.player	Jogador		Player	Jugador
+mp.moderation.reason	Motivo		Reason	Motivo
+mp.moderation.reason_hint	Opcional. O jogador vê este texto.		Optional. The player sees this text.	Opcional. El jugador ve este texto.
+mp.moderation.duration	Duração do banimento		Ban length	Duración del bloqueo
+mp.moderation.one_hour	1 hora		1 hour	1 hora
+mp.moderation.one_day	1 dia		1 day	1 día
+mp.moderation.seven_days	7 dias		7 days	7 días
+mp.moderation.forever	Sem prazo		Permanent	Permanente
+mp.moderation.ban	Banir		Ban	Bloquear
+mp.moderation.close	Fechar moderação		Close moderation	Cerrar moderación
+mp.moderation.ban_title	Banir jogador		Ban player	Bloquear jugador
+mp.moderation.ban_body	Banir {0} deste servidor? Duração: {1}. Só o dono do servidor pode desfazer.		Ban {0} from this server? Length: {1}. Only the server owner can undo this.	¿Bloquear a {0} en este servidor? Duración: {1}. Solo el dueño del servidor puede deshacerlo.
+mp.moderation.kick_body	Expulsar {0} do servidor? Essa pessoa poderá entrar de novo.		Kick {0} from the server? They can join again.	¿Expulsar a {0} del servidor? Podrá volver a entrar.
+mp.moderation.click_name	 Clique em um nome para moderar.		 Click a name to moderate.	 Pulsa un nombre para moderar.
+mp.moderation.granted	Você é moderador		You are a moderator	Eres moderador
+mp.moderation.granted_body	Para expulsar ou banir, abra os jogadores ({0}) e clique em um nome.		To kick or ban, open the player list ({0}) and click a name.	Para expulsar o bloquear, abre los jugadores ({0}) y pulsa un nombre.
+mp.moderation.revoked	Você não é mais moderador		You are no longer a moderator	Ya no eres moderador
+mp.moderation.revoked_body	O dono do servidor tirou o seu cargo.		The server owner removed your role.	El dueño del servidor te quitó el cargo.
+mp.moderation.banned	{0} foi banido.		{0} was banned.	{0} fue bloqueado.
+mp.moderation.kicked	{0} foi expulso.		{0} was kicked.	{0} fue expulsado.
+mp.moderation.not_moderator	Você não é moderador deste servidor.		You are not a moderator of this server.	No eres moderador de este servidor.
+mp.moderation.player_left	Esse jogador já saiu.		That player already left.	Ese jugador ya salió.
+mp.moderation.protected	Só o dono do servidor pode expulsar ou banir um moderador.		Only the server owner can kick or ban a moderator.	Solo el dueño del servidor puede expulsar o bloquear a un moderador.
+mp.moderation.not_saved	O servidor não conseguiu gravar o banimento. Avise o dono.		The server could not save the ban. Tell the owner.	El servidor no pudo guardar el bloqueo. Avisa al dueño.

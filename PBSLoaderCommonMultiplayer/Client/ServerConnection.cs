@@ -44,10 +44,10 @@ namespace PBSLoaderCommonMultiplayer.Client
 
         internal JoinHandshake Handshake => _handshake;
 
-        /// <summary>A conexão caiu depois de entrar; <see cref="LostReason"/> diz o motivo dado pelo servidor, se houve.</summary>
+        /// <summary>A conexão caiu depois de entrar; <see cref="LostNotice"/> diz o motivo dado pelo servidor, se houve.</summary>
         internal bool Lost { get; private set; }
 
-        internal RejectReason? LostReason { get; private set; }
+        internal Rejected? LostNotice { get; private set; }
 
         /// <summary>
         /// Pacote do servidor depois da entrada, confiável ou não; o span só vale durante a chamada. Os que chegaram antes de
@@ -115,7 +115,7 @@ namespace PBSLoaderCommonMultiplayer.Client
             {
                 try
                 {
-                    LostReason = Rejected.Decode(data).Reason;
+                    LostNotice = Rejected.Decode(data);
                 }
                 catch (PBSLoaderCommonMultiplayer.Protocol.Wire.MalformedPacketException)
                 {

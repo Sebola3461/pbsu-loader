@@ -17,6 +17,7 @@ namespace PBSLoaderCommonUtils.Entrada
         static readonly Dictionary<string, int> _pedidos = new();
         static readonly Dictionary<string, int> _bloqueios = new();
         static Il2CppRewired.Player _suspenso;
+        static bool _keyboardChecked;
 
         public static void SuspenderJogo(string dono, bool precisa = true)
         {
@@ -76,10 +77,11 @@ namespace PBSLoaderCommonUtils.Entrada
             bool querer = Pedindo() || Atalhos.Digitando();
             try
             {
+                if (!_keyboardChecked) RepairKeyboard();
                 if (querer && _suspenso == null)
                 {
                     var p = TeclasDoJogo.Jogador();
-                    if (p == null || !p.controllers.hasKeyboard) return;
+                    if (p == null) return;
                     p.controllers.hasKeyboard = false;
                     _suspenso = p;
                 }
@@ -97,9 +99,37 @@ namespace PBSLoaderCommonUtils.Entrada
             }
         }
 
+        // Nada no jogo tira o teclado do jogador, nem a tela de controles o devolve: desligado sem pedido de um mod é
+        // sempre resto gravado no registro por uma sessão anterior.
+        static void RepairKeyboard()
+        {
+            if (_suspenso != null || !Il2CppRewired.ReInput.isReady) return;
+            var player = TeclasDoJogo.Jogador();
+            if (player == null) return;
+            _keyboardChecked = true;
+            if (player.controllers.hasKeyboard) return;
+            player.controllers.hasKeyboard = true;
+            SavedControls.SaveAssignments();
+            MelonLogger.Msg("[Teclado] o teclado estava desligado nos controles salvos do jogo; religado");
+        }
+
+        /// <summary>Devolve o teclado só durante a gravação dos controles. Falso se não havia suspensão.</summary>
+        internal static bool RestoreForSaving()
+        {
+            if (_suspenso == null || _suspenso.WasCollected) return false;
+            _suspenso.controllers.hasKeyboard = true;
+            return true;
+        }
+
+        internal static void SuspendAfterSaving()
+        {
+            if (_suspenso != null && !_suspenso.WasCollected) _suspenso.controllers.hasKeyboard = false;
+        }
+
         // Ao trocar de cena o Player pode ser outro: devolve o teclado ao antigo antes.
         internal static void CenaMudou()
         {
+            _keyboardChecked = false;
             TeclasDiretas.Bloqueando = false;
             TeclasDiretas.OcultandoAlt = false;
             if (_suspenso == null) return;

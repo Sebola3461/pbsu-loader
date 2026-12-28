@@ -2,6 +2,11 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## PBSLoaderCommonUtils 2.7.2 (2026-12-28)
+
+- **Teclado que parava de funcionar:** se um controle ou volante conectasse ou desconectasse enquanto o jogador andava a pé ou digitava, o jogo gravava o teclado como desligado. Nas próximas aberturas, só respondiam as teclas que não passam pela tela de controles, como a de ligar o motor e a de andar a pé.
+- **Quem já foi afetado** não precisa apagar o registro: a Utils religa o teclado ao abrir o jogo e mantém os controles remapeados.
+
 ## Falhas do veículo e moderação (2026-12-24)
 
 Multiplayer 0.16.0 e mp-servidor 0.11.0 só conversam entre si: quem joga junto precisa atualizar junto. O Multiplayer e as falhas precisam da Utils 2.7.1 e da Interface 0.19.0.

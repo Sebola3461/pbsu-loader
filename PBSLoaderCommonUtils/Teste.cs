@@ -66,6 +66,14 @@ namespace PBSLoaderCommonUtils
                     Teclado.BloquearTeclasDiretas("teste.chat");
                     if (_frames == 10) Checar("teclado do jogo suspenso", Teclado.JogoSuspenso && !TemTeclado());
                     if (_frames == 10) Checar("teclas lidas direto pelo jogo: gancho instalado e bloqueando", TeclasDiretas.Instalado && TeclasDiretas.Bloqueando);
+                    if (_frames == 10)
+                    {
+                        bool saved = SavedControls.SaveAssignments();
+                        string assignments = SavedControls.ReadAssignments();
+                        Checar($"controles gravados com o teclado suspenso guardam o teclado ligado ({assignments})",
+                            saved && assignments.Contains("\"hasKeyboard\":true") && !assignments.Contains("\"hasKeyboard\":false"), needsFocus: false);
+                        Checar("teclado segue suspenso depois de gravar", Teclado.JogoSuspenso && !TemTeclado(), needsFocus: false);
+                    }
                     if (_frames > 10) Proxima();
                     break;
                 case 6:
@@ -640,10 +648,10 @@ namespace PBSLoaderCommonUtils
 
         static void Proxima() { _etapa++; _frames = 0; }
 
-        static void Checar(string o, bool ok)
+        static void Checar(string o, bool ok, bool needsFocus = true)
         {
             // Sem foco o Windows não prende o cursor (lockState volta None): aí o teste de "preso" não diz nada.
-            bool semFoco = !ok && !Application.isFocused;
+            bool semFoco = !ok && needsFocus && !Application.isFocused;
             if (!ok && !semFoco) _falhas++;
             _r.Append(ok ? "ok     " : semFoco ? "SEM FOCO (inconclusivo) " : "FALHOU ").Append(o)
               .Append($"  (lockState={Cursor.lockState} visible={Cursor.visible} foco={Application.isFocused} pedido={(Mouse.Preso ? "preso" : Mouse.Solto ? "solto" : "nenhum")})\n");

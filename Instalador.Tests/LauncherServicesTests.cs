@@ -192,7 +192,7 @@ namespace PbsuLoader.Testes
         {
             _folder.NoJogo("Mods/Meu.dll");
             Assert.False(Check().HasShortcut);
-            _services.CreateShortcut(_folder.Jogo);
+            _services.CreateShortcut(_catalog, _folder.Jogo);
             Assert.True(Check().HasShortcut);
             var selection = new ModSelection(_services.ListMods(_catalog, _folder.Jogo));
             selection.SetAll(false);

@@ -44,7 +44,7 @@ namespace PbsuLoader.Testes
 
         public bool UpdateLauncher(Catalogo catalog) => LauncherWasUpdated;
         public void RollBack(string folder) => Record("rollback " + folder);
-        public void CreateShortcut(string folder) => Record("shortcut " + folder);
+        public void CreateShortcut(Catalogo catalog, string folder) => Record("shortcut " + folder);
         public void ApplyMods(string folder, ModSelection selection) => Record("mods " + string.Join(",", selection.EnabledIds));
 
         public IReadOnlyList<OptionalMod> ListMods(Catalogo catalog, string folder)

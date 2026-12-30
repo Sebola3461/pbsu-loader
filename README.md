@@ -61,7 +61,8 @@ calculado na primeira instalação passa a ser a referência, e o instalador avi
 ### Avisos do Windows
 
 O `PbsuLoader.exe` não tem assinatura digital, então o SmartScreen pode mostrar "O Windows protegeu o computador". Para
-abrir mesmo assim, clique em **Mais informações** e depois em **Executar assim mesmo**. Alguns antivírus também acusam o
+abrir mesmo assim, clique em **Mais informações** e depois em **Executar assim mesmo**. O código é aberto, e o SHA-256 do
+arquivo aparece na página do release, para você conferir se o seu é o original. Alguns antivírus também acusam o
 `version.dll` do MelonLoader, que é por onde ele entra no jogo. É um falso positivo conhecido do MelonLoader.
 
 ## Para quem faz mods: entrar no catálogo

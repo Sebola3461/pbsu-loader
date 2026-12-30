@@ -2,6 +2,12 @@
 
 Cada componente tem versão e release próprios no GitHub, com a tag `<componente>-v<versão>`.
 
+## Instalador 0.4.1
+
+- **Download do jogo por servidor próprio:** o launcher baixa de `cdn.pbs-loader.tech` e, se ele falhar, passa para o Google Drive sem perder o que já baixou.
+- **Retomada mais firme:** se o servidor ignorar o ponto em que o download parou, o launcher tenta de novo antes de recomeçar do zero.
+- **Antivírus:** o launcher não copia mais o próprio arquivo para a pasta do jogo ao criar o atalho. Ele baixa o release oficial do GitHub e confere o SHA-256. A cópia é a causa mais provável do alerta `HEUR:Worm.MSIL.Agent.gen` na 0.4.0.
+
 ## PBSLoaderCommonUtils 2.7.2 (2026-12-28)
 
 - **Teclado que parava de funcionar:** se um controle ou volante conectasse ou desconectasse enquanto o jogador andava a pé ou digitava, o jogo gravava o teclado como desligado. Nas próximas aberturas, só respondiam as teclas que não passam pela tela de controles, como a de ligar o motor e a de andar a pé.

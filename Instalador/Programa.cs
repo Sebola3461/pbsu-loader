@@ -63,10 +63,18 @@ namespace PbsuLoader
 
         public static string Baixar(Lancamento novo) => Rede.Baixar(novo.Url, novo.Sha256);
 
+        /// <summary>O release mais novo do launcher, ou null.</summary>
+        public static Lancamento FindPublished(Catalogo catalog, bool includePreReleases)
+            => catalog.Instalador == null ? null : Rede.UltimoLancamento(catalog.Instalador, includePreReleases);
+
+        /// <summary>Versão do launcher em <paramref name="file"/>, ou null quando não há um lá.</summary>
+        public static Version VersionOf(string file)
+            => File.Exists(file) ? Versoes.Ler(FileVersionInfo.GetVersionInfo(file).FileVersion) : null;
+
         /// <summary>O launcher publicado que é mais novo que <paramref name="current"/>, ou null.</summary>
         public static Lancamento FindNewer(Catalogo catalog, bool includePreReleases, string current)
         {
-            var latest = catalog.Instalador == null ? null : Rede.UltimoLancamento(catalog.Instalador, includePreReleases);
+            var latest = FindPublished(catalog, includePreReleases);
             var version = Versoes.Ler(latest?.Versao);
             return version != null && version > Versoes.Ler(current) ? latest : null;
         }
@@ -84,6 +92,23 @@ namespace PbsuLoader
         // Sem a barra final: "C:\Jogo\" escaparia a aspa de fechamento na linha de comando.
         internal static string CommandLine(IEnumerable<string> args)
             => string.Join(" ", args.Where(a => a.Length > 0).Select(a => "\"" + a.TrimEnd('\\') + "\""));
+
+        /// <summary>Põe o launcher baixado em <paramref name="target"/>. Se falhar, o que já estava lá continua inteiro.</summary>
+        internal static void Install(string tmp, string target)
+        {
+            string partial = target + ".novo";
+            try
+            {
+                File.Copy(tmp, partial, true);
+                if (File.Exists(target)) File.Replace(partial, target, null);
+                else File.Move(partial, target);
+            }
+            finally
+            {
+                File.Delete(partial);
+                File.Delete(tmp);
+            }
+        }
 
         internal static void Replace(string atual, string tmp)
         {

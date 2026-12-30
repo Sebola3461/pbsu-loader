@@ -45,13 +45,12 @@ namespace PbsuLoader.Testes
         }
 
         [Fact]
-        public void Atalho_CopiaOLauncherEAbreOJogoPorEle()
+        public void Atalho_AbreOJogoPeloLauncherIndicado()
         {
             string game = Path.Combine(_folder.Raiz, "Jogo do João");
             Directory.CreateDirectory(game);
             GameShortcut.Create(_launcher, game, _folder.Raiz);
-            string copy = Path.Combine(game, "PbsuLoader.exe");
-            Assert.Equal(File.ReadAllBytes(_launcher), File.ReadAllBytes(copy));
+            Assert.Empty(Directory.GetFiles(game));
             string link = Encoding.Unicode.GetString(File.ReadAllBytes(GameShortcut.PathIn(_folder.Raiz)));
             string shifted = Encoding.Unicode.GetString(File.ReadAllBytes(GameShortcut.PathIn(_folder.Raiz)).Skip(1).ToArray());
             Assert.Contains("\"--jogar\" \"" + game + "\"", link + shifted);
@@ -59,15 +58,104 @@ namespace PbsuLoader.Testes
             Assert.True(GameShortcut.OpensGame(_folder.Raiz, game));
             Assert.False(GameShortcut.OpensGame(_folder.Raiz, _folder.Jogo));
             Assert.False(GameShortcut.OpensGame(game, game));
+            File.Delete(_launcher);
+            Assert.False(GameShortcut.OpensGame(_folder.Raiz, game));
+        }
 
-            // A cópia que já é da mesma versão, ou a própria, não é regravada.
-            File.SetLastWriteTimeUtc(copy, new DateTime(2020, 1, 1));
-            GameShortcut.InstallLauncher(_launcher, game);
-            GameShortcut.InstallLauncher(copy, game);
-            Assert.Equal(2020, File.GetLastWriteTimeUtc(copy).Year);
-            File.WriteAllText(copy, "sem versão");
-            GameShortcut.InstallLauncher(_launcher, game);
-            Assert.Equal(new FileInfo(_launcher).Length, new FileInfo(copy).Length);
+        string InGame => GameShortcut.LauncherIn(_folder.Jogo);
+
+        LauncherServices ServicesDownloading(Func<Lancamento, string> download)
+        {
+            var services = Services();
+            services.DownloadLauncher = download;
+            return services;
+        }
+
+        [Fact]
+        public void CriarAtalho_BaixaOLauncherPublicadoParaAPastaDoJogo()
+        {
+            string downloaded = null;
+            var services = ServicesDownloading(release => downloaded = _folder.Temporary("launcher " + release.Versao));
+            File.WriteAllText(InGame, "sem versão");
+            services.CreateShortcut(WithLauncher("0.4.0"), _folder.Jogo);
+
+            Assert.Equal("launcher 0.4.0", File.ReadAllText(InGame));
+            Assert.False(File.Exists(downloaded));
+            Assert.False(File.Exists(InGame + ".novo"));
+            Assert.True(File.Exists(_launcher));
+            File.Delete(_launcher);
+            Assert.True(GameShortcut.OpensGame(_folder.Raiz, _folder.Jogo));
+        }
+
+        [Fact]
+        public void CriarAtalho_LauncherDaPastaEmDia_NaoEBaixadoDeNovo()
+        {
+            File.Copy(_launcher, InGame);
+            ServicesDownloading(release => throw new InvalidOperationException("não devia baixar")).CreateShortcut(WithLauncher("0.3.1"), _folder.Jogo);
+            File.Delete(_launcher);
+            Assert.True(GameShortcut.OpensGame(_folder.Raiz, _folder.Jogo));
+        }
+
+        [Theory]
+        [InlineData("0.4.0", "null")]
+        [InlineData("0.3.0", "\"sha256:abc\"")]
+        public void CriarAtalho_SemReleaseQueSirva_UsaOLauncherAberto(string version, string digest)
+        {
+            Services().CreateShortcut(WithLauncher(version, digest), _folder.Jogo);
+            Assert.False(File.Exists(InGame));
+            Assert.True(GameShortcut.OpensGame(_folder.Raiz, _folder.Jogo));
+        }
+
+        public static IEnumerable<object[]> DownloadFailures => new[]
+        {
+            new object[] { new WebException("caiu") },
+            new object[] { new InvalidDataException("não confere") },
+            new object[] { new UnauthorizedAccessException("negado") },
+            new object[] { new FormatException("não é JSON") },
+        };
+
+        [Theory]
+        [MemberData(nameof(DownloadFailures))]
+        public void CriarAtalho_DownloadFalhou_UsaOLauncherAberto(Exception failure)
+        {
+            ServicesDownloading(release => throw failure).CreateShortcut(WithLauncher("0.4.0"), _folder.Jogo);
+            Assert.False(File.Exists(InGame));
+            Assert.True(GameShortcut.OpensGame(_folder.Raiz, _folder.Jogo));
+        }
+
+        [Fact]
+        public void CriarAtalho_SemInternet_UsaOLauncherQueJaEstaNaPasta()
+        {
+            File.Copy(_launcher, InGame);
+            var offline = WithLauncher("99.0.0");
+            offline.Fonte = Catalogo.EmbeddedSource;
+            Services().CreateShortcut(offline, _folder.Jogo);
+            File.Delete(_launcher);
+            Assert.True(GameShortcut.OpensGame(_folder.Raiz, _folder.Jogo));
+        }
+
+        [Fact]
+        public void CriarAtalho_SemInternetEComLauncherAntigoNaPasta_UsaOAberto()
+        {
+            File.Copy(_launcher, InGame);
+            var offline = WithLauncher("99.0.0");
+            offline.Fonte = Catalogo.EmbeddedSource;
+            var services = Services();
+            services.LauncherVersion = "99.0.0";
+            services.CreateShortcut(offline, _folder.Jogo);
+            File.Delete(InGame);
+            Assert.True(GameShortcut.OpensGame(_folder.Raiz, _folder.Jogo));
+        }
+
+        [Fact]
+        public void LauncherDaPastaEmUso_ContinuaInteiroEOAtalhoFunciona()
+        {
+            File.Copy(_launcher, InGame);
+            using (new FileStream(InGame, FileMode.Open, FileAccess.Read, FileShare.Read))
+                Services().CreateShortcut(WithLauncher("99.0.0"), _folder.Jogo);
+            Assert.Equal(new FileInfo(_launcher).Length, new FileInfo(InGame).Length);
+            Assert.False(File.Exists(InGame + ".novo"));
+            Assert.True(GameShortcut.OpensGame(_folder.Raiz, _folder.Jogo));
         }
 
         [Fact]

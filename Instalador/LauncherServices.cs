@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading;
 
 namespace PbsuLoader
@@ -28,7 +29,7 @@ namespace PbsuLoader
         SetupStatus CheckSetup(Catalogo catalog, string folder, bool includeHeld);
         void ApplySetup(Catalogo catalog, SetupStatus status, Action<int, int> onStep);
         void RollBack(string folder);
-        void CreateShortcut(string folder);
+        void CreateShortcut(Catalogo catalog, string folder);
         IReadOnlyList<OptionalMod> ListMods(Catalogo catalog, string folder);
         void ApplyMods(string folder, ModSelection selection);
         void Launch(Catalogo catalog, string folder);
@@ -137,7 +138,34 @@ namespace PbsuLoader
 
         public void RollBack(string folder) => UpdateBackup.RollBack(folder, Log);
 
-        public void CreateShortcut(string folder) => GameShortcut.Create(LauncherFile, folder, Desktop);
+        public void CreateShortcut(Catalogo catalog, string folder)
+            => GameShortcut.Create(LauncherForShortcut(catalog, GameShortcut.LauncherIn(folder)), folder, Desktop);
+
+        /// <summary>
+        /// O launcher publicado, baixado para a pasta do jogo: o atalho continua valendo quando o jogador apaga o arquivo
+        /// que baixou. Sem um release que sirva, vale o mais novo entre o que já está na pasta e o que está aberto.
+        /// </summary>
+        string LauncherForShortcut(Catalogo catalog, string installed)
+        {
+            var installedVersion = AutoAtualizacao.VersionOf(installed);
+            var currentVersion = Versoes.Ler(LauncherVersion);
+            string available = installedVersion >= currentVersion ? installed : LauncherFile;
+            try
+            {
+                var published = catalog.IsEmbedded ? null : AutoAtualizacao.FindPublished(catalog, false);
+                var version = Versoes.Ler(published?.Versao);
+                bool isUsable = published?.Sha256 != null && version >= currentVersion;
+                if (!isUsable || installedVersion >= version) return available;
+                Log("Baixando o launcher " + published.Versao + " para a pasta do jogo.");
+                AutoAtualizacao.Install(DownloadLauncher(published), installed);
+                return installed;
+            }
+            catch (Exception e) when (e is WebException || e is IOException || e is InvalidDataException || e is FormatException || e is UnauthorizedAccessException)
+            {
+                Log("O atalho vai abrir " + available + ", porque não consegui baixar o launcher: " + e.Message);
+                return available;
+            }
+        }
 
         public IReadOnlyList<OptionalMod> ListMods(Catalogo catalog, string folder) => ModActivation.List(catalog, folder);
 

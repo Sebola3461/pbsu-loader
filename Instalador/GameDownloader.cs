@@ -13,6 +13,7 @@ namespace PbsuLoader
     sealed class GameDownloader
     {
         const int MaxFailuresWithoutProgress = 6;
+        const int MaxIgnoredResumes = 3;
         const int BufferSize = 1 << 20;
         const int ConnectTimeoutMs = 30_000;
         const int StalledReadTimeoutMs = 60_000;
@@ -23,6 +24,7 @@ namespace PbsuLoader
         readonly Action<string> _log;
         readonly Action<long> _onReceived;
         readonly CancellationToken _cancel;
+        int _ignoredResumes;
 
         /// <summary>Espera antes de tentar de novo, pelo número de falhas seguidas.</summary>
         internal Func<int, TimeSpan> RetryDelay = failures => TimeSpan.FromSeconds(Math.Min(30, Math.Pow(2, failures)));
@@ -41,6 +43,7 @@ namespace PbsuLoader
         public void Download(string url, string partialPath)
         {
             int failures = 0;
+            _ignoredResumes = 0;
             while (true)
             {
                 long before = LengthOf(partialPath);
@@ -133,10 +136,17 @@ namespace PbsuLoader
             {
                 var range = ContentRange.Match(response.Headers[HttpResponseHeader.ContentRange] ?? "");
                 bool matches = range.Success && range.Groups[1].Value == requested.ToString() && range.Groups[2].Value == _package.Size.ToString();
-                if (matches) return requested;
+                if (matches)
+                {
+                    _ignoredResumes = 0;
+                    return requested;
+                }
             }
             else if (response.ContentLength == _package.Size)
             {
+                // Um CDN pode mandar o arquivo inteiro num pedido e aceitar a retomada no seguinte: insistir poupa o que já baixou.
+                if (requested > 0 && ++_ignoredResumes < MaxIgnoredResumes) throw new IOException("o servidor não continuou de onde o download parou");
+                _ignoredResumes = 0;
                 return 0;
             }
             throw new GameInstallException(GameInstallError.SourceChanged, "o arquivo do servidor não é o do catálogo");

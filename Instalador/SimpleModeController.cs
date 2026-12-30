@@ -134,7 +134,7 @@ namespace PbsuLoader
         {
             try
             {
-                _services.CreateShortcut(folder);
+                _services.CreateShortcut(_catalog, folder);
                 return _services.CheckSetup(_catalog, folder, false);
             }
             catch (Exception e)

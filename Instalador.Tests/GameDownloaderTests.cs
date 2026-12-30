@@ -81,11 +81,44 @@ namespace PbsuLoader.Testes
             Assert.Equal(File1, File.ReadAllBytes(Partial));
         }
 
+        static Func<long, FakeReply> IgnoresResume => _ => FakeFileServer.Range(File1, 0);
+
         [Fact]
-        public void ServidorQueIgnoraARetomada_RecomecaDoZero()
+        public void ServidorQueSempreIgnoraARetomada_RecomecaDoZeroNaTerceiraVez()
         {
             File.WriteAllBytes(Partial, new byte[1000]);
-            using (var server = new FakeFileServer(_ => FakeFileServer.Range(File1, 0))) Download(server.Url);
+            using (var server = new FakeFileServer(IgnoresResume))
+            {
+                Download(server.Url);
+                Assert.Equal(new long[] { 1000, 1000, 1000 }, server.RequestedOffsets);
+            }
+            Assert.Equal(File1, File.ReadAllBytes(Partial));
+        }
+
+        [Fact]
+        public void RecomecoNoMeio_NaoGastaAsTentativasDaProximaQueda()
+        {
+            File.WriteAllBytes(Partial, new byte[1000]);
+            Func<long, FakeReply> restartsAndCuts = _ => FakeFileServer.Range(File1, 0, 200_000);
+            using (var server = new FakeFileServer(IgnoresResume, IgnoresResume, restartsAndCuts, IgnoresResume, Whole))
+            {
+                Download(server.Url);
+                Assert.Equal(new long[] { 1000, 1000, 1000, 200_000, 200_000 }, server.RequestedOffsets);
+            }
+            Assert.Equal(File1, File.ReadAllBytes(Partial));
+        }
+
+        [Fact]
+        public void ServidorQueIgnoraARetomadaUmaVez_NaoPerdeOQueJaBaixou()
+        {
+            File.WriteAllBytes(Partial, File1.Take(250_000).ToArray());
+            long lowest = long.MaxValue;
+            using (var server = new FakeFileServer(IgnoresResume, Whole))
+            {
+                Download(server.Url, received => lowest = Math.Min(lowest, received));
+                Assert.Equal(new long[] { 250_000, 250_000 }, server.RequestedOffsets);
+            }
+            Assert.Equal(250_000, lowest);
             Assert.Equal(File1, File.ReadAllBytes(Partial));
         }
 

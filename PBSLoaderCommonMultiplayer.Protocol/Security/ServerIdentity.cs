@@ -22,14 +22,14 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Security
         static readonly byte[] InfoDomain = Encoding.ASCII.GetBytes("PBMP-INFO-v3");
         static readonly byte[] ChallengeDomain = Encoding.ASCII.GetBytes("PBMP-CHALLENGE-v3");
 
-        readonly ECDsa _ecdsa;
+        readonly P256Key _key;
         readonly byte[] _publicKey;
         readonly object _signGate = new();
         bool _disposed;
 
-        ServerIdentity(ECDsa ecdsa, byte[] publicKey)
+        ServerIdentity(P256Key key, byte[] publicKey)
         {
-            _ecdsa = ecdsa;
+            _key = key;
             _publicKey = publicKey;
             Fingerprint = FingerprintOf(publicKey);
             ShortFingerprint = ShortFingerprintOf(Fingerprint);
@@ -47,8 +47,8 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Security
         /// <summary>Gera uma identidade nova em memória.</summary>
         public static ServerIdentity Create()
         {
-            ECDsa ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-            return new ServerIdentity(ecdsa, ExportRawPublicKey(ecdsa));
+            P256Key key = P256Key.Generate();
+            return new ServerIdentity(key, key.ExportPublicKey());
         }
 
         /// <summary>
@@ -94,27 +94,25 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Security
         /// <summary>Lê uma chave privada PKCS#8; <see cref="InvalidDataException"/> se não for ECDSA P-256.</summary>
         internal static ServerIdentity Import(ReadOnlySpan<byte> privateKey)
         {
-            ECDsa ecdsa = ECDsa.Create();
+            P256Key? key = null;
             try
             {
-                ecdsa.ImportPkcs8PrivateKey(privateKey, out int read);
-                if (read != privateKey.Length || ecdsa.KeySize != 256)
-                    throw new InvalidDataException("chave de identidade não é ECDSA P-256 válida");
-                return new ServerIdentity(ecdsa, ExportRawPublicKey(ecdsa));
+                key = P256Key.ImportPkcs8(privateKey);
+                return new ServerIdentity(key, key.ExportPublicKey());
             }
             catch (CryptographicException e)
             {
-                ecdsa.Dispose();
+                key?.Dispose();
                 throw new InvalidDataException("chave de identidade corrompida: " + e.Message, e);
             }
             catch
             {
-                ecdsa.Dispose();
+                key?.Dispose();
                 throw;
             }
         }
 
-        internal byte[] ExportPrivateKey() => _ecdsa.ExportPkcs8PrivateKey();
+        internal byte[] ExportPrivateKey() => _key.ExportPkcs8();
 
         public byte[] SignInfo(uint token, ushort protocolVersion, byte[]? catalogSha256) =>
             Sign(BuildInfoPayload(token, protocolVersion, catalogSha256));
@@ -158,7 +156,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Security
             lock (_signGate)
             {
                 if (_disposed) throw new ObjectDisposedException(nameof(ServerIdentity));
-                return _ecdsa.SignData(payload, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+                return _key.SignData(payload);
             }
         }
 
@@ -167,17 +165,7 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Security
             if (publicKey.Length != PublicKeyBytes || signature.Length != SignatureBytes) return false;
             try
             {
-                var parameters = new ECParameters
-                {
-                    Curve = ECCurve.NamedCurves.nistP256,
-                    Q = new ECPoint
-                    {
-                        X = publicKey.Slice(0, CoordinateBytes).ToArray(),
-                        Y = publicKey.Slice(CoordinateBytes, CoordinateBytes).ToArray(),
-                    },
-                };
-                using ECDsa verifier = ECDsa.Create(parameters);
-                return verifier.VerifyData(payload, signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+                return P256Key.VerifyData(publicKey, payload, signature);
             }
             catch (Exception e) when (e is CryptographicException or PlatformNotSupportedException or ArgumentException)
             {
@@ -213,24 +201,13 @@ namespace PBSLoaderCommonMultiplayer.Protocol.Security
             return payload;
         }
 
-        static byte[] ExportRawPublicKey(ECDsa ecdsa)
-        {
-            ECParameters p = ecdsa.ExportParameters(includePrivateParameters: false);
-            if (p.Q.X == null || p.Q.Y == null || p.Q.X.Length > CoordinateBytes || p.Q.Y.Length > CoordinateBytes)
-                throw new InvalidDataException("chave pública fora de P-256");
-            var raw = new byte[PublicKeyBytes];
-            Buffer.BlockCopy(p.Q.X, 0, raw, CoordinateBytes - p.Q.X.Length, p.Q.X.Length);
-            Buffer.BlockCopy(p.Q.Y, 0, raw, PublicKeyBytes - p.Q.Y.Length, p.Q.Y.Length);
-            return raw;
-        }
-
         public void Dispose()
         {
             lock (_signGate)
             {
                 if (_disposed) return;
                 _disposed = true;
-                _ecdsa.Dispose();
+                _key.Dispose();
             }
         }
     }
